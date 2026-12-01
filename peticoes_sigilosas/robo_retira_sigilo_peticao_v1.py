@@ -1,0 +1,880 @@
+import csv
+import hashlib
+import json
+import os
+import queue
+import re
+import threading
+import time
+from pathlib import Path
+import tkinter as tk
+from tkinter import ttk, messagebox
+
+BASE = Path(__file__).resolve().parent
+IMAGENS = BASE / 'imagens_peticoes'
+LAYOUT = BASE / 'calibracao_peticoes.json'
+HISTORICO = BASE / 'historico_sigilo_peticoes.csv'
+TITULO = 'SAJ — Retira sigilo de petição — Beta 5'
+MAX_ITENS = 1000
+IMAGENS_ALVOS = {
+    'cadastro': 'Menu Cadastro da barra superior do SAJ',
+    'menu_peticoes': 'Petições Intermediárias e Incidentes Processuais (sem Excepcionais)',
+    'titulo': 'Somente o texto do título Cadastro de Petições Intermediárias e Incidentes Processuais',
+    'carregar_processo_atual': 'Seta de retorno ao lado de Processo: carregar o processo já aberto nos autos',
+    'sigilo_marcado': 'Quadradinho MARCADO e texto Sigilo externo, habilitados',
+    'sigilo_desmarcado': 'Quadradinho DESMARCADO e texto Sigilo externo, habilitados',
+    'salvar': 'Salvar HABILITADO no rodapé do cadastro',
+    'fechar': 'Fechar no rodapé do cadastro',
+}
+AREAS_ALVOS = {
+    'autos_processo': 'Área do PRIMEIRO campo com o número do processo nos autos (somente a caixa de texto)',
+    'lista': 'PAINEL ESQUERDO DO CADASTRO: processo + petições + espaço vazio; sem título e barras (não é a lista de documentos dos autos)',
+    'protocolo': 'CAIXA Nº do protocolo à direita: somente o interior preenchido (ex.: WEFM...), com uma petição selecionada',
+}
+GLOBAIS = {'cadastro', 'menu_peticoes', 'titulo', 'autos_processo'}
+
+BASE_TITULO = '_base_titulo'
+PREFIXO_CAPTURA = '_captura_'
+RELATIVOS = (set(IMAGENS_ALVOS) | set(AREAS_ALVOS)) - GLOBAIS
+
+
+def registrar_calibragem(layout, chave, retangulo):
+    dados = {k: list(v) for k, v in layout.items()}
+    retangulo = [int(v) for v in retangulo]
+    if chave == 'titulo':
+        anterior = dados.get(BASE_TITULO)
+        if anterior != retangulo:
+            for item in RELATIVOS:
+                if item in dados:
+                    dados['_anterior_' + item] = dados.pop(item)
+                if anterior is not None:
+                    dados.pop(PREFIXO_CAPTURA + item, None)
+        dados[BASE_TITULO] = retangulo
+        for item in RELATIVOS:
+            absoluto = dados.get(PREFIXO_CAPTURA + item)
+            if absoluto is not None:
+                dados[item] = [
+                    int(absoluto[0] - retangulo[0]),
+                    int(absoluto[1] - retangulo[1]),
+                    int(absoluto[2]), int(absoluto[3])
+                ]
+    else:
+        dados[PREFIXO_CAPTURA + chave] = retangulo
+        if chave in GLOBAIS:
+            dados[chave] = retangulo
+        elif BASE_TITULO in dados:
+            origem = dados[BASE_TITULO]
+            dados[chave] = [
+                int(retangulo[0] - origem[0]),
+                int(retangulo[1] - origem[1]),
+                int(retangulo[2]), int(retangulo[3])
+            ]
+        else:
+            dados.pop(chave, None)
+    return dados
+
+
+def calibragem_pronta(chave, layout):
+    if chave == 'titulo':
+        return (IMAGENS / 'titulo.png').is_file() and BASE_TITULO in layout
+    if chave in IMAGENS_ALVOS and not (IMAGENS / (chave + '.png')).is_file():
+        return False
+    if chave in GLOBAIS:
+        return chave in layout if chave in AREAS_ALVOS else True
+    return chave in layout and BASE_TITULO in layout
+
+
+def titulo_por_contornos(referencia, captura):
+    import cv2
+    import numpy as np
+    from collections import namedtuple
+    Caixa = namedtuple('Caixa', 'left top width height')
+    ref = cv2.cvtColor(np.asarray(referencia.convert('RGB')), cv2.COLOR_RGB2GRAY)
+    tela = cv2.cvtColor(np.asarray(captura.convert('RGB')), cv2.COLOR_RGB2GRAY)
+    h, w = ref.shape
+    if h > tela.shape[0] or w > tela.shape[1]:
+        return []
+    ref = cv2.Canny(ref, 30, 90)
+    margem = 2 if min(h, w) >= 12 else 1
+    ref = ref[margem:h - margem, margem:w - margem]
+    tela = cv2.Canny(tela, 30, 90)
+    if int(np.count_nonzero(ref)) < 30:
+        return []
+    resultado = cv2.matchTemplate(tela, ref, cv2.TM_CCOEFF_NORMED)
+    ys, xs = np.where(resultado >= .90)
+    pontos = sorted(zip(xs, ys), key=lambda p: float(resultado[p[1], p[0]]), reverse=True)
+    caixas = []
+    for x, y in pontos:
+        x, y = int(x) - margem, int(y) - margem
+        if x < 0 or y < 0:
+            continue
+        if not any(abs(int(x) - c.left) < max(8, w // 2)
+                   and abs(int(y) - c.top) < max(6, h // 2) for c in caixas):
+            caixas.append(Caixa(int(x), int(y), int(w), int(h)))
+    return caixas
+
+
+
+class ContextoIndisponivel(RuntimeError):
+    pass
+
+
+class Parada(RuntimeError):
+    pass
+
+
+def digitos(texto):
+    return re.sub(r'\D', '', str(texto))
+
+
+def carregar_layout():
+    return json.loads(LAYOUT.read_text(encoding='utf-8')) if LAYOUT.exists() else {}
+
+
+def coordenadas_calibradas(x1, y1, x2, y2, ancora=None):
+    x1, y1, x2, y2 = (int(v) for v in (x1, y1, x2, y2))
+    x, y = x1, y1
+    if ancora is not None:
+        x -= int(ancora.left)
+        y -= int(ancora.top)
+    return [int(x), int(y), int(x2 - x1), int(y2 - y1)]
+
+
+def gravar_layout(layout):
+    dados = {}
+    for chave, valores in layout.items():
+        retangulo = [int(valor) for valor in valores]
+        if len(retangulo) != 4 or retangulo[2] <= 0 or retangulo[3] <= 0:
+            raise ValueError('Área de calibragem inválida: ' + str(chave))
+        dados[str(chave)] = retangulo
+    texto = json.dumps(dados, ensure_ascii=False, indent=2)
+    temporario = LAYOUT.with_name(LAYOUT.name + '.tmp')
+    temporario.write_text(texto, encoding='utf-8')
+    temporario.replace(LAYOUT)
+
+
+def area_valida(area, tamanho):
+    x, y, w, h = map(int, area)
+    direita, baixo = min(tamanho[0], x + w), min(tamanho[1], y + h)
+    x, y = max(0, x), max(0, y)
+    if direita <= x or baixo <= y:
+        raise RuntimeError('Área calibrada fora da tela. Refaça a calibragem com a janela na posição de uso.')
+    return (x, y, direita - x, baixo - y)
+
+
+def aparencia_confere(ref, atual):
+    import numpy as np
+    if ref.size != atual.size:
+        return False
+    a = np.asarray(ref.convert('RGB'), dtype=np.int16)
+    b = np.asarray(atual.convert('RGB'), dtype=np.int16)
+    cores, contagens = np.unique(a.reshape(-1, 3), axis=0, return_counts=True)
+    fundo = cores[contagens.argmax()]
+    tracos = abs(a - fundo).mean(axis=2) > 30
+    if tracos.sum() < 5:
+        return False
+    diferenca = abs(a - b).mean(axis=2)
+    return (float(diferenca.mean()) <= 5
+            and float(diferenca[tracos].mean()) <= 12
+            and float((diferenca[tracos] <= 30).mean()) >= .95)
+
+
+def identificar_linha(imagem):
+    import cv2
+    import numpy as np
+    rgb = np.asarray(imagem.convert('RGB'), dtype=np.int16)
+    mascara = ((rgb[:, :, 2] - rgb[:, :, 0] > 35)
+               & (rgb[:, :, 2] > 90) & (rgb[:, :, 1] > 30)).astype('uint8') * 255
+    contornos, _ = cv2.findContours(mascara, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    candidatos = []
+    for contorno in contornos:
+        x, y, w, h = cv2.boundingRect(contorno)
+        if w >= 30 and 8 <= h <= 36:
+            candidatos.append((x, y, w, h))
+    if len(candidatos) != 1:
+        raise RuntimeError('Seleção da lista não identificada de forma única. Confira a área Lista e mantenha o foco nela.')
+    x, y, w, h = candidatos[0]
+    miolo = rgb[y + 2:y + h - 2, x + 2:x + w - 2]
+    saturacao = miolo.max(axis=2) - miolo.min(axis=2)
+    luz = miolo.mean(axis=2)
+    letras = (saturacao < 45) & ((luz < 150) | (luz > 225))
+    dados = str(letras.shape).encode() + np.packbits(letras).tobytes()
+    return hashlib.sha256(dados).hexdigest()
+
+
+def assinatura_protocolo(imagem):
+    import numpy as np
+    rgb = np.asarray(imagem.convert('RGB'), dtype=np.int16)
+    if min(rgb.shape[:2]) < 5:
+        return None
+    miolo = rgb[2:-2, 2:-2]
+    letras = miolo.mean(axis=2) < 170
+    if int(letras.sum()) < 20:
+        return None
+    return hashlib.sha256(np.packbits(letras).tobytes()).hexdigest()
+
+
+class Motor:
+    def __init__(self, processo, parar, evento):
+        import pyautogui as pg
+        self.pg = pg
+        pg.FAILSAFE, pg.PAUSE = True, .15
+        self.processo = digitos(processo)
+        self.parar, self.evento = parar, evento
+        self.layout = carregar_layout()
+        self.ancora = None
+        self.pid = None
+        self.salvas = self.conferidas = self.nao_identificadas = 0
+
+    def verificar(self):
+        if self.parar.is_set():
+            raise Parada('Parada solicitada')
+        try:
+            self.pg.failSafeCheck()
+        except self.pg.FailSafeException as exc:
+            raise Parada('Parada de emergência pelo mouse') from exc
+
+    def log(self, texto):
+        self.evento('log', texto)
+
+    def aguardar(self, segundos):
+        limite = time.monotonic() + segundos
+        while time.monotonic() < limite:
+            self.verificar()
+            time.sleep(min(.1, max(0, limite - time.monotonic())))
+
+    def contexto(self, ponto=None):
+        import win32gui
+        import win32process
+        self.verificar()
+        ativo = win32gui.GetForegroundWindow()
+        if not ativo or not win32gui.IsWindowVisible(ativo) or not win32gui.IsWindowEnabled(ativo):
+            raise ContextoIndisponivel('A janela ativa do SAJ não está disponível.')
+        pid = win32process.GetWindowThreadProcessId(ativo)[1]
+        if pid == os.getpid() or (self.pid is not None and pid != self.pid):
+            raise ContextoIndisponivel('O SAJ não está em primeiro plano. Nenhum comando foi enviado.')
+        if self.pid is None:
+            hwnd, vistos, pertence = ativo, set(), False
+            while hwnd and hwnd not in vistos:
+                vistos.add(hwnd)
+                nome = win32gui.GetWindowText(hwnd).upper()
+                if 'SAJ' in nome or 'SISTEMA DE AUTOMA' in nome:
+                    pertence = True
+                    break
+                hwnd = win32gui.GetWindow(hwnd, 4) or win32gui.GetParent(hwnd)
+            if not pertence:
+                raise ContextoIndisponivel('A janela ativa não foi reconhecida como SAJ.')
+            self.pid = pid
+        if ponto is not None:
+            hwnd = win32gui.WindowFromPoint(tuple(map(int, ponto)))
+            if not hwnd or win32process.GetWindowThreadProcessId(hwnd)[1] != self.pid:
+                raise ContextoIndisponivel('O ponto de clique está fora do SAJ.')
+            if win32gui.GetClassName(hwnd) != '#32768':
+                if win32gui.GetAncestor(hwnd, 2) != win32gui.GetAncestor(ativo, 2):
+                    raise ContextoIndisponivel('Há outra janela sobre o local esperado. Nenhum clique foi enviado.')
+        return ativo
+
+    def tecla(self, tecla, vezes=1):
+        self.contexto()
+        self.pg.press(tecla, presses=vezes, interval=.12)
+
+    def atalho(self, *teclas):
+        if 'a' in [t.lower() for t in teclas] and any(t.lower().startswith('ctrl') for t in teclas):
+            raise RuntimeError('Ctrl+A é proibido neste robô.')
+        self.contexto()
+        self.pg.hotkey(*teclas)
+
+    def selecionar_campo(self):
+        self.tecla('home')
+        self.contexto()
+        self.pg.keyDown('shift')
+        try:
+            self.pg.press('end')
+        finally:
+            self.pg.keyUp('shift')
+        self.contexto()
+
+    def clicar_ponto(self, x, y):
+        self.contexto((x, y))
+        self.pg.click(int(x), int(y))
+
+    def ref(self, chave):
+        from PIL import Image
+        with Image.open(IMAGENS / (chave + '.png')) as im:
+            return im.convert('RGB').copy()
+
+    def area(self, chave, margem=0):
+        x, y, w, h = self.layout[chave]
+        if chave not in GLOBAIS:
+            if self.ancora is None:
+                raise RuntimeError('Janela de cadastro ainda não localizada.')
+            x, y = x + self.ancora.left, y + self.ancora.top
+        return area_valida((x - margem, y - margem, w + 2 * margem, h + 2 * margem), self.pg.size())
+
+    def localizar(self, chave, tempo=10, opcional=False):
+        import pyscreeze
+        ref = self.ref(chave)
+        regiao = None if chave in ('cadastro', 'menu_peticoes', 'titulo') else self.area(chave, 10)
+        limite = time.monotonic() + tempo
+        while True:
+            self.verificar()
+            try:
+                caixas = list(self.pg.locateAllOnScreen(
+                    ref, confidence=.95, grayscale=chave in ('cadastro', 'menu_peticoes'), region=regiao
+                ))
+            except (self.pg.ImageNotFoundException, pyscreeze.ImageNotFoundException):
+                caixas = []
+            if chave == 'titulo' and not caixas:
+                caixas = titulo_por_contornos(ref, self.pg.screenshot())
+            unicos = []
+            for caixa in caixas:
+                if chave in ('salvar', 'sigilo_marcado', 'sigilo_desmarcado'):
+                    if not aparencia_confere(ref, self.pg.screenshot(region=tuple(map(int, caixa)))):
+                        continue
+                if not any(abs(caixa.left - c.left) < 6 and abs(caixa.top - c.top) < 6 for c in unicos):
+                    unicos.append(caixa)
+            if len(unicos) > 1:
+                raise RuntimeError('Mais de um alvo encontrado: ' + chave)
+            if unicos:
+                return unicos[0]
+            if time.monotonic() >= limite:
+                if opcional:
+                    return None
+                raise RuntimeError('Imagem não localizada: ' + IMAGENS_ALVOS[chave])
+            self.aguardar(.2)
+
+    def clicar(self, chave):
+        caixa = self.localizar(chave)
+        self.clicar_ponto(caixa.left + caixa.width // 2, caixa.top + caixa.height // 2)
+        self.aguardar(.5)
+
+    def conferir_autos(self):
+        import pyperclip
+        self.log('Conferir o número do processo já aberto nos autos.')
+        x, y, w, h = self.area('autos_processo')
+        self.clicar_ponto(x + w // 2, y + h // 2)
+        anterior = pyperclip.paste()
+        try:
+            self.selecionar_campo()
+            marcador = '__CONFERIR_PROCESSO__' + str(time.monotonic_ns())
+            pyperclip.copy(marcador)
+            self.atalho('ctrl', 'c')
+            self.aguardar(.4)
+            texto = pyperclip.paste()
+            if texto == marcador or digitos(texto)[:13] != self.processo[:13]:
+                raise RuntimeError('O processo dos autos não confere com o informado, ou o campo não pôde ser lido. Nenhuma petição foi alterada nesta conferência.')
+            self.tecla('right')
+        finally:
+            pyperclip.copy(anterior)
+
+    def abrir_cadastro(self):
+        self.log('Abrir Cadastro → Petições Intermediárias e Incidentes Processuais.')
+        if self.localizar('titulo', tempo=0, opcional=True):
+            raise RuntimeError('Feche o cadastro de petições e deixe o processo aberto nos autos antes de iniciar.')
+        self.conferir_autos()
+        self.clicar('cadastro')
+        self.clicar('menu_peticoes')
+        self.ancora = self.localizar('titulo', tempo=15)
+        self.log('Clicar na seta para carregar o processo já aberto nos autos.')
+        self.clicar('carregar_processo_atual')
+        self.aguardar_lista_carregada()
+
+    def aguardar_lista_carregada(self, tempo=60):
+        limite = time.monotonic() + tempo
+        aviso = time.monotonic() + 10
+        anterior, estavel = None, 0
+        ultimo = 'A lista ainda não apresentou uma seleção reconhecível.'
+        self.log('Aguardar o cadastro e a lista carregarem: até 60 segundos, sem repetir o clique na seta.')
+        self.aguardar(3)
+        while time.monotonic() < limite:
+            self.verificar()
+            try:
+                self.contexto()
+                ancora = self.localizar('titulo', tempo=0, opcional=True)
+                if ancora is None:
+                    anterior, estavel = None, 0
+                    ultimo = 'O título do cadastro ainda não está visível.'
+                else:
+                    self.ancora = ancora
+                    x, y, w, h = self.area('lista')
+                    ponto = (x + min(35, w // 4), y + 12)
+                    self.contexto(ponto)
+                    imagem = self.pg.screenshot(region=(x, y, w, h)).convert('RGB')
+                    atual = (tuple(map(int, ancora)), hashlib.sha256(imagem.tobytes()).hexdigest())
+                    estavel = estavel + 1 if atual == anterior else 1
+                    anterior = atual
+                    if estavel >= 3:
+                        self.clicar_ponto(*ponto)
+                        self.tecla('home')
+                        self.aguardar(.5)
+                        self.contexto(ponto)
+                        try:
+                            self.linha()
+                        except ContextoIndisponivel:
+                            raise
+                        except RuntimeError as exc:
+                            ultimo = str(exc)
+                            anterior, estavel = None, 0
+                        else:
+                            self.log('Cadastro disponível; lista carregada e seleção identificada.')
+                            return
+            except ContextoIndisponivel as exc:
+                # Durante o carregamento, apenas aguardar; não enviar comandos.
+                ultimo = str(exc)
+                anterior, estavel = None, 0
+            if time.monotonic() >= aviso:
+                self.log('Ainda aguardando o cadastro ficar disponível. ' + ultimo)
+                aviso = time.monotonic() + 10
+            self.aguardar(.5)
+        raise RuntimeError(
+            'O cadastro/lista não ficou disponível no prazo de carregamento. '
+            'Confira se há uma janela sobre o cadastro e se a área Lista corresponde '
+            'ao painel esquerdo do cadastro de petições. Última verificação: ' + ultimo
+        )
+
+    def linha(self):
+        self.contexto()
+        return identificar_linha(self.pg.screenshot(region=self.area('lista')))
+
+    def vista_lista(self):
+        self.contexto()
+        imagem = self.pg.screenshot(region=self.area('lista')).convert('RGB')
+        return hashlib.sha256(imagem.tobytes()).hexdigest()
+
+    def inicio_lista(self):
+        x, y, w, h = self.area('lista')
+        self.clicar_ponto(x + min(35, w // 4), y + 12)
+        self.tecla('home')
+        self.tecla('right')
+        self.tecla('home')
+        self.contexto()
+        self.pg.moveTo(int(self.ancora.left + 20), int(self.ancora.top + 2), duration=.1)
+        self.aguardar(.4)
+        limite = time.monotonic() + 8
+        while self.protocolo() is not None:
+            self.contexto()
+            if time.monotonic() >= limite:
+                raise RuntimeError('Os dados da petição anterior não limparam ao selecionar a raiz do processo. Confira a área Nº do protocolo.')
+            self.aguardar(.3)
+
+    def inventario(self):
+        self.inicio_lista()
+        raiz = self.linha()
+        self.tecla('end')
+        self.aguardar(.4)
+        ultima = self.linha()
+        vista_final = self.vista_lista()
+        if ultima == raiz:
+            return []
+        self.tecla('home')
+        itens = []
+        for _ in range(MAX_ITENS):
+            self.tecla('down')
+            self.aguardar(.3)
+            atual = self.linha()
+            if atual == raiz or atual in itens:
+                raise RuntimeError('A navegação da lista não avançou de forma segura. Nenhuma linha será pulada.')
+            itens.append(atual)
+            if atual == ultima and self.vista_lista() == vista_final:
+                return itens
+        raise RuntimeError('Limite de navegação atingido sem confirmar o fim da lista.')
+
+    def ponto_peticao_selecionada(self):
+        import cv2
+        import numpy as np
+        self.contexto()
+        x, y, w, h = self.area('lista')
+        rgb = np.asarray(self.pg.screenshot(region=(x, y, w, h)).convert('RGB'), dtype=np.int16)
+        mascara = ((rgb[:, :, 2] - rgb[:, :, 0] > 35)
+                   & (rgb[:, :, 2] > 90) & (rgb[:, :, 1] > 30)).astype('uint8') * 255
+        contornos, _ = cv2.findContours(mascara, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        caixas = [cv2.boundingRect(c) for c in contornos]
+        caixas = [c for c in caixas if c[2] >= 30 and 8 <= c[3] <= 36]
+        if len(caixas) != 1:
+            raise RuntimeError('A posição da petição selecionada não foi identificada. Nenhuma alteração foi iniciada.')
+        cx, cy, cw, ch = caixas[0]
+        return int(x + cx + cw // 2), int(y + cy + ch // 2)
+
+    def avancar_peticao(self):
+        antes = (self.linha(), self.vista_lista())
+        self.tecla('down')
+        self.aguardar(1)
+        depois = (self.linha(), self.vista_lista())
+        if depois == antes:
+            raise RuntimeError('A seleção não avançou para a próxima petição. Nenhuma alteração será repetida.')
+
+    def estado_sigilo(self):
+        marcada = self.localizar('sigilo_marcado', tempo=0, opcional=True)
+        desmarcada = self.localizar('sigilo_desmarcado', tempo=0, opcional=True)
+        if marcada is not None and desmarcada is None:
+            return True, marcada
+        if desmarcada is not None and marcada is None:
+            return False, desmarcada
+        return None, None
+
+    def protocolo(self):
+        return assinatura_protocolo(self.pg.screenshot(region=self.area('protocolo')))
+
+    def esperar_dados(self, tempo=12):
+        limite = time.monotonic() + tempo
+        anterior, repeticoes = None, 0
+        while time.monotonic() < limite:
+            self.contexto()
+            estado, caixa = self.estado_sigilo()
+            protocolo = self.protocolo()
+            atual = (estado, protocolo)
+            if protocolo is not None and estado is not None:
+                repeticoes = repeticoes + 1 if atual == anterior else 1
+                if repeticoes >= 3:
+                    return estado, caixa, protocolo
+            else:
+                repeticoes = 0
+            anterior = atual
+            self.aguardar(.3)
+        return None, None, None
+
+    def esperar_desmarcado(self):
+        limite = time.monotonic() + 5
+        while time.monotonic() < limite:
+            self.contexto()
+            if self.estado_sigilo()[0] is False:
+                return
+            self.aguardar(.2)
+        raise RuntimeError('A caixa não ficou desmarcada após o clique. Salvar não foi acionado.')
+
+    def salvar(self, protocolo):
+        if self.protocolo() != protocolo or self.estado_sigilo()[0] is not False:
+            raise RuntimeError('Os dados mudaram antes de salvar. Salvamento não acionado.')
+        self.clicar('salvar')
+        limite = time.monotonic() + 15
+        estavel = 0
+        while time.monotonic() < limite:
+            self.contexto()
+            botao = self.localizar('salvar', tempo=0, opcional=True)
+            if botao is None and self.protocolo() == protocolo:
+                estavel += 1
+                if estavel >= 3:
+                    return
+            else:
+                estavel = 0
+            self.aguardar(.4)
+        raise RuntimeError('O botão Salvar não voltou ao estado inativo. Confira o resultado no SAJ.')
+
+    def registrar(self, numero, identidade, resultado):
+        novo = not HISTORICO.exists() or HISTORICO.stat().st_size == 0
+        with HISTORICO.open('a', encoding='utf-8-sig', newline='') as arq:
+            w = csv.writer(arq, delimiter=';')
+            if novo:
+                w.writerow(['Data', 'Processo', 'Petição', 'Identificador visual', 'Resultado'])
+            w.writerow([time.strftime('%Y-%m-%d %H:%M:%S'), self.processo, numero, identidade, resultado])
+        self.evento('item', (numero, resultado))
+        self.log(f'Petição {numero}: {resultado}')
+
+    def processar_item(self, numero, identidade):
+        estado, caixa, protocolo = self.esperar_dados()
+        if estado is None:
+            self.nao_identificadas += 1
+            resultado = 'Sigilo externo desabilitado ou não identificado — sem alteração'
+        elif estado is False:
+            resultado = 'Sem sigilo externo marcado — sem alteração'
+        else:
+            self.log(f'Petição {numero}: desmarcar Sigilo externo e salvar individualmente.')
+            if self.linha() != identidade or self.protocolo() != protocolo:
+                raise RuntimeError('A petição mudou antes da retirada do sigilo.')
+            px, py = self.ponto_peticao_selecionada()
+            ponto_peticao = (px - self.ancora.left, py - self.ancora.top)
+            self.clicar_ponto(caixa.left + caixa.width // 2, caixa.top + caixa.height // 2)
+            self.aguardar(.3)
+            self.esperar_desmarcado()
+            self.salvar(protocolo)
+            self.ancora = self.localizar('titulo', tempo=10)
+            self.clicar_ponto(self.ancora.left + ponto_peticao[0], self.ancora.top + ponto_peticao[1])
+            self.aguardar(.5)
+            if self.protocolo() != protocolo:
+                raise RuntimeError('O protocolo mudou após salvar. Confira a petição; a lista não será percorrida novamente.')
+            self.log(f'Petição {numero}: salvamento concluído; reconferir o protocolo e a caixa na própria petição.')
+            depois, _, protocolo_depois = self.esperar_dados()
+            if depois is True:
+                raise RuntimeError('Sigilo externo permanece marcado após salvar a petição.')
+            if depois is False and protocolo_depois != protocolo:
+                raise RuntimeError('O protocolo não corresponde à petição salva.')
+            self.salvas += 1
+            resultado = ('Sigilo externo retirado e salvamento reconferido' if depois is False
+                         else 'Salvamento concluído; caixa não identificada na reconferência — sem nova alteração')
+        self.conferidas += 1
+        self.registrar(numero, identidade, resultado)
+
+    def executar(self):
+        self.log('Início em 5 segundos. Deixe o processo aberto nos autos do SAJ.')
+        self.aguardar(5)
+        self.abrir_cadastro()
+        itens = self.inventario()
+        self.log(f'{len(itens)} petição(ões) identificada(s). A lista não será refeita após cada salvamento.')
+        protocolos_visitados = set()
+        if itens:
+            self.inicio_lista()
+        for numero in range(1, len(itens) + 1):
+            self.avancar_peticao()
+            identidade = self.linha()
+            protocolo = self.protocolo()
+            if protocolo is not None and protocolo in protocolos_visitados:
+                raise RuntimeError('Um protocolo já conferido reapareceu durante o avanço. Execução interrompida para evitar repetição.')
+            self.processar_item(numero, identidade)
+            protocolo = self.protocolo()
+            if protocolo is not None:
+                protocolos_visitados.add(protocolo)
+        self.log('Conferência da lista concluída. Fechar o cadastro e atualizar os autos.')
+        self.clicar('fechar')
+        limite = time.monotonic() + 10
+        while self.localizar('titulo', tempo=0, opcional=True):
+            if time.monotonic() >= limite:
+                raise RuntimeError('O cadastro não fechou. F5 não enviado.')
+            self.aguardar(.3)
+        self.ancora = None
+        self.conferir_autos()
+        self.tecla('f5')
+        self.aguardar(2)
+        self.log(f'Concluído: {self.conferidas} petições percorridas; {self.salvas} retiradas salvas; {self.nao_identificadas} sem estado identificado. F5 enviado. A Decisão não foi alterada.')
+
+
+class Aplicativo:
+    def __init__(self, root):
+        self.root, self.fila, self.parar = root, queue.Queue(), threading.Event()
+        self.executando = False
+        root.title(TITULO)
+        root.geometry('1040x700')
+        root.minsize(800, 520)
+        self.processo = tk.StringVar()
+        self.estado = tk.StringVar(value='Beta para um processo já aberto nos autos.')
+        ttk.Label(root, text=TITULO, font=('Tahoma', 14, 'bold'), padding=10).pack(anchor='w')
+        linha = ttk.Frame(root, padding=8)
+        linha.pack(fill='x')
+        ttk.Label(linha, text='Processo:').pack(side='left')
+        self.entrada = ttk.Entry(linha, textvariable=self.processo, width=35)
+        self.entrada.pack(side='left', padx=8)
+        self.btn_calibrar = ttk.Button(linha, text='Calibrar', command=self.calibrar)
+        self.btn_calibrar.pack(side='left')
+        self.btn_iniciar = ttk.Button(linha, text='Iniciar processo', command=self.iniciar)
+        self.btn_iniciar.pack(side='left', padx=8)
+        ttk.Button(linha, text='Parar', command=self.parar.set).pack(side='left')
+        ttk.Label(root, text='Petições: conferir → desmarcar quando habilitado → salvar cada alteração → Fechar → F5. Sem Ctrl+A.', padding=8).pack(anchor='w')
+        self.tabela = ttk.Treeview(root, columns=('peticao', 'resultado'), show='headings', height=7)
+        self.tabela.heading('peticao', text='Petição')
+        self.tabela.heading('resultado', text='Resultado')
+        self.tabela.column('peticao', width=80, stretch=False)
+        self.tabela.column('resultado', width=800)
+        self.tabela.pack(fill='x', padx=8)
+        quadro = ttk.Frame(root, padding=8)
+        quadro.pack(fill='both', expand=True)
+        self.log = tk.Text(quadro, wrap='word', state='disabled', font=('Tahoma', 9))
+        sy = ttk.Scrollbar(quadro, command=self.log.yview)
+        self.log.configure(yscrollcommand=sy.set)
+        sy.pack(side='right', fill='y')
+        self.log.pack(fill='both', expand=True)
+        ttk.Label(root, textvariable=self.estado, padding=8).pack(anchor='w')
+        root.protocol('WM_DELETE_WINDOW', self.fechar)
+        root.after(100, self.poll)
+
+    def evento(self, tipo, dado):
+        self.fila.put((tipo, dado))
+
+    def poll(self):
+        while True:
+            try:
+                tipo, dado = self.fila.get_nowait()
+            except queue.Empty:
+                break
+            if tipo == 'log':
+                self.log.configure(state='normal')
+                self.log.insert('end', time.strftime('%H:%M:%S') + ' > ' + dado + '\n')
+                self.log.see('end')
+                self.log.configure(state='disabled')
+            elif tipo == 'item':
+                numero, texto = dado
+                self.tabela.insert('', 'end', values=(numero, texto))
+            elif tipo == 'fim':
+                self.estado.set(dado)
+                self.executando = False
+                for w in (self.entrada, self.btn_calibrar, self.btn_iniciar):
+                    w.configure(state='normal')
+                self.root.deiconify()
+        self.root.after(100, self.poll)
+
+    def fechar(self):
+        if self.executando:
+            self.parar.set()
+            self.estado.set('Aguarde a parada antes de fechar. Confira eventual alteração ainda não salva no SAJ.')
+        else:
+            self.root.destroy()
+
+    def iniciar(self):
+        if self.executando:
+            return
+        try:
+            if len(digitos(self.processo.get())) != 20:
+                raise ValueError('Informe o número completo do processo, com 20 dígitos.')
+            layout = carregar_layout()
+            if BASE_TITULO not in layout:
+                raise ValueError('Capture novamente o título do cadastro nesta versão e depois os itens indicados como pendentes.')
+            faltas = [k for k in AREAS_ALVOS if k not in layout]
+            for chave in IMAGENS_ALVOS:
+                if not (IMAGENS / (chave + '.png')).is_file():
+                    faltas.append(chave)
+                if chave not in GLOBAIS and chave not in layout:
+                    faltas.append(chave + ' (posição)')
+            if faltas:
+                raise ValueError('Falta calibrar: ' + ', '.join(faltas))
+            import pyautogui, cv2, numpy, pyperclip, win32gui, win32process
+            from PIL import Image
+            with Image.open(IMAGENS / 'sigilo_marcado.png') as ref:
+                rgb = numpy.asarray(ref.convert('RGB'), dtype=numpy.int16)
+                azuis = (rgb[:, :, 2] - rgb[:, :, 0] > 45) & (rgb[:, :, 2] > 100) & (rgb[:, :, 1] < 210)
+                if int(azuis.sum()) < 10:
+                    raise ValueError('Refaça Sigilo externo marcado: capture o quadradinho azul e o texto, com a petição selecionada e o controle habilitado.')
+        except Exception as exc:
+            messagebox.showerror('Preparação', str(exc), parent=self.root)
+            return
+        processo = self.processo.get()
+        self.parar.clear()
+        self.tabela.delete(*self.tabela.get_children())
+        self.executando = True
+        for w in (self.entrada, self.btn_calibrar, self.btn_iniciar):
+            w.configure(state='disabled')
+        self.estado.set('Em execução')
+        self.root.iconify()
+
+        def trabalhar():
+            motor = None
+            try:
+                motor = Motor(processo, self.parar, self.evento)
+                motor.executar()
+                resultado = 'Concluído. Confira o histórico; a Decisão permanece para a rotina aprovada.'
+            except Parada as exc:
+                resultado = 'Interrompido: ' + str(exc)
+                self.evento('log', resultado)
+            except Exception as exc:
+                resultado = 'Execução interrompida: ' + str(exc)
+                self.evento('log', resultado)
+            finally:
+                if motor:
+                    self.evento('log', f'Parcial: {motor.conferidas} percorridas; {motor.salvas} retiradas salvas.')
+                self.evento('fim', resultado)
+        threading.Thread(target=trabalhar, daemon=True).start()
+
+    def calibrar(self):
+        if self.executando:
+            return
+        top = tk.Toplevel(self.root)
+        top.title('Calibragem — Sigilo de petições')
+        top.geometry('940x690')
+        canvas = tk.Canvas(top, highlightthickness=0)
+        barra = ttk.Scrollbar(top, orient='vertical', command=canvas.yview)
+        barra.pack(side='right', fill='y')
+        canvas.pack(fill='both', expand=True)
+        canvas.configure(yscrollcommand=barra.set)
+        conteudo = ttk.Frame(canvas, padding=12)
+        item = canvas.create_window(0, 0, window=conteudo, anchor='nw')
+        conteudo.bind('<Configure>', lambda e: canvas.configure(scrollregion=canvas.bbox('all')))
+        canvas.bind('<Configure>', lambda e: canvas.itemconfigure(item, width=e.width))
+        ttk.Label(conteudo, text=(
+            'Mantenha os itens com ✓. Capture o título somente se estiver pendente; depois capture os outros itens pendentes. Não há busca de imagem durante a captura.\n'
+            'Após CAPTURAR, há 4 segundos para voltar ao SAJ; depois arraste o retângulo. Esc cancela.\n'
+            'Sigilo: capture quadradinho + texto com uma PETIÇÃO selecionada e controle habilitado.\n'
+            'Salvar: capture somente o comando HABILITADO, após uma alteração manual.\n'
+            'Lista: capture todo o interior, inclusive o espaço vazio, sem título nem barras.\n'
+            'Protocolo: capture o interior da caixa com os dados de uma petição, sem o rótulo.\n'
+            'Autos: selecione somente o primeiro campo com o número do processo nos autos.\n'
+            'Durante as capturas, mantenha o cadastro NA MESMA POSIÇÃO e tamanho. Se mover a janela ou mudar o recorte do título, recapture o título e os itens internos pendentes.'
+        ), wraplength=850, justify='left').pack(fill='x', pady=8)
+        labels = {}
+        for chave, descricao in {**IMAGENS_ALVOS, **AREAS_ALVOS}.items():
+            linha = ttk.Frame(conteudo)
+            linha.pack(fill='x', pady=5)
+            linha.columnconfigure(0, weight=1)
+            pronto = calibragem_pronta(chave, carregar_layout())
+            label = ttk.Label(linha, text=descricao + (' ✓' if pronto else ''), wraplength=690)
+            label.grid(row=0, column=0, sticky='w')
+            labels[chave] = label
+            ttk.Button(linha, text='CAPTURAR', command=lambda k=chave: self.capturar(k, top, labels)).grid(row=0, column=1)
+
+    def capturar(self, chave, top, labels):
+        try:
+            import pyautogui as pg
+            from PIL import ImageTk, Image
+        except Exception as exc:
+            messagebox.showerror('Captura', str(exc))
+            return
+        top.withdraw()
+        self.root.withdraw()
+
+        def restaurar():
+            self.root.deiconify()
+            top.deiconify()
+
+        def foto():
+            try:
+                imagem = pg.screenshot()
+                overlay = tk.Toplevel(self.root)
+                overlay.overrideredirect(True)
+                overlay.geometry(f'{imagem.width}x{imagem.height}+0+0')
+                tela = tk.Canvas(overlay, cursor='crosshair', highlightthickness=0)
+                tela.pack(fill='both', expand=True)
+                tela.foto = ImageTk.PhotoImage(imagem)
+                tela.create_image(0, 0, image=tela.foto, anchor='nw')
+            except Exception as exc:
+                restaurar()
+                messagebox.showerror('Calibragem', str(exc))
+                return
+            inicio, retangulo = [], []
+
+            def fechar(event=None):
+                overlay.destroy()
+                restaurar()
+
+            def baixo(event):
+                inicio[:] = [event.x, event.y]
+                retangulo[:] = [tela.create_rectangle(event.x, event.y, event.x, event.y, outline='red', width=2)]
+
+            def mover(event):
+                if retangulo:
+                    tela.coords(retangulo[0], *inicio, event.x, event.y)
+
+            def soltar(event):
+                if not inicio:
+                    return
+                x1, x2 = sorted((inicio[0], event.x))
+                y1, y2 = sorted((inicio[1], event.y))
+                try:
+                    if x2 - x1 < 8 or y2 - y1 < 8:
+                        raise ValueError('Recorte muito pequeno.')
+                    layout = carregar_layout()
+                    retangulo = coordenadas_calibradas(x1, y1, x2, y2)
+                    layout = registrar_calibragem(layout, chave, retangulo)
+                    if chave in IMAGENS_ALVOS:
+                        IMAGENS.mkdir(exist_ok=True)
+                        imagem.crop((x1, y1, x2, y2)).save(IMAGENS / (chave + '.png'))
+                    gravar_layout(layout)
+                    for item, label in labels.items():
+                        sufixo = ' ✓' if calibragem_pronta(item, layout) else ' — pendente'
+                        label.configure(text={**IMAGENS_ALVOS, **AREAS_ALVOS}[item] + sufixo)
+                    self.evento('log', 'Captura salva: ' + chave)
+                    if chave == 'titulo':
+                        self.evento('log', 'Posição do título salva. Confira os itens indicados como pendentes; mantenha a janela do cadastro na mesma posição durante as capturas.')
+                    elif chave in RELATIVOS and BASE_TITULO not in layout:
+                        self.evento('log', 'Recorte guardado. Capture o título para associar a posição; não é preciso procurar uma imagem anterior.')
+                except Exception as exc:
+                    messagebox.showerror('Calibragem', str(exc))
+                finally:
+                    fechar()
+            tela.bind('<ButtonPress-1>', baixo)
+            tela.bind('<B1-Motion>', mover)
+            tela.bind('<ButtonRelease-1>', soltar)
+            overlay.bind('<Escape>', fechar)
+            overlay.focus_force()
+        self.root.after(4000, foto)
+
+
+if __name__ == '__main__':
+    root = tk.Tk()
+    Aplicativo(root)
+    root.mainloop()

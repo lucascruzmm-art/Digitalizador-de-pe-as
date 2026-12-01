@@ -1,0 +1,7 @@
+{
+  "titulo": "SAJ — Retira sigilo de petição — Beta 5",
+  "data_registro": "2026-12-01",
+  "situacao": "aguardando_validacao_no_SAJ",
+  "integrado": false,
+  "arquivo_principal": "robo_retira_sigilo_peticao_v1.py"
+}

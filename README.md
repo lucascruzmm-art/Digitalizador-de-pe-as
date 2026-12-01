@@ -74,3 +74,7 @@ py -3.15 tests/test_texto_observacao.py
 ```
 
 Os testes simulam as interações; não abrem nem alteram processos no SAJ. O teste do texto cobre leitura direta sem Ctrl+C, STATUS completo com acentos/múltiplas linhas, alternativa Ctrl+Insert, avanço para Salvar/Fechar/Nova pesquisa e bloqueio de texto truncado.
+
+## Robô avulso de sigilo de petições
+
+A [pasta `peticoes_sigilosas`](peticoes_sigilosas/) contém a Beta 5 avulsa e suas instruções. Está em validação para futura integração; ainda não é uma das funções do integrado.
