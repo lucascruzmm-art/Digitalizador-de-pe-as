@@ -16,9 +16,17 @@ Permite editar STATUS e Código na tabela e exportar o relatório em Excel ou CS
 
 A juntada com código seguido de Enter foi confirmada como funcionando pelo usuário. Essa rotina foi preservada.
 
-Na etapa Mudar observação, a revisão atual amplia a busca da linha para a área de resultados do Fluxo, substitui a comparação quase exata de pixels por comparação dos traços (incluindo os dígitos do rodapé), aguarda duas detecções estáveis e envia apenas um Espaço à linha já selecionada pelo SAJ, sem clique adicional e sem segundo Espaço; aguarda 0,5 segundo após marcar. Continua exigindo linha e rodapé juntos; rodapé antigo sozinho não libera a edição.
+Na etapa Mudar observação, a caixa é identificada por seu contorno na primeira coluna do resultado, inclusive sobre a linha azul; a identificação não depende de o fundo coincidir com a antiga imagem branca.
 
-A correção de observação passou em testes simulados e ainda aguarda validação no SAJ. O robô avulso de sigilo de petições não está integrado neste conjunto.
+A seleção segue a regra definida pelo usuário:
+
+- Fundo branco: dois Espaços, com intervalo de 0,5 segundo.
+- Fundo azul: um Espaço.
+- Se a caixa continuar desmarcada, tenta um clique no centro da mesma caixa.
+- Se já estiver marcada, não alterna a seleção.
+- Só prossegue para Limpar/Editar observação após confirmar a marcação.
+
+O rodapé continua sendo conferido junto com a linha. A correção de seleção passou em testes simulados e ainda aguarda validação no SAJ. O robô avulso de sigilo de petições não está integrado neste conjunto.
 
 ## Executar no Windows
 
@@ -52,7 +60,7 @@ Ao atualizar uma instalação existente, preserve seu `historico_saj_beta.csv` e
 
 ## Verificação
 
-Sintaxe dos quatro fontes conferida. A juntada com Enter já foi validada pelo usuário no SAJ. A correção da consulta da observação foi testada em simulação: alteração de contraste, rodapé incompleto, linha fora da antiga faixa, estabilidade, um único Espaço sem clique adicional, pausa de 0,5 segundo e bloqueio de rodapé antigo sem linha.
+Sintaxe dos quatro fontes conferida. A juntada com Enter já foi validada pelo usuário no SAJ. A revisão da seleção foi testada com imagens sintéticas de caixas marcadas/desmarcadas sobre fundo branco/azul, contagem dos Espaços, intervalo de 0,5 segundo, clique de recuperação, confirmação da marcação, coordenadas da região e bloqueio de rodapé sem resultado.
 
 Para repetir o teste, com as bibliotecas instaladas:
 
@@ -60,4 +68,4 @@ Para repetir o teste, com as bibliotecas instaladas:
 py -3.15 tests/test_consulta_observacao.py
 ```
 
-O teste usa imagens locais de referência e simula as interações; não abre nem altera processos no SAJ.
+O teste simula as interações; não abre nem altera processos no SAJ.

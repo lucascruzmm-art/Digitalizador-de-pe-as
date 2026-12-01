@@ -316,6 +316,51 @@ def conferir_rodape(referencia, captura):
     return True
 
 
+def detectar_caixas_resultado(imagem, tamanho_referencia=21):
+    import cv2
+    import numpy as np
+    from pyscreeze import Box
+
+    rgb = np.asarray(imagem.convert('RGB'), dtype=np.int16)
+    cinza = cv2.cvtColor(rgb.astype('uint8'), cv2.COLOR_RGB2GRAY)
+    mascara = (cinza < 155).astype('uint8') * 255
+    contornos, _ = cv2.findContours(mascara, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    minimo = max(9, int(tamanho_referencia * .45))
+    maximo = max(22, int(tamanho_referencia * 1.6))
+    primeira_coluna = max(140, int(tamanho_referencia * 6))
+    encontrados = []
+    for contorno in contornos:
+        x, y, w, h = cv2.boundingRect(contorno)
+        if not (minimo <= w <= maximo and minimo <= h <= maximo
+                and .8 <= w / h <= 1.25 and x < primeira_coluna):
+            continue
+        if cv2.contourArea(contorno) < .65 * w * h:
+            continue
+        # Identifica a cor do fundo da linha à direita da caixa.
+        faixa = rgb[y:y + h, x + w + 3:min(rgb.shape[1], x + w + 100)]
+        if faixa.size == 0:
+            continue
+        azul = ((faixa[:, :, 2] - faixa[:, :, 0] > 25)
+                & (faixa[:, :, 2] > 130) & (faixa[:, :, 1] > 70))
+        branco = (faixa.min(axis=2) > 240)
+        if float(azul.mean()) >= .55:
+            fundo = 'azul'
+        elif float(branco.mean()) >= .75:
+            fundo = 'branco'
+        else:
+            continue
+        margem = max(3, int(round(min(w, h) * .25)))
+        miolo = cinza[y + margem:y + h - margem, x + margem:x + w - margem]
+        if miolo.size == 0:
+            continue
+        proporcao = float((miolo < 155).mean())
+        estado = False if proporcao <= .04 else True if proporcao >= .10 else None
+        if estado is None:
+            continue
+        encontrados.append((Box(int(x), int(y), int(w), int(h)), estado, fundo))
+    return encontrados
+
+
 def normalizar(valor):
     return ''.join(
         c
@@ -1231,19 +1276,59 @@ class Motor:
                 'pertencente ao SAJ da consulta.'
             )
 
+    def aguardar_caixa_marcada(self, esperada, tempo=2):
+        limite = time.monotonic() + tempo
+        while time.monotonic() < limite:
+            self.verificar_foco_consulta()
+            atual, estado, _ = self.caixa_resultado_visivel()
+            if (atual is not None and estado is True
+                    and abs(atual.left - esperada.left) <= 3
+                    and abs(atual.top - esperada.top) <= 3):
+                return True
+            self.aguardar(.2)
+        return False
+
     def selecionar_processo(self, registro):
         self.verificar_foco_consulta()
-        linha = self.linha_resultado_visivel()
+        caixa, marcada, fundo = self.caixa_resultado_visivel()
         rodape = self.localizar('obs_rodape', regiao=self.regiao_rodape(),
                                 tempo=0, opcional=True)
-        if linha is None or rodape is None:
-            raise RuntimeError('O resultado deixou de estar disponível antes da seleção. Nenhuma observação foi alterada.')
-        # O SAJ já entrega a linha com foco após a consulta.
-        # Um único Espaço marca o processo, sem clique ou segunda alternância.
-        self.verificar_foco_consulta()
-        self.pg.press('space')
+        if caixa is None or rodape is None:
+            raise RuntimeError('A caixa da linha e o rodapé precisam estar disponíveis antes da seleção. Nenhuma observação foi alterada.')
+        if marcada is True:
+            self.log('A caixa do processo já está marcada. Seguindo sem alternar sua seleção.')
+            return
+        janela = janela_saj_no_ponto(caixa)
+        if int(janela.handle) != int(self.janela_consulta.handle):
+            raise RuntimeError('A caixa do resultado não pertence à janela da consulta.')
+        quantidade = 2 if fundo == 'branco' else 1
+        self.log('Fundo ' + fundo + ': enviar ' + str(quantidade) + ' Espaço(s).')
+        for indice in range(quantidade):
+            self.verificar_foco_consulta()
+            self.pg.press('space')
+            if indice < quantidade - 1:
+                self.aguardar(.5)
         self.aguardar(.5)
-        self.log('Um Espaço enviado à linha já selecionada pelo SAJ; aguardados 0,5 segundo.')
+        if self.aguardar_caixa_marcada(caixa):
+            self.log('Caixa do processo marcada e conferida após os Espaços.')
+            return
+        atual, estado, _ = self.caixa_resultado_visivel()
+        if (atual is None or estado is not False
+                or abs(atual.left - caixa.left) > 3
+                or abs(atual.top - caixa.top) > 3):
+            raise RuntimeError('A caixa não foi reencontrada desmarcada na mesma linha. Nenhum clique adicional foi enviado.')
+        janela = janela_saj_no_ponto(atual)
+        if int(janela.handle) != int(self.janela_consulta.handle):
+            raise RuntimeError('A janela da caixa mudou antes da tentativa com o mouse.')
+        self.verificar_foco_consulta()
+        self.log('A caixa continua desmarcada. Tentar um clique no centro da caixa com o mouse.')
+        self.pg.click(int(atual.left + atual.width // 2),
+                      int(atual.top + atual.height // 2))
+        self.aguardar(.5)
+        if self.aguardar_caixa_marcada(atual, tempo=5):
+            self.log('Caixa do processo marcada e conferida após o clique do mouse.')
+            return
+        raise RuntimeError('A caixa não foi confirmada como marcada após os Espaços e o clique. Limpar e Editar observação não foram acionados.')
 
     def nova_pesquisa(self):
         self.etapa(
@@ -1282,13 +1367,23 @@ class Motor:
         )
         self.linha_consulta = None
 
-    def linha_resultado_visivel(self):
-        return self.localizar(
-            'obs_linha_resultado',
-            regiao=self.area_linha_resultado,
-            tempo=0,
-            opcional=True,
+    def caixa_resultado_visivel(self):
+        from pyscreeze import Box
+        self.verificar()
+        x, y, w, h = self.area_linha_resultado
+        referencia = carregar_referencia('obs_linha_resultado')
+        candidatos = detectar_caixas_resultado(
+            self.pg.screenshot(region=self.area_linha_resultado), referencia.width
         )
+        if len(candidatos) > 1:
+            raise RuntimeError('Mais de uma caixa foi encontrada na área do resultado. Nenhum processo foi marcado.')
+        if not candidatos:
+            return None, None, None
+        caixa, estado, fundo = candidatos[0]
+        return Box(int(x + caixa.left), int(y + caixa.top), caixa.width, caixa.height), estado, fundo
+
+    def linha_resultado_visivel(self):
+        return self.caixa_resultado_visivel()[0]
 
     def aguardar_grade_limpa(self, tempo=5):
         # O rodapé pode permanecer depois de Nova pesquisa.
@@ -1522,7 +1617,7 @@ class Motor:
         self.consultar_processo(registro)
 
         self.etapa(
-            'marcar o processo com um Espaço'
+            'selecionar o processo conforme o fundo e conferir a caixa'
         )
         self.selecionar_processo(registro)
 
