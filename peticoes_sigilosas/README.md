@@ -1,10 +1,14 @@
-# Retira sigilo de petição — Beta 5
+# Retira sigilo de petição — Beta 6
 
 Robô avulso em desenvolvimento. Será incorporado como função do robô integrado após validação. Não altera o funcionamento do integrado.
 
 ## Situação
 
-A Beta 4 retirou e salvou o sigilo de uma petição no teste do usuário, mas interrompeu a reconferência antes de fechar o cadastro. Esta Beta 5 corrige a navegação repetida: faz o inventário inicial uma vez e reconfere o protocolo na própria petição após salvar, sem refazer a lista a cada alteração. A Beta 5 ainda aguarda validação no SAJ.
+A Beta 4 retirou e salvou o sigilo de uma petição, mas falhou na reconferência. A Beta 5 reduziu a navegação repetida; no teste em outra máquina, parou antes de abrir o cadastro por falta de foco no SAJ ou falha na leitura do número dos autos.
+
+A Beta 6 fecha a janela de calibragem ao iniciar, oculta o robô, ativa a janela do SAJ identificada no campo calibrado e lê diretamente o campo mascarado do processo. Se não houver leitura direta, tenta Ctrl+C e Ctrl+Insert sem Ctrl+A. Continua bloqueando qualquer alteração se o processo lido divergir do informado ou se o campo não puder ser lido. Em caso de falha de leitura, solicita recalibrar apenas Processo nos autos.
+
+Esta revisão passou em testes simulados e ainda aguarda validação no SAJ.
 
 ## Como executar
 
@@ -12,7 +16,7 @@ A Beta 4 retirou e salvou o sigilo de uma petição no teste do usuário, mas in
 2. Se necessário, execute `instalar_bibliotecas.bat` na raiz do repositório. O iniciador usa Python 3.15 com Tkinter e as bibliotecas listadas no `requirements.txt` da raiz.
 3. Entre nesta pasta `peticoes_sigilosas` e execute seu `iniciar.bat`. Use Executar como administrador se necessário para interagir com o SAJ.
 4. Informe o número completo do processo e deixe esse processo aberto nos autos do SAJ.
-5. Faça a calibragem ou reutilize os arquivos locais desta mesma Beta. Feche a janela de calibragem antes de iniciar.
+5. Faça a calibragem ou reutilize os arquivos locais da Beta 5 ou Beta 6. A janela de calibragem é fechada automaticamente ao iniciar; mantenha os autos do SAJ visíveis.
 6. Clique em Iniciar processo e deixe o SAJ em primeiro plano durante os cinco segundos iniciais.
 
 Este robô é independente dos três módulos auxiliares do integrado. Não precisa copiar a pasta `imagens_saj`.
@@ -33,7 +37,7 @@ A área da lista é a do **cadastro de petições**, não a árvore Documentos d
 
 ## Fluxo combinado
 
-1. Conferir o processo já aberto nos autos.
+1. Ativar o SAJ e conferir o processo já aberto nos autos, preferencialmente por leitura direta do campo.
 2. Abrir Cadastro → Petições Intermediárias e Incidentes Processuais.
 3. Clicar na seta de retorno ao lado de Processo para carregar o processo atual, sem digitar o número no cadastro.
 4. Aguardar o cadastro/lista ficar disponível por até 60 segundos.
@@ -52,6 +56,7 @@ Teste simulado da navegação/salvamento:
 
 ```bat
 py -3.15 peticoes_sigilosas/tests/test_beta5.py
+py -3.15 peticoes_sigilosas/tests/test_inicio_beta6.py
 ```
 
 Execute o comando acima a partir da raiz do repositório. Os testes não executam ações no SAJ. A aprovação final depende de teste real na máquina do usuário.

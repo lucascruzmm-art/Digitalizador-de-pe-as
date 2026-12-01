@@ -16,7 +16,7 @@ assert x.salvas==x.conferidas==1
 x.salvar.assert_called_once_with('protocolo1');x.inventario.assert_not_called();x.registrar.assert_called_once()
 # Executar conta uma vez, avança uma vez por item, fecha e atualiza.
 x=object.__new__(m.Motor)
-for k in ('log','aguardar','abrir_cadastro','inicio_lista','avancar_peticao','processar_item','clicar','conferir_autos','tecla'):setattr(x,k,Mock())
+for k in ('log','aguardar','ativar_saj','abrir_cadastro','inicio_lista','avancar_peticao','processar_item','clicar','conferir_autos','tecla'):setattr(x,k,Mock())
 x.inventario=Mock(return_value=['a','b']);x.linha=Mock(side_effect=['a','b']);x.protocolo=Mock(side_effect=['p1','p1','p2','p2']);x.localizar=Mock(return_value=None);x.conferidas=2;x.salvas=2;x.nao_identificadas=0
 x.executar();x.inventario.assert_called_once();assert x.avancar_peticao.call_count==2;assert x.processar_item.call_count==2;x.clicar.assert_called_once_with('fechar');x.tecla.assert_called_once_with('f5')
 # Recusa repetir a petição se Down não avançar.

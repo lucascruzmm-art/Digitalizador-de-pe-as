@@ -14,7 +14,7 @@ BASE = Path(__file__).resolve().parent
 IMAGENS = BASE / 'imagens_peticoes'
 LAYOUT = BASE / 'calibracao_peticoes.json'
 HISTORICO = BASE / 'historico_sigilo_peticoes.csv'
-TITULO = 'SAJ — Retira sigilo de petição — Beta 5'
+TITULO = 'SAJ — Retira sigilo de petição — Beta 6'
 MAX_ITENS = 1000
 IMAGENS_ALVOS = {
     'cadastro': 'Menu Cadastro da barra superior do SAJ',
@@ -348,24 +348,101 @@ class Motor:
         self.clicar_ponto(caixa.left + caixa.width // 2, caixa.top + caixa.height // 2)
         self.aguardar(.5)
 
+    def ativar_saj(self):
+        import win32gui
+        import win32process
+        from pywinauto import Desktop
+        self.verificar()
+        x, y, w, h = self.area('autos_processo')
+        ponto = (int(x + w // 2), int(y + h // 2))
+        controle = win32gui.WindowFromPoint(ponto)
+        if not controle:
+            raise RuntimeError('O campo calibrado dos autos não está visível. Deixe os autos abertos e confira a área Processo nos autos.')
+        pid = win32process.GetWindowThreadProcessId(controle)[1]
+        if pid == os.getpid():
+            raise RuntimeError('Uma janela do robô está sobre o campo dos autos. Feche a calibragem e deixe o SAJ visível.')
+        raiz = win32gui.GetAncestor(controle, 2)
+        atual, vistos, pertence = raiz, set(), False
+        while atual and atual not in vistos:
+            vistos.add(atual)
+            nome = win32gui.GetWindowText(atual).upper()
+            if 'SAJ' in nome or 'SISTEMA DE AUTOMA' in nome:
+                pertence = True
+                break
+            atual = win32gui.GetWindow(atual, 4) or win32gui.GetParent(atual)
+        if not pertence:
+            raise RuntimeError('O campo calibrado está sobre outro programa. Deixe o campo do processo do SAJ visível; nenhum clique foi enviado.')
+        if not win32gui.IsWindowEnabled(raiz):
+            raise RuntimeError('A janela dos autos está bloqueada por uma caixa do SAJ. Feche essa caixa antes de iniciar.')
+        self.log('Ativar a janela do SAJ antes de conferir o processo, sem digitar nem alterar seu número.')
+        try:
+            Desktop(backend='win32').window(handle=raiz).set_focus()
+        except (OSError, RuntimeError) as exc:
+            raise RuntimeError('Não foi possível ativar o SAJ. Execute o iniciador como administrador, deixe os autos visíveis e tente novamente.') from exc
+        self.aguardar(.5)
+        self.contexto(ponto)
+
+    def ler_processo_autos(self, ponto):
+        from pywinauto import Desktop
+        self.contexto(ponto)
+        controle = Desktop(backend='win32').from_point(*ponto)
+        classe = controle.class_name().upper()
+        if not any(nome in classe for nome in ('EDIT', 'MASK', 'MEMO')):
+            return None
+        r = controle.rectangle()
+        if not (r.left <= ponto[0] < r.right and r.top <= ponto[1] < r.bottom):
+            return None
+        try:
+            texto = controle.window_text()
+        except (OSError, RuntimeError):
+            return None
+        self.contexto(ponto)
+        return texto
+
+    def conferir_numero_lido(self, texto):
+        numero = digitos(texto or '')
+        if len(numero) not in (13, 20):
+            return False
+        esperado = self.processo if len(numero) == 20 else self.processo[:13]
+        if numero != esperado:
+            raise RuntimeError('O número lido nos autos é diferente do processo informado. Nenhuma petição foi alterada.')
+        return True
+
     def conferir_autos(self):
         import pyperclip
         self.log('Conferir o número do processo já aberto nos autos.')
         x, y, w, h = self.area('autos_processo')
-        self.clicar_ponto(x + w // 2, y + h // 2)
+        ponto = (int(x + w // 2), int(y + h // 2))
+        self.contexto(ponto)
+        texto = self.ler_processo_autos(ponto)
+        if self.conferir_numero_lido(texto):
+            self.log('Número dos autos conferido por leitura direta do campo.')
+            return
+        self.log('O campo não ofereceu leitura direta. Tentar cópia sem Ctrl+A.')
         anterior = pyperclip.paste()
         try:
-            self.selecionar_campo()
-            marcador = '__CONFERIR_PROCESSO__' + str(time.monotonic_ns())
-            pyperclip.copy(marcador)
-            self.atalho('ctrl', 'c')
-            self.aguardar(.4)
-            texto = pyperclip.paste()
-            if texto == marcador or digitos(texto)[:13] != self.processo[:13]:
-                raise RuntimeError('O processo dos autos não confere com o informado, ou o campo não pôde ser lido. Nenhuma petição foi alterada nesta conferência.')
-            self.tecla('right')
+            self.clicar_ponto(*ponto)
+            self.aguardar(.3)
+            for atalho in (('ctrl', 'c'), ('ctrl', 'insert')):
+                self.selecionar_campo()
+                marcador = '__CONFERIR_PROCESSO__' + str(time.monotonic_ns())
+                pyperclip.copy(marcador)
+                self.contexto(ponto)
+                self.atalho(*atalho)
+                limite = time.monotonic() + 1.5
+                while time.monotonic() < limite:
+                    self.aguardar(.1)
+                    self.contexto(ponto)
+                    texto = pyperclip.paste()
+                    if texto != marcador:
+                        if self.conferir_numero_lido(texto):
+                            self.tecla('right')
+                            self.log('Número dos autos conferido pela cópia do campo.')
+                            return
+                        break
         finally:
             pyperclip.copy(anterior)
+        raise RuntimeError('Não foi possível ler o campo do processo nos autos. Recalibre somente Processo nos autos: capture o interior da PRIMEIRA caixa, com número-ano, sem incluir os campos 8.26 e 0090. Nenhuma petição foi alterada.')
 
     def abrir_cadastro(self):
         self.log('Abrir Cadastro → Petições Intermediárias e Incidentes Processuais.')
@@ -607,6 +684,7 @@ class Motor:
     def executar(self):
         self.log('Início em 5 segundos. Deixe o processo aberto nos autos do SAJ.')
         self.aguardar(5)
+        self.ativar_saj()
         self.abrir_cadastro()
         itens = self.inventario()
         self.log(f'{len(itens)} petição(ões) identificada(s). A lista não será refeita após cada salvamento.')
@@ -641,6 +719,7 @@ class Aplicativo:
     def __init__(self, root):
         self.root, self.fila, self.parar = root, queue.Queue(), threading.Event()
         self.executando = False
+        self.janelas_calibragem = []
         root.title(TITULO)
         root.geometry('1040x700')
         root.minsize(800, 520)
@@ -741,7 +820,11 @@ class Aplicativo:
         for w in (self.entrada, self.btn_calibrar, self.btn_iniciar):
             w.configure(state='disabled')
         self.estado.set('Em execução')
-        self.root.iconify()
+        for janela in self.janelas_calibragem:
+            if janela.winfo_exists():
+                janela.destroy()
+        self.janelas_calibragem.clear()
+        self.root.withdraw()
 
         def trabalhar():
             motor = None
@@ -765,6 +848,7 @@ class Aplicativo:
         if self.executando:
             return
         top = tk.Toplevel(self.root)
+        self.janelas_calibragem.append(top)
         top.title('Calibragem — Sigilo de petições')
         top.geometry('940x690')
         canvas = tk.Canvas(top, highlightthickness=0)
