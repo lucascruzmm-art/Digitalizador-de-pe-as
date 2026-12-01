@@ -1500,6 +1500,71 @@ class Motor:
             'Nenhuma observação foi alterada.'
         )
 
+    def selecionar_texto_observacao(self):
+        # Seleção completa do campo multilinha, sem Ctrl+A.
+        self.pg.hotkey('ctrl', 'home')
+        self.pg.hotkey('ctrl', 'shift', 'end')
+
+    def ler_texto_observacao(self, ponto):
+        from pywinauto import Desktop
+        self.verificar()
+        janela_saj_no_ponto(ponto)
+        x = int(ponto.left + ponto.width // 2)
+        y = int(ponto.top + ponto.height // 2)
+        controle = Desktop(backend='win32').from_point(x, y)
+        classe = controle.class_name().upper()
+        if not any(nome in classe for nome in ('EDIT', 'MEMO', 'RICH')):
+            return None
+        r = controle.rectangle()
+        if not (r.left <= x < r.right and r.top <= y < r.bottom):
+            return None
+        try:
+            # pywinauto consulta WM_GETTEXT com limite de tempo.
+            return controle.window_text()
+        except (OSError, RuntimeError):
+            return None
+
+    def conferir_texto_observacao(self, titulo, ponto, texto):
+        import pyperclip
+        comparar = lambda v: str(v).replace('\r\n', '\n').replace('\r', '\n')
+        janela = janela_saj_no_ponto(titulo)
+
+        def conferir_janela():
+            self.verificar()
+            atual = janela_saj_no_ponto(ponto)
+            if int(atual.handle) != int(janela.handle):
+                raise RuntimeError('A janela da observação mudou durante a conferência. Salvar não foi acionado.')
+
+        # O texto já colado pode ser lido diretamente do Memo/Edit,
+        # sem depender de o controle implementar Ctrl+C.
+        limite = time.monotonic() + 2
+        while time.monotonic() < limite:
+            conferir_janela()
+            lido = self.ler_texto_observacao(ponto)
+            if lido is not None and comparar(lido) == comparar(texto):
+                self.log('Status completo conferido diretamente no campo de observação.')
+                return
+            self.aguardar(.2)
+
+        for atalho in (('ctrl', 'c'), ('ctrl', 'insert')):
+            conferir_janela()
+            self.selecionar_texto_observacao()
+            sentinela = '__SAJ_CONFERENCIA_' + str(time.monotonic_ns()) + '__'
+            pyperclip.copy(sentinela)
+            conferir_janela()
+            self.pg.hotkey(*atalho)
+            limite = time.monotonic() + 1.5
+            while time.monotonic() < limite:
+                self.aguardar(.1)
+                conferir_janela()
+                lido = pyperclip.paste()
+                if lido != sentinela:
+                    if comparar(lido) == comparar(texto):
+                        self.log('Status completo conferido pela cópia do campo de observação.')
+                        return
+                    break
+        raise RuntimeError('Não foi possível conferir o Status completo por leitura direta nem por cópia. Salvar não foi acionado.')
+
     def preencher_observacao(self, titulo, texto):
         import pyperclip
         import numpy as np
@@ -1554,61 +1619,18 @@ class Motor:
 
             janela_saj_no_ponto(titulo)
 
-            self.pg.hotkey('ctrl', 'a')
+            self.selecionar_texto_observacao()
             pyperclip.copy(texto)
+            janela_saj_no_ponto(ponto)
             self.pg.hotkey('ctrl', 'v')
             self.aguardar(1)
 
-            self.etapa(
-                'conferir o texto colado na observação'
-            )
-            janela_saj_no_ponto(titulo)
-
-            sentinela = (
-                '__SAJ_CONFERENCIA_'
-                + str(time.monotonic_ns())
-                + '__'
-            )
-
-            # A sentinela fica apenas no clipboard.
-            # Não é digitada na observação.
-            pyperclip.copy(sentinela)
-            self.pg.hotkey('ctrl', 'a')
-            self.pg.hotkey('ctrl', 'c')
-
-            limite = time.monotonic() + 2
-            copiado = pyperclip.paste()
-
-            while (
-                copiado == sentinela
-                and time.monotonic() < limite
-            ):
-                self.aguardar(.1)
-                copiado = pyperclip.paste()
-
-            comparar = lambda v: (
-                str(v)
-                .replace('\r\n', '\n')
-                .replace('\r', '\n')
-            )
-
-            if (
-                copiado == sentinela
-                or comparar(copiado) != comparar(texto)
-            ):
-                raise RuntimeError(
-                    'Não foi possível confirmar que a caixa '
-                    'contém o Status completo. '
-                    'Salvar não foi acionado.'
-                )
-
+            self.etapa('conferir o texto colado na observação')
+            self.conferir_texto_observacao(titulo, ponto, texto)
             self.verificar()
+            janela_saj_no_ponto(ponto)
             self.pg.press('right')
-
-            self.log(
-                'Texto da observação conferido '
-                'com o Status original.'
-            )
+            self.log('Texto da observação conferido com o Status original. Seguir para Salvar.')
 
         finally:
             pyperclip.copy(anterior)

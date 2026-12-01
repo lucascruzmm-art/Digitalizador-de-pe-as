@@ -26,7 +26,11 @@ A seleção segue a regra definida pelo usuário:
 - Se já estiver marcada, não alterna a seleção.
 - Só prossegue para Limpar/Editar observação após confirmar a marcação.
 
-O rodapé continua sendo conferido junto com a linha. A correção de seleção passou em testes simulados e ainda aguarda validação no SAJ. O robô avulso de sigilo de petições não está integrado neste conjunto.
+A seleção do processo pela caixa foi confirmada como funcionando pelo usuário.
+
+Na edição da observação, a revisão atual lê diretamente o campo Memo/Edit para conferir o STATUS colado. Se o controle não permitir a leitura direta, tenta Ctrl+C e Ctrl+Insert com seleção completa sem Ctrl+A. Só aciona Salvar quando o texto completo confere, preservando acentos e múltiplas linhas.
+
+O rodapé continua sendo conferido junto com a linha. A correção da conferência do texto/salvamento passou em testes simulados e ainda aguarda validação no SAJ. O robô avulso de sigilo de petições não está integrado neste conjunto.
 
 ## Executar no Windows
 
@@ -66,6 +70,7 @@ Para repetir o teste, com as bibliotecas instaladas:
 
 ```bat
 py -3.15 tests/test_consulta_observacao.py
+py -3.15 tests/test_texto_observacao.py
 ```
 
-O teste simula as interações; não abre nem altera processos no SAJ.
+Os testes simulam as interações; não abrem nem alteram processos no SAJ. O teste do texto cobre leitura direta sem Ctrl+C, STATUS completo com acentos/múltiplas linhas, alternativa Ctrl+Insert, avanço para Salvar/Fechar/Nova pesquisa e bloqueio de texto truncado.

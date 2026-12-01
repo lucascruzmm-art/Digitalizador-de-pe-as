@@ -1,10 +1,11 @@
 {
   "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.1",
   "data": "2026-12-01",
-  "revisao": "observacao_fundo_branco_azul_e_mouse",
-  "situacao": "observacao_em_validacao_no_SAJ",
+  "revisao": "observacao_leitura_direta_texto",
+  "situacao": "salvamento_observacao_em_validacao_no_SAJ",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 55,
   "peticoes_avulso_integrado": false,
-  "juntada_validada_pelo_usuario": true
+  "juntada_validada_pelo_usuario": true,
+  "selecao_observacao_validada_pelo_usuario": true
 }
