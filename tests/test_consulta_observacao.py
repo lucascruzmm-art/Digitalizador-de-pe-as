@@ -21,7 +21,7 @@ x=ns['Motor']();x.aba_pesquisa=Box(20,180,59,26);x.janela_consulta=NS(handle=10)
 x.verificar=Mock();x.log=Mock();x.etapa=Mock();x.verificar_foco_consulta=Mock();x.regiao_rodape=Mock(return_value=(0,700,1920,380));x.linha_resultado_visivel=Mock(side_effect=[None,Box(400,400,21,21),Box(400,400,21,21)]);x.localizar=Mock(return_value=Box(500,1000,90,14));clock=[0.]
 x.aguardar=Mock(side_effect=lambda n:clock.__setitem__(0,clock[0]+n))
 with patch.object(time,'monotonic',side_effect=lambda:clock[0]):assert x.aguardar_consulta()
-x.linha_resultado_visivel=Mock(return_value=Box(400,400,21,21));x.selecionar_processo({});x.pg.click.assert_called_once_with(433,410);assert [c.args for c in x.pg.press.call_args_list]==[('space',),('space',)]
+x.linha_resultado_visivel=Mock(return_value=Box(400,400,21,21));x.selecionar_processo({});x.pg.click.assert_not_called();assert [c.args for c in x.pg.press.call_args_list]==[('space',)];x.aguardar.assert_called_with(.5)
 # Rodapé antigo sem linha nova nunca dispara seleção.
 x.linha_resultado_visivel=Mock(return_value=None)
 with patch.object(time,'monotonic',side_effect=lambda:clock[0]):assert not x.aguardar_consulta()
@@ -33,4 +33,4 @@ else:raise AssertionError('Deve recusar')
 x.pg.click.assert_not_called();x.pg.press.assert_not_called()
 for f in p.parent.glob('*'):
  if f.suffix.lower()=='.py':compile(f.read_text(encoding='utf-8-sig'),str(f),'exec')
-print('PASSOU: contraste diferente, rodapé incompleto rejeitado, linha fora da faixa antiga, espera estável, foco na linha antes dos dois Espaços, rodapé antigo sem linha bloqueado, sintaxe dos 4 códigos.')
+print('PASSOU: contraste diferente, rodapé incompleto rejeitado, linha fora da faixa antiga, espera estável, um Espaço sem clique adicional e pausa de 0,5 s, rodapé antigo sem linha bloqueado, sintaxe dos 4 códigos.')

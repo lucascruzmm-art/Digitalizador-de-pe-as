@@ -1232,28 +1232,18 @@ class Motor:
             )
 
     def selecionar_processo(self, registro):
-        from pyscreeze import Box
         self.verificar_foco_consulta()
         linha = self.linha_resultado_visivel()
         rodape = self.localizar('obs_rodape', regiao=self.regiao_rodape(),
                                 tempo=0, opcional=True)
         if linha is None or rodape is None:
             raise RuntimeError('O resultado deixou de estar disponível antes da seleção. Nenhuma observação foi alterada.')
-        # Clica na linha ao lado da caixa, sem marcar/desmarcar pelo mouse.
-        x = int(linha.left + linha.width + 12)
-        y = int(linha.top + linha.height // 2)
-        janela = janela_saj_no_ponto(Box(x - 2, y - 2, 4, 4))
-        if int(janela.handle) != int(self.janela_consulta.handle):
-            raise RuntimeError('A linha do resultado não pertence à janela da consulta.')
-        self.pg.click(x, y)
+        # O SAJ já entrega a linha com foco após a consulta.
+        # Um único Espaço marca o processo, sem clique ou segunda alternância.
+        self.verificar_foco_consulta()
+        self.pg.press('space')
         self.aguardar(.5)
-        for indice in range(2):
-            self.verificar_foco_consulta()
-            self.pg.press('space')
-            if indice == 0:
-                self.aguardar(.5)
-        self.aguardar(.5)
-        self.log('Foco colocado na linha do resultado; dois Espaços enviados para selecionar o processo.')
+        self.log('Um Espaço enviado à linha já selecionada pelo SAJ; aguardados 0,5 segundo.')
 
     def nova_pesquisa(self):
         self.etapa(
@@ -1532,7 +1522,7 @@ class Motor:
         self.consultar_processo(registro)
 
         self.etapa(
-            'selecionar o processo com dois Espaços'
+            'marcar o processo com um Espaço'
         )
         self.selecionar_processo(registro)
 

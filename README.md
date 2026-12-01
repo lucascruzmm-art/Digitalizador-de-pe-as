@@ -16,7 +16,7 @@ Permite editar STATUS e Código na tabela e exportar o relatório em Excel ou CS
 
 A juntada com código seguido de Enter foi confirmada como funcionando pelo usuário. Essa rotina foi preservada.
 
-Na etapa Mudar observação, a revisão atual amplia a busca da linha para a área de resultados do Fluxo, substitui a comparação quase exata de pixels por comparação dos traços (incluindo os dígitos do rodapé), aguarda duas detecções estáveis e coloca o foco na linha antes dos dois Espaços. Continua exigindo linha e rodapé juntos; rodapé antigo sozinho não libera a edição.
+Na etapa Mudar observação, a revisão atual amplia a busca da linha para a área de resultados do Fluxo, substitui a comparação quase exata de pixels por comparação dos traços (incluindo os dígitos do rodapé), aguarda duas detecções estáveis e envia apenas um Espaço à linha já selecionada pelo SAJ, sem clique adicional e sem segundo Espaço; aguarda 0,5 segundo após marcar. Continua exigindo linha e rodapé juntos; rodapé antigo sozinho não libera a edição.
 
 A correção de observação passou em testes simulados e ainda aguarda validação no SAJ. O robô avulso de sigilo de petições não está integrado neste conjunto.
 
@@ -52,7 +52,7 @@ Ao atualizar uma instalação existente, preserve seu `historico_saj_beta.csv` e
 
 ## Verificação
 
-Sintaxe dos quatro fontes conferida. A juntada com Enter já foi validada pelo usuário no SAJ. A correção da consulta da observação foi testada em simulação: alteração de contraste, rodapé incompleto, linha fora da antiga faixa, estabilidade, foco na linha antes dos Espaços e bloqueio de rodapé antigo sem linha.
+Sintaxe dos quatro fontes conferida. A juntada com Enter já foi validada pelo usuário no SAJ. A correção da consulta da observação foi testada em simulação: alteração de contraste, rodapé incompleto, linha fora da antiga faixa, estabilidade, um único Espaço sem clique adicional, pausa de 0,5 segundo e bloqueio de rodapé antigo sem linha.
 
 Para repetir o teste, com as bibliotecas instaladas:
 
