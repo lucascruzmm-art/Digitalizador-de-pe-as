@@ -12,11 +12,13 @@ Código completo do robô integrado, com os três módulos auxiliares e 55 image
 
 Permite editar STATUS e Código na tabela e exportar o relatório em Excel ou CSV.
 
-## Última alteração — 01/12/2026
+## Atualizações — 01/12/2026
 
-Na juntada, localiza a célula Código uma vez, substitui seu conteúdo sem Ctrl+A, cola o código e envia Enter. Não depende de copiar o conteúdo da grade para confirmar o avanço. Verifica a janela antes dos comandos e aguarda o importador antes de informar o PDF.
+A juntada com código seguido de Enter foi confirmada como funcionando pelo usuário. Essa rotina foi preservada.
 
-Esta correção foi testada em simulação e ainda aguarda validação no SAJ. Não é uma nova versão aprovada. O robô avulso de sigilo de petições não está integrado neste conjunto.
+Na etapa Mudar observação, a revisão atual amplia a busca da linha para a área de resultados do Fluxo, substitui a comparação quase exata de pixels por comparação dos traços (incluindo os dígitos do rodapé), aguarda duas detecções estáveis e coloca o foco na linha antes dos dois Espaços. Continua exigindo linha e rodapé juntos; rodapé antigo sozinho não libera a edição.
+
+A correção de observação passou em testes simulados e ainda aguarda validação no SAJ. O robô avulso de sigilo de petições não está integrado neste conjunto.
 
 ## Executar no Windows
 
@@ -50,4 +52,12 @@ Ao atualizar uma instalação existente, preserve seu `historico_saj_beta.csv` e
 
 ## Verificação
 
-Sintaxe dos quatro fontes conferida. A sequência de colagem/Enter foi verificada em simulação, incluindo bloqueio quando a janela muda e preservação do conteúdo anterior da área de transferência. Não houve execução desta revisão no SAJ neste ambiente.
+Sintaxe dos quatro fontes conferida. A juntada com Enter já foi validada pelo usuário no SAJ. A correção da consulta da observação foi testada em simulação: alteração de contraste, rodapé incompleto, linha fora da antiga faixa, estabilidade, foco na linha antes dos Espaços e bloqueio de rodapé antigo sem linha.
+
+Para repetir o teste, com as bibliotecas instaladas:
+
+```bat
+py -3.15 tests/test_consulta_observacao.py
+```
+
+O teste usa imagens locais de referência e simula as interações; não abre nem altera processos no SAJ.

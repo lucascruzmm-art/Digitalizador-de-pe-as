@@ -278,21 +278,42 @@ def conferir_aba_ativa(referencia, captura):
 
 
 def conferir_rodape(referencia, captura):
+    import cv2
     import numpy as np
 
     if referencia.size != captura.size:
         return False
 
-    a = np.asarray(
-        referencia.convert('RGB'), dtype=np.float32
-    )
-    b = np.asarray(
-        captura.convert('RGB'), dtype=np.float32
-    )
+    def tracos(imagem):
+        cinza = cv2.cvtColor(np.asarray(imagem.convert('RGB')), cv2.COLOR_RGB2GRAY)
+        _, mascara = cv2.threshold(cinza, 0, 255, cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU)
+        return mascara != 0
 
-    diferenca = np.abs(a - b).mean(axis=2)
+    a, b = tracos(referencia), tracos(captura)
+    if int(a.sum()) < 8 or int(b.sum()) < 8:
+        return False
+    intersecao = int((a & b).sum())
+    # Compara os traços, não a cor do fundo nem os pixels suavizados.
+    # Continua exigindo o conteúdo completo, inclusive os dígitos do rodapé.
+    if intersecao / int(a.sum()) < .94 or intersecao / int(b.sum()) < .94:
+        return False
 
-    return float(np.mean(diferenca <= 20)) >= .995
+    def componentes(mascara):
+        _, rotulos, stats, _ = cv2.connectedComponentsWithStats(mascara.astype('uint8'), 8)
+        indices = [i for i in range(1, len(stats)) if stats[i, cv2.CC_STAT_AREA] >= 2]
+        return rotulos, sorted(indices, key=lambda i: (int(stats[i, 0]), int(stats[i, 1]))), stats
+
+    ra, ia, sa = componentes(a)
+    rb, ib, sb = componentes(b)
+    if len(ia) != len(ib):
+        return False
+    for ca, cb in zip(ia, ib):
+        if any(abs(int(sa[ca, k]) - int(sb[cb, k])) > 1 for k in range(4)):
+            return False
+        comum = int(((ra == ca) & (rb == cb)).sum())
+        if comum / max(int(sa[ca, 4]), int(sb[cb, 4])) < .85:
+            return False
+    return True
 
 
 def normalizar(valor):
@@ -1211,20 +1232,28 @@ class Motor:
             )
 
     def selecionar_processo(self, registro):
+        from pyscreeze import Box
+        self.verificar_foco_consulta()
+        linha = self.linha_resultado_visivel()
+        rodape = self.localizar('obs_rodape', regiao=self.regiao_rodape(),
+                                tempo=0, opcional=True)
+        if linha is None or rodape is None:
+            raise RuntimeError('O resultado deixou de estar disponível antes da seleção. Nenhuma observação foi alterada.')
+        # Clica na linha ao lado da caixa, sem marcar/desmarcar pelo mouse.
+        x = int(linha.left + linha.width + 12)
+        y = int(linha.top + linha.height // 2)
+        janela = janela_saj_no_ponto(Box(x - 2, y - 2, 4, 4))
+        if int(janela.handle) != int(self.janela_consulta.handle):
+            raise RuntimeError('A linha do resultado não pertence à janela da consulta.')
+        self.pg.click(x, y)
+        self.aguardar(.5)
         for indice in range(2):
             self.verificar_foco_consulta()
             self.pg.press('space')
-
             if indice == 0:
                 self.aguardar(.5)
-
         self.aguardar(.5)
-
-        self.log(
-            'Dois Espaços enviados após a consulta. '
-            'Seleção pelo comportamento do SAJ, '
-            'sem confirmação por imagem.'
-        )
+        self.log('Foco colocado na linha do resultado; dois Espaços enviados para selecionar o processo.')
 
     def nova_pesquisa(self):
         self.etapa(
@@ -1252,40 +1281,16 @@ class Motor:
         )
 
     def preparar_regiao_resultado(self):
-        # Usa a aba Pesquisar já reconhecida e os limites
-        # da janela SAJ. Não depende do cabeçalho da grade.
+        # A altura da primeira linha varia com o layout do Fluxo.
+        # A antiga faixa estreita podia terminar antes do resultado.
         aba = self.aba_pesquisa
-        janela = self.regiao_janela(self.janela_consulta)
-
-        esquerda = max(
-            janela[0],
-            int(
-                aba.left + aba.width
-                + max(100, aba.width * 2)
-            ),
-        )
-        topo = max(
-            janela[1],
-            int(
-                aba.top + aba.height
-                + max(18, aba.height)
-            ),
-        )
-        direita = janela[0] + janela[2]
-        baixo = min(
-            janela[1] + janela[3],
-            topo + max(85, int(aba.height) * 5),
-        )
-
+        x, y, w, h = self.regiao_janela(self.janela_consulta)
+        esquerda = max(x, int(aba.left + aba.width + max(100, aba.width * 2)))
+        topo = max(y, int(aba.top - aba.height))
         self.area_linha_resultado = normalizar_regiao(
-            (
-                esquerda,
-                topo,
-                direita - esquerda,
-                baixo - topo,
-            ),
-            self.pg.size(),
+            (esquerda, topo, x + w - esquerda, y + h - topo), self.pg.size()
         )
+        self.linha_consulta = None
 
     def linha_resultado_visivel(self):
         return self.localizar(
@@ -1319,48 +1324,33 @@ class Motor:
             )
 
     def aguardar_consulta(self):
-        self.etapa(
-            'aguardar LINHA do resultado e rodapé '
-            f'por até {TEMPO_CONSULTA} segundos'
-        )
-
+        self.etapa('aguardar a linha do resultado e o rodapé da consulta')
         limite = time.monotonic() + TEMPO_CONSULTA
-
+        aviso = time.monotonic() + 3
+        anterior, estavel = None, 0
         while time.monotonic() < limite:
             self.verificar()
             linha = self.linha_resultado_visivel()
-            rodape = None
-
-            if linha is not None:
-                rodape = self.localizar(
-                    'obs_rodape',
-                    regiao=self.regiao_rodape(),
-                    tempo=0,
-                    opcional=True,
-                )
-
+            rodape = self.localizar('obs_rodape', regiao=self.regiao_rodape(),
+                                    tempo=0, opcional=True)
             if linha is not None and rodape is not None:
-                try:
-                    self.verificar_foco_consulta()
-                except RuntimeError:
-                    pass
-                else:
-                    self.log(
-                        'Linha do resultado presente '
-                        'e rodapé reconhecido. '
-                        'Seguindo para os dois Espaços.'
-                    )
+                self.verificar_foco_consulta()
+                atual = tuple(map(int, linha))
+                estavel = estavel + 1 if atual == anterior else 1
+                anterior = atual
+                if estavel >= 2:
+                    self.linha_consulta = linha
+                    self.log('Linha do resultado e rodapé confirmados; preparar o foco para selecionar o processo.')
                     return True
-
+            else:
+                anterior, estavel = None, 0
+            if time.monotonic() >= aviso:
+                self.log('Consulta: linha ' + ('reconhecida' if linha is not None else 'não reconhecida')
+                         + '; rodapé ' + ('reconhecido' if rodape is not None else 'não reconhecido') + '.')
+                aviso = time.monotonic() + 3
             restante = limite - time.monotonic()
-
-            if restante <= 0:
-                break
-
-            self.aguardar(
-                min(INTERVALO_VERIFICACAO, restante)
-            )
-
+            if restante > 0:
+                self.aguardar(min(INTERVALO_VERIFICACAO, restante))
         return False
 
     def consultar_processo(self, registro):
