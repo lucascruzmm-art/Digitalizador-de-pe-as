@@ -1,0 +1,9 @@
+openpyxl
+PyAutoGUI
+PyScreeze
+Pillow
+numpy
+opencv-python
+pyperclip
+pywinauto
+pywin32
