@@ -15,7 +15,7 @@ BASE = Path(__file__).resolve().parent
 IMAGENS = BASE / 'imagens_peticoes'
 LAYOUT = BASE / 'calibracao_peticoes.json'
 HISTORICO = BASE / 'historico_sigilo_peticoes.csv'
-TITULO = 'SAJ — Retira sigilo de petição — Beta 13'
+TITULO = 'SAJ — Retira sigilo de petição — Beta 14'
 MAX_ITENS = 1000
 TEMPO_CONFERENCIA = .5
 PAUSA_CLIQUE = .25
@@ -31,7 +31,7 @@ IMAGENS_ALVOS = {
     'fechar': 'Fechar no rodapé do cadastro',
 }
 AREAS_ALVOS = {
-    'autos_processo': 'LEGADO/OPCIONAL: área do campo dos autos; não é usada na conferência da Beta 13',
+    'autos_processo': 'LEGADO/OPCIONAL: área do campo dos autos; não é usada na conferência da Beta 14',
     'lista': 'PAINEL ESQUERDO DO CADASTRO: processo + petições + espaço vazio; sem título e barras (não é a lista de documentos dos autos)',
     'protocolo': 'CAIXA Nº do protocolo à direita: somente o interior preenchido (ex.: WEFM...), com uma petição selecionada',
 }
@@ -718,8 +718,8 @@ class Motor:
         self._reabertura_tentada = False
         while True:
             self.verificar()
-            self.contexto()
             try:
+                self.contexto()
                 reaberto = self.preparar_retomada_cadastro(reabrir=not reaberto) or reaberto
                 # O HWND e os handles dos itens podem mudar em momentos distintos.
                 if not self.descobrir_arvore_nativa():
@@ -731,7 +731,10 @@ class Motor:
                 self.selecionar_item_nativo(identidade, estabilizar=0)
                 self.log('Lista de petições retomada e seleção confirmada; continuar a sequência original.')
                 return
-            except ArvoreEmAtualizacao as exc:
+            except (ArvoreEmAtualizacao, ContextoIndisponivel) as exc:
+                if isinstance(exc, ContextoIndisponivel) and not self.saj_em_primeiro_plano():
+                    raise
+                # Diálogo temporário do próprio SAJ: só esperar, sem clicar/ativar/reabrir.
                 motivo = str(exc)
             restante = limite - time.monotonic()
             if restante <= 0:
@@ -895,12 +898,53 @@ class Motor:
             self.aguardar(INTERVALO_LEITURA)
         raise RuntimeError('A caixa não ficou desmarcada após o clique. Salvar não foi acionado.')
 
+    def saj_em_primeiro_plano(self):
+        import win32gui
+        import win32process
+        self.verificar()
+        ativo = win32gui.GetForegroundWindow()
+        return bool(ativo and getattr(self, 'pid', None) is not None
+                    and win32process.GetWindowThreadProcessId(ativo)[1] == self.pid)
+
+    def aguardar_saj_apos_salvar(self, tempo=15, minimo=3):
+        import win32gui
+        self.log('Aguardar pelo menos 3 segundos após Salvar e a liberação da janela pelo SAJ; sem cliques durante o processamento.')
+        inicio = time.monotonic()
+        limite = inicio + tempo
+        estavel = 0
+        while True:
+            self.verificar()
+            # Não toma foco de outro aplicativo nem tenta fechar caixas de processamento.
+            if not self.saj_em_primeiro_plano():
+                raise ContextoIndisponivel('O SAJ saiu do primeiro plano durante o salvamento. Nenhum novo comando foi enviado.')
+            if time.monotonic() - inicio >= minimo:
+                try:
+                    ativo = self.contexto()
+                    cadastro = self.localizar_cadastro_nativo()
+                    raiz_ativa = win32gui.GetAncestor(ativo, 2)
+                    permitidas = {getattr(self, 'janela_saj', None)}
+                    if cadastro is not None:
+                        permitidas.add(win32gui.GetAncestor(cadastro, 2))
+                    if raiz_ativa not in permitidas:
+                        raise ContextoIndisponivel('O SAJ ainda mantém uma janela de processamento sobre o cadastro.')
+                    estavel += 1
+                    if estavel >= 2:
+                        self.log('SAJ disponível após o salvamento; conferir o resultado e retomar a lista.')
+                        return
+                except ContextoIndisponivel:
+                    estavel = 0
+            restante = limite - time.monotonic()
+            if restante <= 0:
+                raise RuntimeError('O SAJ não liberou o cadastro após Salvar em 15 segundos. Salvar não será repetido; confira o resultado no SAJ.')
+            self.aguardar(min(.1, restante))
+
     def salvar(self, protocolo):
         captura = self.pg.screenshot()
         if self.protocolo(captura) != protocolo or self.estado_sigilo(captura)[0] is not False:
             raise RuntimeError('Os dados mudaram antes de salvar. Salvamento não acionado.')
         self.clicar('salvar', pausa=PAUSA_CLIQUE)
-        # Não há pausa longa fixa. Só aguarda se o SAJ ainda está salvando.
+        self.aguardar_saj_apos_salvar()
+        # Confirmar o botão inativo e o protocolo somente depois que o SAJ liberar a janela.
         limite = time.monotonic() + 15
         estavel = 0
         while time.monotonic() < limite:

@@ -78,10 +78,12 @@ with patch.dict(sys.modules, pyscreeze=NS(Box=Box, ImageNotFoundException=NaoEnc
     x, clock = motor(False)
     protocolo = x.protocolo(tela(False))
     x.clicar = Mock()
+    x.aguardar_saj_apos_salvar = Mock()  # Espera nativa coberta no teste Beta 14.
     x.pg.screenshot.side_effect = [tela(False, True)] * 4 + [tela(False), tela(False)]
     with patch.object(m.time, 'monotonic', side_effect=lambda: clock[0]):
         x.salvar(protocolo)
     x.clicar.assert_called_once_with('salvar', pausa=.25)
+    x.aguardar_saj_apos_salvar.assert_called_once_with()
     assert x.pg.screenshot.call_count == 6
     assert all(c.args[0] <= .02 for c in x.aguardar.call_args_list)
 

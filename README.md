@@ -97,6 +97,6 @@ Os testes simulam as interações; não abrem nem alteram processos no SAJ. O te
 
 ## Robô avulso de sigilo de petições
 
-A [pasta `peticoes_sigilosas`](peticoes_sigilosas/) contém a Beta 13 avulsa e suas instruções. Está em validação para futura integração; ainda não é uma das funções do integrado.
+A [pasta `peticoes_sigilosas`](peticoes_sigilosas/) contém a Beta 14 avulsa e suas instruções. Está em validação para futura integração; ainda não é uma das funções do integrado.
 
-O fluxo da Beta 7 de petições foi validado pelo usuário; a velocidade da Beta 8 melhorou no teste do usuário; a Beta 13 reencontra o cadastro e sua árvore sem coordenadas da tela, reabre o cadastro se ele fechou após salvar e reconfere o mesmo processo antes de continuar; aguarda validação no SAJ. A integração prevista usa a mesma planilha e o mesmo processo: [detalhes](peticoes_sigilosas/INTEGRACAO.md).
+O fluxo da Beta 7 de petições foi validado pelo usuário; a velocidade da Beta 8 melhorou no teste do usuário; a Beta 14 espera no mínimo 3 segundos após Salvar e aguarda o SAJ liberar o cadastro antes de reconferir o salvamento e retomar a sequência; aguarda validação no SAJ. A integração prevista usa a mesma planilha e o mesmo processo: [detalhes](peticoes_sigilosas/INTEGRACAO.md).
