@@ -1,6 +1,20 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.2.1
+# Robô Sisbajud TJSP — Integrado — Versão 1.2.2
 
 Código completo do robô integrado, com os módulos auxiliares, 55 imagens gerais e a calibração aprovada de petições.
+
+## Correção 1.2.2 — lista virtual e pendências
+
+O log da máquina do usuário identificou a classe real **TVirtualStringTree**. Esse controle não responde ao protocolo SysTreeView32; portanto, a revisão 1.2.1 ainda parava na conferência inicial.
+
+A revisão 1.2.2 reconhece essa classe sem enviar mensagens TreeView. Confirma o painel superior, chega ao fim da lista, localiza **Peças sigilosas**, clica no rótulo e usa seta para a direita para abrir o grupo. Lê os rótulos com o **OCR local do Windows**, via Windows PowerShell/WinRT, usando uma captura temporária apenas da lista. A imagem é removida ao terminar e não é enviada a serviços externos. Não exige pacote Python de OCR nem nova calibração. O reconhecimento de texto precisa estar disponível para algum idioma instalado no Windows; uma indisponibilidade é informada como erro, nunca como ausência de petições.
+
+A leitura distingue o recuo dos filhos e as páginas descendentes. Encontrando outras peças além de decisão, abre o cadastro e usa a Beta 14 aprovada para conferir todas as petições. Apenas decisões dispensam o cadastro. Se a leitura não for concluída, interrompe o lote nesse processo e mantém o motivo no resultado; não segue silenciosamente à próxima linha.
+
+A busca inicial por **Pendências e Prazos** fica limitada a **2 segundos**. Com Transição selecionada, o prazo começa no Tab e inclui a pausa de carregamento. Se a janela for encontrada, seu tratamento continua; o limite não interrompe uma pendência que já está sendo tratada. O robô avulso de transição permanece inalterado.
+
+Para atualizar de 1.2/1.2.1, substitua somente `robosisbajud_integrado_5func_v1.PY`. Preserve a pasta de petições, os módulos aprovados, imagens, calibrações e históricos.
+
+Os testes simulam a classe virtual, clique/expansão, OCR com decisão/petição/páginas, rolagem, parada do processo auxiliar e pendências antes/depois dos 2 segundos. O OCR WinRT não está disponível no ambiente Wine usado para os demais testes: **a leitura na máquina Windows do usuário ainda precisa ser validada**.
 
 ## Correção 1.2.1 — leitura de Peças sigilosas
 
@@ -112,6 +126,7 @@ py -3.15 tests/test_texto_observacao.py
 py -3.15 tests/test_interface_acoes.py
 py -3.15 tests/test_integracao_peticoes.py
 py -3.15 tests/test_filtro_arvore_windows.py
+py -3.15 tests/test_virtual_e_pendencias.py
 ```
 
 Os testes simulam as interações; não abrem nem alteram processos no SAJ. O teste do texto cobre leitura direta sem Ctrl+C, STATUS completo com acentos/múltiplas linhas, alternativa Ctrl+Insert, avanço para Salvar/Fechar/Nova pesquisa e bloqueio de texto truncado.

@@ -1,4 +1,4 @@
-# Integração de Retirar sigilo/Petição — versão 1.2.1
+# Integração de Retirar sigilo/Petição — versão 1.2.2
 
 A Beta 14 avulsa foi aprovada pelo usuário. A adaptação ao integrado está implementada e aguarda validação no SAJ.
 
@@ -11,6 +11,8 @@ A mesma linha da planilha fornece Processo para todas as funções. O integrado 
 O integrado lê nativamente o grupo Peças sigilosas da árvore superior de documentos, incluindo filhos fora da área visível e nomes repetidos. Ausência do grupo ou apenas decisões dispensa Cadastro. Outros documentos sigilosos acionam a rotina de petições. Não confunde páginas descendentes de uma decisão com outra petição. Árvore vazia/ilegível ou CNJ divergente bloqueiam a verificação, sem assumir que não há sigilo.
 
 A revisão 1.2.1 também reconhece árvores personalizadas entregues como HwndWrapper genérico e expande Peças sigilosas mesmo quando os filhos já estão acessíveis. A correção foi exercitada com uma classe de janela personalizada real sob Windows/Wine.
+
+Na revisão 1.2.2, TVirtualStringTree tem leitura visual por OCR local do Windows. O grupo é clicado e expandido; páginas descendentes não são tratadas como petições. A captura temporária é local e removida. Falhas de leitura interrompem o lote nesse processo, sem serem interpretadas como ausência de sigilo e sem avançar à próxima linha. A busca inicial de Pendências e Prazos é de 2 segundos; o tratamento da janela encontrada continua normalmente. A leitura WinRT ainda requer validação no Windows do usuário.
 
 ## Execução aprovada
 

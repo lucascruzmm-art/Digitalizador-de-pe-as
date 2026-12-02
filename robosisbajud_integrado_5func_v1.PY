@@ -9,9 +9,10 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.2.1'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.2.2'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES = ('transicao',) + DIGITAIS + ('observacao',)
+TEMPO_BUSCA_PENDENCIAS_INTEGRADO = 2
 NAVEGACAO = {'obs_titulo_digital': 'INTEGRAÇÃO: somente o título Digitalização de Peças Processuais da janela do SAJ, sem número do processo', 'obs_fechar_digital': 'INTEGRAÇÃO: X da janela Digitalização de Peças, na mesma barra do título; não capture o X que encerra todo o SAJ'}
 
 def selecionar_campo_sem_ctrl_a(pg, multilinha=False):
@@ -133,6 +134,7 @@ principal.HISTORICO_ANTERIOR = BASE / 'historico_saj.csv'
 observacao.ParadaSolicitada = principal.ParadaSolicitada
 transicao.ParadaSolicitada = principal.ParadaSolicitada
 principal.ACOES = ACOES
+principal.TEMPO_BUSCA_PENDENCIAS = TEMPO_BUSCA_PENDENCIAS_INTEGRADO
 principal.NOMES_ACOES = {'transicao': 'Encerrar pendência', 'juntada': 'Juntar PDF', 'peticoes': 'Retirar sigilo: Petição', 'sigilo': 'Retirar sigilo: Decisão', 'liberacao': 'Liberar peças', 'observacao': 'Mudar observação'}
 principal.ALVOS.update(observacao.ALVOS)
 principal.ALVOS.update(NAVEGACAO)
@@ -157,7 +159,7 @@ def imagens_necessarias(acoes, inicio=False):
         if inicio:
             chaves.add('digitalizacao')
     if 'peticoes' in acoes:
-        chaves.add('sigilo_lista')
+        chaves.update(('sigilo_lista', 'sigilo_grupo'))
     if 'observacao' in acoes:
         chaves.update((chave for chave in observacao.ALVOS if chave not in ('obs_fluxo', 'obs_barra_pesquisa')))
         if inicio or digitais or 'transicao' in acoes:
@@ -224,6 +226,107 @@ class ObservadorIntegrado(observacao.Motor):
     def aguardar_consulta(self):
         self.integrador.monitorar_pendencias = True
         return super().aguardar_consulta()
+
+def ler_arvore_com_ocr_windows(imagem, verificar, tempo=15):
+    """OCR local do Windows; a captura temporária não sai da máquina."""
+    import base64
+    import json
+    import os
+    import subprocess
+    import tempfile
+    script = r'''
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$null = [Windows.Storage.StorageFile, Windows.Storage, ContentType=WindowsRuntime]
+$null = [Windows.Storage.FileAccessMode, Windows.Storage, ContentType=WindowsRuntime]
+$null = [Windows.Storage.Streams.IRandomAccessStream, Windows.Storage.Streams, ContentType=WindowsRuntime]
+$null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Foundation, ContentType=WindowsRuntime]
+$null = [Windows.Graphics.Imaging.SoftwareBitmap, Windows.Foundation, ContentType=WindowsRuntime]
+$null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType=WindowsRuntime]
+$null = [Windows.Media.Ocr.OcrResult, Windows.Foundation, ContentType=WindowsRuntime]
+$asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+    $_.Name -eq 'AsTask' -and $_.IsGenericMethod -and $_.GetParameters().Count -eq 1 -and
+    $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
+} | Select-Object -First 1
+function Await($operation, [Type]$resultType) {
+    $task = $asTask.MakeGenericMethod($resultType).Invoke($null, @($operation))
+    $task.Wait()
+    return $task.Result
+}
+$file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($env:SAJ_OCR_IMAGEM)) ([Windows.Storage.StorageFile])
+$stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
+$decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
+$bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
+try {
+    $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
+    if ($null -eq $engine) {
+        $language = [Windows.Media.Ocr.OcrEngine]::AvailableRecognizerLanguages | Select-Object -First 1
+        if ($null -ne $language) { $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($language) }
+    }
+    if ($null -eq $engine) { throw 'O reconhecimento de texto do Windows não está disponível para os idiomas instalados.' }
+    $result = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
+    $lines = @($result.Lines | ForEach-Object {
+        $words = @($_.Words)
+        if ($words.Count -gt 0) {
+            $left = ($words | ForEach-Object {$_.BoundingRect.X} | Measure-Object -Minimum).Minimum
+            $top = ($words | ForEach-Object {$_.BoundingRect.Y} | Measure-Object -Minimum).Minimum
+            $right = ($words | ForEach-Object {$_.BoundingRect.X + $_.BoundingRect.Width} | Measure-Object -Maximum).Maximum
+            $bottom = ($words | ForEach-Object {$_.BoundingRect.Y + $_.BoundingRect.Height} | Measure-Object -Maximum).Maximum
+            [PSCustomObject]@{text=$_.Text; left=$left; top=$top; width=($right-$left); height=($bottom-$top)}
+        }
+    })
+    ConvertTo-Json -InputObject $lines -Compress -Depth 4
+} finally { $bitmap.Dispose(); $stream.Dispose() }
+'''
+    if sys.platform != 'win32':
+        raise RuntimeError('A leitura da lista virtual requer o reconhecimento de texto local do Windows.')
+    verificar()
+    escala = min(2., 2000. / max(imagem.size))
+    with tempfile.TemporaryDirectory(prefix='saj_arvore_') as pasta:
+        caminho = Path(pasta) / 'lista.png'
+        imagem.resize((int(imagem.width * escala), int(imagem.height * escala))).save(caminho)
+        ambiente = dict(os.environ, SAJ_OCR_IMAGEM=str(caminho))
+        comando = ['powershell.exe', '-NoProfile', '-NonInteractive', '-EncodedCommand',
+                   base64.b64encode(script.encode('utf-16-le')).decode('ascii')]
+        processo = subprocess.Popen(comando, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   env=ambiente, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        limite = time.monotonic() + tempo
+        try:
+            while processo.poll() is None:
+                verificar()
+                if time.monotonic() >= limite:
+                    raise RuntimeError('O reconhecimento de texto da lista virtual excedeu o prazo. Nenhum cadastro foi aberto.')
+                time.sleep(.05)
+            saida, erro = processo.communicate()
+            if processo.returncode:
+                detalhe = erro.decode('utf-8-sig', errors='replace').strip()
+                raise RuntimeError('Falha no reconhecimento local da lista virtual: ' + detalhe[:700])
+            linhas = json.loads(saida.decode('utf-8-sig'))
+            if not isinstance(linhas, list):
+                raise RuntimeError('O reconhecimento da lista virtual não retornou linhas válidas.')
+            return [dict(text=str(linha['text']), **{k: float(linha[k]) / escala
+                         for k in ('left', 'top', 'width', 'height')}) for linha in linhas]
+        finally:
+            if processo.poll() is None:
+                processo.kill()
+                processo.communicate()
+
+
+def nomes_filhos_sigilosos(linhas, grupo_x, grupo_y, altura_grupo):
+    """Classifica somente rótulos no recuo dos filhos, sem páginas descendentes."""
+    nomes = []
+    for linha in linhas:
+        if linha['top'] < grupo_y - 2:
+            continue
+        recuo = linha['left'] - grupo_x
+        if max(7, altura_grupo * .55) <= recuo <= max(25, altura_grupo * 2.2):
+            texto = re.sub(r'^[^\wÀ-ÿ]+', '', str(linha['text']).strip())
+            if texto and not re.match(r'^PAGINA(?:\b|:)', principal.normalizar(texto)):
+                nomes.append(texto)
+    return nomes
+
 
 class EntradaPeticoes:
     """Pausas locais por chamada, sem alterar pg.PAUSE dos demais motores."""
@@ -434,16 +537,16 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.aguardar(principal.ESPERA_APOS_DIGITAR_PROCESSO)
         self.etapa('carregar processo com Tab')
         self.monitorar_pendencias = True
+        limite = time.monotonic() + TEMPO_BUSCA_PENDENCIAS_INTEGRADO
         self.tecla('tab', pausa=principal.ESPERA_APOS_BUSCAR_PROCESSO)
         self.etapa('verificar pendências de transição de fila')
-        limite = time.monotonic() + transicao.TEMPO_PENDENCIAS
         while self.pendencias_vistas == 0:
             self.verificar()
             if self.conferir_pendencia(forcar=True):
                 break
             if time.monotonic() >= limite:
                 break
-            self.aguardar(0.25)
+            self.aguardar(min(.1, max(0, limite - time.monotonic())))
         if not self.pendencias_vistas:
             self.executar_acao(registro, self.acoes_integradas, 'transicao', lambda: 'sem janela de Pendências e Prazos')
 
@@ -550,6 +653,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
                         or not r.left <= x < r.right or not r.top <= y < r.bottom
                         or abs(r.top - (cabecalho.top + cabecalho.height)) > 20):
                     raise RuntimeError('A árvore superior não foi confirmada na janela ativa do SAJ.')
+                if 'virtualstringtree' in classe:
+                    return self.ler_grupo_sigiloso_virtual(registro, controle)
                 if not callable(getattr(controle, 'roots', None)):
                     # Classes TTreeView/SAJ podem chegar como HwndWrapper genérico.
                     # Confirmar o protocolo TreeView antes de usar o wrapper explícito.
@@ -606,13 +711,96 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.aguardar(.02)
         raise RuntimeError('O grupo Peças sigilosas não ficou legível. Nenhum cadastro foi aberto.')
 
+    def ler_grupo_sigiloso_virtual(self, registro, controle):
+        import win32gui
+        import win32process
+        self.log('Lista TVirtualStringTree: abrir Peças sigilosas e ler os rótulos pela tela, sem mensagens SysTreeView32.')
+        painel = self.arrastar_documentos_ate_fim()
+        regiao = (painel[0], painel[1], painel[2] - painel[0], painel[3] - painel[1])
+        grupo = self.localizar_grupo_sigilo(regiao, tempo=0, opcional=True)
+        if grupo is None:
+            return []
+        if not self.saj_disponivel(grupo):
+            raise RuntimeError('Peças sigilosas não está disponível na janela ativa.')
+        self.etapa('abrir Peças sigilosas na lista virtual do SAJ')
+        self.pg.click(int(grupo.left + grupo.width // 2), int(grupo.top + grupo.height // 2))
+        self.verificar()
+        if not self.saj_disponivel(grupo):
+            raise RuntimeError('A janela mudou antes de expandir Peças sigilosas.')
+        self.tecla('right', pausa=.25)  # Expande; não alterna o grupo fechado/aberto.
+        grupo = self.localizar_grupo_sigilo(regiao, tempo=2)
+        grupo_x = grupo.left - painel[0]
+        altura = grupo.height
+        nomes = []
+        anterior = None
+        for pagina in range(30):
+            self.verificar()
+            ativo = win32gui.GetForegroundWindow()
+            if (win32process.GetWindowThreadProcessId(controle.handle)[1] != win32process.GetWindowThreadProcessId(ativo)[1]
+                    or win32gui.GetAncestor(controle.handle, 2) != win32gui.GetAncestor(ativo, 2)):
+                raise RuntimeError('A janela mudou durante a leitura das peças sigilosas.')
+            visivel = self.localizar_grupo_sigilo(regiao, tempo=0, opcional=True)
+            if pagina == 0 and visivel is None:
+                raise RuntimeError('O grupo não permaneceu visível após abrir; não é seguro classificar seus itens.')
+            inicio = 0 if visivel is None else visivel.top + visivel.height - painel[1]
+            captura = self.pg.screenshot(region=regiao)
+            captura_ocr = captura.convert('RGB').copy()
+            # Retirar conectores/ícones à esquerda dos rótulos dos filhos.
+            captura_ocr.paste((255, 255, 255), (0, max(0, int(inicio + 2)),
+                              max(0, int(grupo_x + 12)), captura_ocr.height))
+            linhas = ler_arvore_com_ocr_windows(captura_ocr, self.verificar)
+            if not linhas:
+                raise RuntimeError('O Windows não leu os rótulos de Peças sigilosas. Nenhum cadastro foi aberto.')
+            atuais = nomes_filhos_sigilosos(linhas, grupo_x, inicio, altura)
+            nomes.extend(atuais)
+            if any(not re.match(r'^DECISAO(?:\b|$)', principal.normalizar(nome)) for nome in atuais):
+                return nomes  # Evidência de outra peça: o cadastro confere todas as petições.
+            dados = principal.ler_barra_vertical(controle.handle)
+            tem_barra = controle.has_style(0x00200000)
+            fim = (not tem_barra or (dados is not None and
+                   (dados['sem_rolagem'] or dados['posicao'] >= dados['limite'])))
+            if fim:
+                if nomes:
+                    return nomes
+                if visivel is not None:
+                    import numpy as np
+                    recorte = captura.crop((int(grupo_x + 8), max(0, int(inicio + 2)),
+                                             max(int(grupo_x + 9), captura.width - 24), captura.height))
+                    rgb = np.asarray(recorte.convert('RGB'))
+                    vazio = rgb.size == 0 or int((rgb.mean(axis=2) < 150).sum()) < 6
+                    grupo_lido = any('PECAS SIGILOSAS' in principal.normalizar(linha['text']) for linha in linhas)
+                    if vazio and grupo_lido:
+                        # A expansão pode buscar filhos no servidor depois da primeira captura.
+                        self.aguardar(.25)
+                        grupo_atual = self.localizar_grupo_sigilo(regiao, tempo=0, opcional=True)
+                        if grupo_atual is not None:
+                            nova = self.pg.screenshot(region=regiao)
+                            y = int(grupo_atual.top + grupo_atual.height - painel[1] + 2)
+                            miolo = np.asarray(nova.crop((int(grupo_x + 8), max(0, y),
+                                                max(int(grupo_x + 9), nova.width - 24), nova.height)).convert('RGB'))
+                            if miolo.size == 0 or int((miolo.mean(axis=2) < 150).sum()) < 6:
+                                return []
+                        continue
+                raise RuntimeError('Nenhum filho legível após abrir Peças sigilosas; não é seguro declarar ausência de petições.')
+            if dados is None:
+                raise RuntimeError('A rolagem da lista virtual não pôde ser conferida; nenhum cadastro foi aberto.')
+            if anterior == dados['posicao']:
+                raise RuntimeError('A lista virtual não avançou ao conferir o grupo sigiloso.')
+            anterior = dados['posicao']
+            self.pg.moveTo(int((painel[0] + painel[2]) // 2), int((painel[1] + painel[3]) // 2))
+            self.pg.scroll(-1)
+            self.aguardar(.25)
+        raise RuntimeError('O grupo excedeu o limite de leitura visual; não foi declarada ausência de sigilo.')
+
     def retirar_sigilo_peticoes(self, registro):
+        self.tela_atual = 'verificando_peticoes'
         nomes = self.ler_grupo_sigiloso_nativo(registro)
         outras = [nome for nome in nomes if not re.match(r'^DECISAO(?:\b|$)', principal.normalizar(nome))]
         if not outras:
             detalhe = ('Somente decisão em Peças sigilosas; cadastro de petições dispensado'
                        if nomes else 'Sem outras peças sigilosas; cadastro de petições dispensado')
             self.log(detalhe)
+            self.tela_atual = 'digitalizacao'
             return detalhe
         self.log(f'{len(outras)} outra(s) peça(s) sigilosa(s) além de decisão. Abrir cadastro de petições do mesmo processo.')
         motor = PeticoesIntegradas(self, registro)
@@ -690,9 +878,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
         return 'Concluído: ' + ' | '.join(self.resultados_acoes) + complemento
 
     def recuperar_apos_erro(self):
-        if self.tela_atual == 'cadastro_peticoes':
-            self.log('Lote interrompido na etapa de petições. Confira o cadastro e as retiradas salvas antes de retomar; a juntada concluída não será repetida automaticamente.')
-            raise principal.ParadaSolicitada('Cadastro de petições requer conferência após erro; próximas linhas não executadas.')
+        if self.tela_atual in ('verificando_peticoes', 'cadastro_peticoes'):
+            self.log('Lote interrompido neste processo porque a etapa de petições não terminou. Próximas linhas não serão executadas e a juntada concluída não será repetida automaticamente.')
+            raise RuntimeError('Lote interrompido para conferir a etapa de petições; o motivo e as alterações já salvas foram mantidos no resultado.')
         while True:
             self.verificar()
             try:
@@ -983,7 +1171,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.2.1', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.2.2', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')

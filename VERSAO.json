@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.2.1",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.2.2",
   "data": "2026-12-02",
-  "revisao": "reconhece_arvore_personalizada_e_expande_grupo_sigiloso",
-  "situacao": "correcao_da_verificacao_previa_em_validacao_no_SAJ",
+  "revisao": "leitura_visual_TVirtualStringTree_e_pendencias_2s",
+  "situacao": "leitura_virtual_em_validacao_no_Windows_SAJ",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 55,
   "peticoes_avulso_integrado": true,
@@ -17,5 +17,7 @@
   "interface_anterior_aprovada_pelo_usuario": true,
   "tema_interface": "SAJ moderno",
   "peticoes_beta14_avulsa_aprovada_pelo_usuario": true,
-  "integracao_peticoes_aprovada_pelo_usuario": false
+  "integracao_peticoes_aprovada_pelo_usuario": false,
+  "pendencias_busca_inicial_segundos": 2,
+  "leitura_virtual": "OCR local do Windows via PowerShell, sem serviços externos"
 }
