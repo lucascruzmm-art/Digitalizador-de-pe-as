@@ -9,8 +9,10 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.2.3'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
+ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
+CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
 ACOES = ('transicao',) + DIGITAIS + ('observacao',)
 TEMPO_BUSCA_PENDENCIAS_INTEGRADO = 2
 NAVEGACAO = {'obs_titulo_digital': 'INTEGRAÇÃO: somente o título Digitalização de Peças Processuais da janela do SAJ, sem número do processo', 'obs_fechar_digital': 'INTEGRAÇÃO: X da janela Digitalização de Peças, na mesma barra do título; não capture o X que encerra todo o SAJ'}
@@ -149,24 +151,26 @@ principal.normalizar_acoes = normalizar_acoes
 
 def imagens_necessarias(acoes, inicio=False):
     acoes = normalizar_acoes(acoes)
-    digitais = tuple((a for a in DIGITAIS if a in acoes))
     chaves = set()
-    if digitais:
-        chaves.update(imagens_necessarias_aprovadas(digitais, inicio))
-    if 'transicao' in acoes:
-        chaves.update((chave for chave in transicao.ALVOS if chave != 'digitalizacao'))
-        chaves.discard('pendencias')
-        if inicio:
-            chaves.add('digitalizacao')
-    if 'peticoes' in acoes:
-        chaves.update(('sigilo_lista', 'sigilo_grupo', 'obs_titulo_digital'))
-    if 'observacao' in acoes:
-        chaves.update((chave for chave in observacao.ALVOS if chave not in ('obs_fluxo', 'obs_barra_pesquisa')))
-        if inicio or digitais or 'transicao' in acoes:
-            chaves.add('obs_fluxo')
-        if digitais or 'transicao' in acoes:
+    documentos = tuple(a for a in DIGITAIS if a in acoes)
+    if documentos:
+        chaves.update(imagens_necessarias_aprovadas(documentos, inicio=False))
+    precisa_autos = any(a in acoes for a in ACOES_AUTOS) or ('transicao' in acoes and 'juntada' not in acoes)
+    if precisa_autos or 'observacao' in acoes:
+        chaves.update(CONSULTA_FLUXO)
+    if 'juntada' in acoes:
+        chaves.add('digitalizacao')
+        if precisa_autos or 'observacao' in acoes:
             chaves.update(NAVEGACAO)
-            chaves.add('digitalizacao')
+    if 'transicao' in acoes:
+        chaves.update(chave for chave in transicao.ALVOS if chave != 'digitalizacao')
+        chaves.discard('pendencias')
+        if 'juntada' not in acoes:
+            chaves.update(('processo_rotulo', 'limpar', 'pendencias'))
+    if 'peticoes' in acoes:
+        chaves.update(('sigilo_lista', 'sigilo_grupo'))
+    if 'observacao' in acoes:
+        chaves.update(chave for chave in observacao.ALVOS if chave != 'obs_barra_pesquisa')
     return chaves
 principal.imagens_necessarias = imagens_necessarias
 
@@ -416,6 +420,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.acoes_integradas = ()
         self.peticoes_correntes = None
         self.grupo_apos_peticoes = None
+        self.autos_iniciados = False
+        self.autos_hwnd = None
 
     def conferir_foco_codigo(self, caixa, hwnd):
         import win32gui
@@ -555,7 +561,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
             if time.monotonic() >= limite:
                 break
             self.aguardar(min(.1, max(0, limite - time.monotonic())))
-        if not self.pendencias_vistas:
+        if not self.pendencias_vistas and 'transicao' not in getattr(self, 'concluidas', ()):
             self.executar_acao(registro, self.acoes_integradas, 'transicao', lambda: 'sem janela de Pendências e Prazos')
 
     def evento_observacao(self, tipo, dados):
@@ -570,6 +576,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.abrir_tela_inicial = bool(inicio)
         self.primeiro_processo = True
         self.tela_atual = 'desconhecida'
+        self.autos_iniciados = False
+        self.autos_hwnd = None
         return super().executar(tarefas, self.acoes_integradas, False)
 
     def abrir_digitalizacao(self):
@@ -614,27 +622,131 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.fechar_digitalizacao()
         if self.tela_atual == 'fluxo':
             return
-        self.etapa('abrir Fluxo de Trabalho para mudar observação')
+        self.etapa('abrir Fluxo de Trabalho → Pesquisar')
         self.tela_atual = 'abrindo_fluxo'
         self.observador.clicar('obs_fluxo')
         self.observador.garantir_pesquisar()
         self.tela_atual = 'fluxo'
 
+    def localizar_janela_autos(self):
+        import os
+        import win32gui
+        import win32process
+        self.verificar()
+        ativo = win32gui.GetForegroundWindow()
+        if not ativo:
+            raise RuntimeError('O SAJ não está em primeiro plano para localizar os autos.')
+        pid = win32process.GetWindowThreadProcessId(ativo)[1]
+        esperado = getattr(self.observador, 'pid_saj', None)
+        if pid == os.getpid() or (esperado is not None and pid != esperado):
+            raise RuntimeError('Outro programa está ativo. Nenhum comando foi enviado aos autos.')
+        candidatos = set()
+        def examinar(hwnd, extra):
+            self.verificar()
+            if (win32gui.IsWindowVisible(hwnd)
+                    and win32process.GetWindowThreadProcessId(hwnd)[1] == pid
+                    and principal.normalizar(win32gui.GetWindowText(hwnd)).startswith('VISUALIZACAO DE AUTOS')):
+                candidatos.add(int(hwnd))
+        def principal_saj(hwnd, extra):
+            if win32process.GetWindowThreadProcessId(hwnd)[1] == pid:
+                examinar(hwnd, None)
+                win32gui.EnumChildWindows(hwnd, examinar, None)
+        win32gui.EnumWindows(principal_saj, None)
+        if len(candidatos) > 1:
+            raise RuntimeError('Há mais de uma Visualização de Autos aberta; não é seguro escolher uma delas.')
+        return next(iter(candidatos)) if candidatos else None
+
+    def ativar_autos(self):
+        import win32gui
+        import win32process
+        hwnd = getattr(self, 'autos_hwnd', None)
+        if not hwnd or not win32gui.IsWindow(hwnd):
+            raise RuntimeError('A página dos autos foi fechada. Reinicie a execução para fazer a consulta inicial pelo Fluxo.')
+        self.verificar()
+        ativo = win32gui.GetForegroundWindow()
+        if (not ativo or not win32gui.IsWindowVisible(hwnd) or not win32gui.IsWindowEnabled(hwnd)
+                or win32process.GetWindowThreadProcessId(ativo)[1] != win32process.GetWindowThreadProcessId(hwnd)[1]
+                or win32gui.GetAncestor(ativo, 2) != win32gui.GetAncestor(hwnd, 2)):
+            raise RuntimeError('A página dos autos está encoberta por outra janela ou programa; nenhum clique foi enviado.')
+        pai = win32gui.GetParent(hwnd)
+        if pai and 'MDICLIENT' in win32gui.GetClassName(pai).upper():
+            win32gui.SendMessage(pai, 0x0222, hwnd, 0)  # WM_MDIACTIVATE, sem nova consulta.
+        win32gui.BringWindowToTop(hwnd)
+        esquerda, topo, direita, baixo = win32gui.GetWindowRect(hwnd)
+        ponto = (int(esquerda + min(200, (direita - esquerda) // 2)), int(topo + 12))
+        sobre = win32gui.WindowFromPoint(ponto)
+        if sobre != hwnd and not win32gui.IsChild(hwnd, sobre):
+            raise RuntimeError('A Visualização de Autos não ficou visível para ativação. Nenhum clique foi enviado.')
+        self.pg.click(*ponto)
+        self.aguardar(.2)
+        return hwnd
+
+    def consultar_fluxo_e_abrir_autos(self, registro):
+        self.garantir_fluxo()
+        self.etapa('consultar o primeiro processo pelo Fluxo → Pesquisar → Alt+C')
+        self.observador.consultar_processo(registro)
+        self.observador.verificar_foco_consulta()
+        self.etapa('abrir Visualização de Autos com F12, somente na primeira consulta')
+        self.monitorar_pendencias = True
+        limite_pendencias = time.monotonic() + TEMPO_BUSCA_PENDENCIAS_INTEGRADO
+        self.tecla('f12', pausa=0)
+        self.tela_atual = 'abrindo_autos'
+        limite = time.monotonic() + 20
+        while time.monotonic() < limite:
+            self.verificar()
+            if 'transicao' not in self.acoes_integradas and time.monotonic() < limite_pendencias:
+                if self.localizar('pendencias', tempo=0, opcional=True):
+                    self.tecla('enter', pausa=.25)
+            hwnd = self.localizar_janela_autos()
+            if hwnd is not None:
+                rotulo = self.localizar_rotulo_processo(tempo=0, opcional=True)
+                if rotulo is not None and self.saj_disponivel(rotulo):
+                    import win32gui
+                    ponto = (int(rotulo.left + rotulo.width // 2), int(rotulo.top + rotulo.height // 2))
+                    sobre = win32gui.WindowFromPoint(ponto)
+                    if sobre == hwnd or win32gui.IsChild(hwnd, sobre):
+                        self.autos_hwnd = hwnd
+                        self.autos_iniciados = True
+                        self.tela_atual = 'autos'
+                        break
+            self.aguardar(.1)
+        else:
+            raise RuntimeError('O F12 não apresentou a página de Visualização de Autos do processo. Nenhuma ação nos documentos foi iniciada.')
+        if 'transicao' in self.acoes_integradas and 'transicao' not in self.concluidas:
+            while not self.pendencias_vistas and time.monotonic() < limite_pendencias:
+                self.verificar()
+                self.conferir_pendencia(forcar=True)
+                self.aguardar(min(.1, max(0, limite_pendencias - time.monotonic())))
+            if not self.pendencias_vistas:
+                self.executar_acao(registro, self.acoes_integradas, 'transicao', lambda: 'sem janela de Pendências e Prazos')
+        self.log('Primeira consulta concluída. Manter esta página dos autos; próximos processos usarão Limpar e o campo Processo.')
+
+    def preparar_autos_do_processo(self, registro):
+        if not getattr(self, 'autos_iniciados', False):
+            self.consultar_fluxo_e_abrir_autos(registro)
+        else:
+            if self.tela_atual != 'autos':
+                self.ativar_autos()
+                self.tela_atual = 'autos'
+            self.carregar_processo(registro)
+
     def preparar_tela(self, acoes):
-        precisa_digitalizacao = 'transicao' in acoes or any((acao in acoes for acao in DIGITAIS))
-        if self.primeiro_processo:
-            self.primeiro_processo = False
-            if precisa_digitalizacao:
-                if self.abrir_tela_inicial:
-                    self.abrir_digitalizacao()
-                else:
-                    self.tela_atual = 'digitalizacao'
-            elif self.abrir_tela_inicial:
-                self.garantir_fluxo()
-            else:
-                self.tela_atual = 'fluxo'
-        elif precisa_digitalizacao and self.tela_atual != 'digitalizacao':
-            self.abrir_digitalizacao()
+        primeira = self.primeiro_processo
+        self.primeiro_processo = False
+        if 'juntada' in acoes:
+            if primeira and not self.abrir_tela_inicial:
+                self.tela_atual = 'digitalizacao'
+            elif self.tela_atual != 'digitalizacao':
+                self.abrir_digitalizacao()
+        elif getattr(self, 'autos_iniciados', False):
+            # A página permanece aberta, inclusive se Observação deixou o Fluxo em frente.
+            if self.tela_atual != 'autos':
+                self.ativar_autos()
+                self.tela_atual = 'autos'
+        elif primeira and not self.abrir_tela_inicial:
+            self.tela_atual = 'fluxo'
+        else:
+            self.garantir_fluxo()
 
     def ler_grupo_sigiloso_nativo(self, registro):
         from pywinauto import Desktop
@@ -806,14 +918,11 @@ class MotorIntegrado(MotorPrincipalAprovado):
         import win32process
         import hashlib
         import numpy as np
-        self.etapa('reativar o processo, enviar F5 e aguardar atualização da árvore')
-        titulo = self.localizar_unico('obs_titulo_digital', tempo=15)
-        observacao.janela_saj_no_ponto(titulo)
-        self.verificar()
-        self.pg.click(int(titulo.left + titulo.width // 2), int(titulo.top + titulo.height // 2))
+        self.etapa('reativar os autos, enviar F5 e aguardar atualização da árvore')
+        self.ativar_autos()
         cabecalho = self.localizar_unico('sigilo_lista', tempo=10)
         if not self.saj_disponivel(cabecalho):
-            raise RuntimeError('A Digitalização não está ativa após fechar o cadastro. F5 não enviado.')
+            raise RuntimeError('A Visualização de Autos não está ativa após fechar o cadastro. F5 não enviado.')
         x, y = int(cabecalho.left + cabecalho.width // 2), int(cabecalho.top + cabecalho.height + 22)
         controle = Desktop(backend='win32').from_point(x, y)
         for _ in range(8):
@@ -891,7 +1000,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
             detalhe = ('Somente decisão em Peças sigilosas; cadastro de petições dispensado'
                        if nomes else 'Sem outras peças sigilosas; cadastro de petições dispensado')
             self.log(detalhe)
-            self.tela_atual = 'digitalizacao'
+            self.tela_atual = 'autos'
             return detalhe
         self.log(f'{len(outras)} outra(s) peça(s) sigilosa(s) além de decisão. Abrir cadastro de petições do mesmo processo.')
         motor = PeticoesIntegradas(self, registro)
@@ -903,7 +1012,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
             motor.ativar_saj()
             motor.executar_no_processo_atual()
             self.localizar_rotulo_processo(tempo=15)
-            self.tela_atual = 'digitalizacao'
+            self.tela_atual = 'autos'
             return motor.resumo()
         except principal.ParadaSolicitada as exc:
             raise principal.ParadaSolicitada(str(exc) + ' | ' + motor.resumo()) from exc
@@ -911,7 +1020,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
             raise RuntimeError(str(exc) + ' | ' + motor.resumo()) from exc
         finally:
             self.log(motor.resumo())
-            self.monitorar_pendencias = anterior if self.tela_atual == 'digitalizacao' else False
+            self.monitorar_pendencias = anterior if self.tela_atual == 'autos' else False
 
     def mudar_observacao(self, registro):
         texto = registro.get('observacao', registro.get('status', ''))
@@ -943,11 +1052,15 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.concluidas = []
         self.resultados_acoes = []
         self.preparar_tela(acoes)
-        digitais = tuple((acao for acao in DIGITAIS if acao in acoes))
-        if digitais or 'transicao' in acoes:
-            self.carregar_processo(registro)
+        precisa_autos = any(a in acoes for a in ACOES_AUTOS) or ('transicao' in acoes and 'juntada' not in acoes)
         if 'juntada' in acoes:
+            self.carregar_processo(registro)
             self.executar_acao(registro, acoes, 'juntada', lambda: self.juntar_pdf(registro))
+            self.limpar_para_proximo()
+            if precisa_autos or 'observacao' in acoes:
+                self.fechar_digitalizacao()
+        if precisa_autos:
+            self.preparar_autos_do_processo(registro)
         if 'peticoes' in acoes:
             self.executar_acao(registro, acoes, 'peticoes', lambda: self.retirar_sigilo_peticoes(registro))
         if 'sigilo' in acoes:
@@ -966,7 +1079,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.resultados_acoes = [detalhe for detalhe in self.resultados_acoes if detalhe not in ('sem decisão sigilosa', 'sem peças ag. liberação')]
             self.resultados_acoes.append(aviso)
             self.log(aviso)
-        if digitais or 'transicao' in acoes:
+        if precisa_autos:
             self.limpar_para_proximo()
         if 'observacao' in acoes:
             self.executar_acao(registro, acoes, 'observacao', lambda: self.mudar_observacao(registro))
@@ -974,7 +1087,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         return 'Concluído: ' + ' | '.join(self.resultados_acoes) + complemento
 
     def recuperar_apos_erro(self):
-        if self.tela_atual in ('verificando_peticoes', 'cadastro_peticoes'):
+        if self.tela_atual in ('verificando_peticoes', 'cadastro_peticoes', 'abrindo_autos'):
             self.log('Lote interrompido neste processo porque a etapa de petições não terminou. Próximas linhas não serão executadas e a juntada concluída não será repetida automaticamente.')
             raise RuntimeError('Lote interrompido para conferir a etapa de petições; o motivo e as alterações já salvas foram mantidos no resultado.')
         while True:
@@ -982,7 +1095,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
             try:
                 if self.tela_atual == 'abrindo_digitalizacao':
                     self.abrir_digitalizacao()
-                if self.tela_atual == 'digitalizacao':
+                if self.tela_atual in ('digitalizacao', 'autos'):
                     return super().recuperar_apos_erro()
                 self.garantir_fluxo()
                 self.observador.recuperar()
@@ -1020,6 +1133,7 @@ class AplicativoIntegrado(AplicativoPrincipalAprovado):
                 widget.configure(text='Sem juntada, PDFs não são necessários.\nPara Mudar observação, use Processo e Status.\nO Status será copiado com seu texto original.')
         self.atualizar_opcoes()
         self.evento('log', 'Integração carregada: principal aprovado v9 + observações Beta 12 + transição v1 + petições Beta 14 aprovada (integração em validação).')
+        self.evento('log', 'Navegação 1.3: Fluxo/Alt+C/F12 somente na primeira abertura dos autos; próximos processos por Limpar. Digitalização exclusiva para PDF.')
 
     def calibrar(self):
         if self.executando:
@@ -1267,7 +1381,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.2.3', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')

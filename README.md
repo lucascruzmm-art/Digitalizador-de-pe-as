@@ -1,6 +1,22 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.2.3
+# Robô Sisbajud TJSP — Integrado — Versão 1.3
 
 Código completo do robô integrado, com os módulos auxiliares, 55 imagens gerais e a calibração aprovada de petições.
+
+## Navegação da versão 1.3 — Fluxo somente na primeira consulta dos autos
+
+Conforme o funcionamento confirmado pelo usuário, **F5 atualiza as peças na Visualização de Autos, mas não produz esse resultado na Digitalização de Peças**. A versão 1.3 separa essas telas.
+
+- **Sem juntada:** o primeiro processo é consultado em Fluxo de Trabalho → Pesquisar (Alt+C), depois F12 abre a Visualização de Autos. Encerrar pendência, Petição, Decisão e Liberar peças são executados a partir dessa página.
+- **Próximos processos:** mantém a mesma página de autos aberta, usa Limpar, preenche o próximo número e carrega com Tab. Não repete Fluxo/Pesquisar/Alt+C/F12 a cada linha.
+- **Com juntada:** usa Digitalização somente para consultar/importar/salvar o PDF. Se houver ações sobre os autos, limpa e fecha a Digitalização; na primeira passagem consulta pelo Fluxo e F12, nas seguintes reativa a página de autos já aberta e carrega o mesmo número. Só então executa Petição → Decisão → Liberar peças.
+- **PDF isolado:** permanece na Digitalização e usa Limpar para a próxima juntada, sem abrir os autos desnecessariamente.
+- **Mudar observação:** conserva sua rotina aprovada no Fluxo de Trabalho. Quando selecionada, pode consultar a linha no Fluxo para editar o STATUS; não fecha a página de autos, que será reativada para o próximo processo. Esse retorno pertence à ação de observação, não à abertura dos autos com F12.
+
+O cadastro de petições parte dos autos. Após fechar o cadastro, o integrado reativa **a Visualização de Autos**, clica no processo, envia F5 único, aguarda a árvore e reconfere as peças antes da decisão. Não usa o título da Digitalização para esse F5. A busca inicial de pendências continua em 2 segundos e o tratamento de uma janela encontrada continua normalmente.
+
+A consulta inicial pelo Fluxo é feita uma vez por execução/lista que precise de autos. Se a página for fechada manualmente durante o lote, o robô informa o problema em vez de presumir que outra tela corresponde ao processo. Não é necessário capturar novas imagens: usa os títulos nativos dos autos e as calibrações existentes do Fluxo. Preserve `imagens_saj`, a pasta de petições e os históricos ao substituir somente `robosisbajud_integrado_5func_v1.PY`.
+
+Os testes simulam duas linhas, F12 único, reutilização dos autos, PDF isolado, PDF combinado com as demais ações, ordem por processo, F5 nos autos e ausência de Digitalização sem juntada. A nova navegação ainda precisa ser validada no SAJ.
 
 ## Correção 1.2.3 — ativar o processo antes do F5
 
@@ -55,7 +71,7 @@ A ordem por linha é: **Encerrar pendência → Juntar PDF → Petições → De
 
 Antes de abrir Cadastro, lê o grupo **Peças sigilosas** na árvore superior. Se estiver ausente, vazio ou contiver somente decisões, dispensa o cadastro de petições. Se houver outros itens, abre Cadastro → Petições Intermediárias e Incidentes Processuais e executa a rotina aprovada. A leitura percorre todos os filhos do grupo e não depende de estarem visíveis na rolagem. Uma árvore ilegível ou de outro processo gera erro, sem ser interpretada como ausência de sigilo. Outros tipos de documento além de decisão também acionam a conferência no cadastro; o quadro Sigilo externo determina cada alteração.
 
-Mantém os salvamentos individuais e a espera mínima de 3 segundos após Salvar, aguardando a liberação do SAJ até 15 segundos. Ao concluir, fecha o cadastro, envia F5 uma vez e confirma a tela de Digitalização antes de seguir. O histórico e o resultado da linha incluem petições conferidas, retiradas salvas e estados não identificados. Uma falha com o cadastro aberto interrompe o lote para conferência; não repete a juntada nem inicia a próxima linha sobre esse cadastro.
+Mantém os salvamentos individuais e a espera mínima de 3 segundos após Salvar, aguardando a liberação do SAJ até 15 segundos. Ao concluir, fecha o cadastro, envia F5 uma vez e confirma a Visualização de Autos antes de seguir. O histórico e o resultado da linha incluem petições conferidas, retiradas salvas e estados não identificados. Uma falha com o cadastro aberto interrompe o lote para conferência; não repete a juntada nem inicia a próxima linha sobre esse cadastro.
 
 Para atualizar uma instalação existente, substitua `robosisbajud_integrado_5func_v1.PY` e `peticoes_sigilosas/robo_retira_sigilo_peticao_v1.py`. Mantenha os demais módulos, as imagens, `peticoes_sigilosas/calibracao_peticoes.json` e os históricos locais. A pasta `peticoes_sigilosas` deve continuar dentro da pasta do integrado. Não é necessário recalibrar por causa da integração.
 
@@ -102,7 +118,7 @@ O rodapé continua sendo conferido junto com a linha. A correção da conferênc
 3. Execute `instalar_bibliotecas.bat` uma vez, com internet. Se já possui as bibliotecas, pode manter sua instalação atual.
 4. Execute `iniciar.bat`. Utilize **Executar como administrador** quando necessário para interagir com o SAJ.
 5. Selecione a planilha e, para juntada, a pasta de PDFs. Confira as linhas e as ações antes de iniciar.
-6. Ao iniciar, deixe o SAJ em primeiro plano durante a contagem de cinco segundos.
+6. Ao iniciar, deixe o SAJ em primeiro plano durante a contagem de cinco segundos. Se Abrir tela do SAJ estiver desmarcado, deixe a Digitalização pronta para juntada ou o Fluxo/Pesquisar pronto para a primeira consulta dos autos.
 
 Este repositório contém os fontes e a lista de dependências. O Python e as bibliotecas não estão embutidos: este conjunto não é o pacote portátil independente de instalação.
 
@@ -140,6 +156,7 @@ py -3.15 tests/test_integracao_peticoes.py
 py -3.15 tests/test_filtro_arvore_windows.py
 py -3.15 tests/test_virtual_e_pendencias.py
 py -3.15 tests/test_atualizacao_apos_peticoes.py
+py -3.15 tests/test_rotas_fluxo_autos.py
 ```
 
 Os testes simulam as interações; não abrem nem alteram processos no SAJ. O teste do texto cobre leitura direta sem Ctrl+C, STATUS completo com acentos/múltiplas linhas, alternativa Ctrl+Insert, avanço para Salvar/Fechar/Nova pesquisa e bloqueio de texto truncado.

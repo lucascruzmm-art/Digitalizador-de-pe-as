@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.2.3",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3",
   "data": "2026-12-02",
-  "revisao": "clique_no_processo_f5_e_espera_antes_da_decisao",
-  "situacao": "atualizacao_pos_peticoes_em_validacao_no_SAJ",
+  "revisao": "fluxo_alt_c_f12_so_primeiro_autos_reutilizados_digital_apenas_pdf",
+  "situacao": "navegacao_fluxo_autos_em_validacao_no_SAJ",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 55,
   "peticoes_avulso_integrado": true,
@@ -22,5 +22,9 @@
   "leitura_virtual": "OCR local do Windows via PowerShell, sem serviços externos",
   "leitura_virtual_validada_pelo_usuario": true,
   "peticoes_integradas_ate_fechar_validadas_pelo_usuario": true,
-  "espera_minima_apos_f5_segundos": 3
+  "espera_minima_apos_f5_segundos": 3,
+  "digitalizacao_exclusiva_para_juntada": true,
+  "primeira_consulta": "Fluxo de Trabalho → Pesquisar → Alt+C → F12",
+  "consultas_seguintes": "Limpar e preencher Processo na mesma Visualização de Autos",
+  "navegacao_1_3_validada_pelo_usuario": false
 }

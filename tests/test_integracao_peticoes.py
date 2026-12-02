@@ -89,13 +89,19 @@ for kwargs in ({'vazia':True},{'numero':'0000002-00.0000.8.26.0000'},{'generico'
 def motor(nomes,erro=False):
     x=object.__new__(m.MotorIntegrado)
     x.parar=threading.Event();x.pg=NS(FailSafeException=type('FalhaMouse',(Exception,),{}));x.evento=Mock();x.log=Mock();x.verificar=Mock()
-    x.monitorar_pendencias=False;x.tela_atual='digitalizacao';x.primeiro_processo=True
+    x.monitorar_pendencias=False;x.tela_atual='autos';x.primeiro_processo=True
+    x.autos_iniciados=True;x.ativar_autos=Mock()
+    x.fechar_digitalizacao=Mock(side_effect=lambda:setattr(x,'tela_atual','principal'))
     x.fase='teste';x.acoes_integradas=();x.abrir_tela_inicial=False
     passos=[]
     x.etapa=lambda t:setattr(x,'fase',t)
     x.aguardar=Mock()
     x.preparar_tela=Mock()
     x.carregar_processo=Mock(side_effect=lambda r:passos.append(('carregar',r['processo'])))
+    def primeira_consulta(r):
+        x.autos_iniciados=True;x.tela_atual='autos'
+        x.carregar_processo(r)
+    x.consultar_fluxo_e_abrir_autos=Mock(side_effect=primeira_consulta)
     x.juntar_pdf=Mock(side_effect=lambda r:passos.append(('pdf',r['processo'])) or 'PDF juntado')
     x.ler_grupo_sigiloso_nativo=Mock(return_value=nomes)
     x.localizar_rotulo_processo=Mock()
@@ -121,7 +127,7 @@ for nomes in ([],['Decisão'],['Decisão - SISBAJUD','Decisão']):
 for acoes,esperados in [(('peticoes',),['carregar','peticoes','limpar']),
                          (('sigilo',),['carregar','decisao','limpar']),
                          (('peticoes','sigilo'),['carregar','peticoes','decisao','limpar']),
-                         (m.ACOES,['carregar','pdf','peticoes','decisao','liberar','limpar','observacao'])]:
+                         (m.ACOES,['carregar','pdf','limpar','carregar','peticoes','decisao','liberar','limpar','observacao'])]:
     x,passos,fake=motor(['Decisão','Pedido de penhora']);x.acoes_integradas=acoes
     with patch.object(m,'PeticoesIntegradas',fake),patch.object(m.principal,'gravar_historico'):
         x.processo(registro,acoes)
@@ -134,7 +140,7 @@ r2=dict(registro,processo='0000002-00.0000.8.26.0000',linha=3)
 acoes=('juntada','peticoes','sigilo','liberacao','observacao')
 with patch.object(m,'PeticoesIntegradas',fake),patch.object(m.principal,'gravar_historico'):
     x.executar([('a',registro),('b',r2)],acoes,False)
-assert [p[1] for p in passos]==[CNJ]*7+[r2['processo']]*7
+assert [p[1] for p in passos]==[CNJ]*9+[r2['processo']]*9
 assert x.aguardar.call_args_list[0].args==(5,)
 assert sum(c.args==(5,) for c in x.aguardar.call_args_list)==1,'Contagem inicial apenas uma vez por execução'
 
@@ -143,7 +149,7 @@ with patch.object(m,'PeticoesIntegradas',fake),patch.object(m.principal,'gravar_
     try:x.executar([('a',registro),('b',r2)],acoes,False)
     except RuntimeError as exc:assert 'Lote interrompido' in str(exc)
     else:raise AssertionError('Falha da etapa deve encerrar o lote')
-assert [p[0] for p in passos]==['carregar','pdf','peticoes']
+assert [p[0] for p in passos]==['carregar','pdf','limpar','carregar','peticoes']
 assert x.concluidas==['juntada']
 assert any('2 retiradas salvas' in str(c) for c in x.evento.call_args_list)
 assert x.tela_atual=='cadastro_peticoes'

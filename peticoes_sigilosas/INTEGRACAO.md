@@ -1,10 +1,14 @@
-# Integração de Retirar sigilo/Petição — versão 1.2.3
+# Integração de Retirar sigilo/Petição — versão 1.3
 
 A Beta 14 avulsa foi aprovada pelo usuário. A adaptação ao integrado está implementada e aguarda validação no SAJ.
 
+## Navegação 1.3
+
+A primeira consulta dos autos usa Fluxo → Pesquisar → Alt+C → F12. A mesma Visualização de Autos permanece aberta para as outras linhas: Limpar → próximo número → Tab. F12 não é repetido por linha. Digitalização é exclusiva para juntada de PDF; havendo ações seguintes, volta aos autos do mesmo processo antes de conferir petições/decisão/liberação. Mudar observação mantém seu fluxo aprovado de pesquisa e edição; a página dos autos é conservada em segundo plano. O F5 após fechar Cadastro é enviado nos autos, e não na Digitalização. A navegação ainda aguarda validação no SAJ.
+
 ## Entrada e sequência
 
-A mesma linha da planilha fornece Processo para todas as funções. O integrado carrega o número na Digitalização e executa, quando marcadas: Encerrar pendência/Transição → Juntar PDF → Petições → Decisão → Liberar peças → Mudar observação. Só então segue à próxima linha. Petição e Decisão são escolhas independentes. Desdobrar e Encerrar pendência/Todas permanecem indisponíveis.
+A mesma linha da planilha fornece Processo para todas as funções. O integrado carrega o número nos autos (consulta inicial pelo Fluxo/F12) e usa a Digitalização somente para PDF; executa, quando marcadas: Encerrar pendência/Transição → Juntar PDF → Petições → Decisão → Liberar peças → Mudar observação. Só então segue à próxima linha. Petição e Decisão são escolhas independentes. Desdobrar e Encerrar pendência/Todas permanecem indisponíveis.
 
 ## Verificação antes de abrir Cadastro
 
@@ -18,7 +22,7 @@ Na revisão 1.2.3, o fechamento do cadastro é seguido da reativação da Digita
 
 ## Execução aprovada
 
-O motor recebe o registro atual, a parada e o teclado protegido do integrado. Não abre o formulário avulso nem repete os cinco segundos iniciais. Abre Cadastro, carrega pela seta e confere o CNJ completo na raiz. Confere todas as petições individualmente; somente desmarca Sigilo externo quando marcado e habilitado. Salva cada alteração, aguarda pelo menos 3 segundos e a liberação da janela do SAJ. Retoma pelo código de cada petição, fecha e envia F5 uma vez. O integrado confirma o retorno à Digitalização antes de continuar.
+O motor recebe o registro atual, a parada e o teclado protegido do integrado. Não abre o formulário avulso nem repete os cinco segundos iniciais. Abre Cadastro, carrega pela seta e confere o CNJ completo na raiz. Confere todas as petições individualmente; somente desmarca Sigilo externo quando marcado e habilitado. Salva cada alteração, aguarda pelo menos 3 segundos e a liberação da janela do SAJ. Retoma pelo código de cada petição, fecha e envia F5 uma vez. O integrado confirma o retorno à Visualização de Autos antes de continuar.
 
 As pausas da etapa são locais às chamadas de entrada: a integração não muda pg.PAUSE das demais funções. Não usa Ctrl+A. As imagens e o JSON continuam na pasta peticoes_sigilosas; Calibrar imagens oferece acesso à calibração sem iniciar o robô avulso.
 

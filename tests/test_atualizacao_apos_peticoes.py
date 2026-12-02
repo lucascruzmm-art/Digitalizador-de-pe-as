@@ -17,6 +17,7 @@ registro={'processo':'0000001-00.0000.8.26.0000'}
 def motor(busy=0,foreign=False):
     x=object.__new__(m.MotorIntegrado);clock=[0.];f5=[None];passos=[]
     x.verificar=x.log=x.etapa=Mock()
+    x.ativar_autos=Mock(side_effect=lambda:passos.append('ativar_autos'))
     x.aguardar=lambda t:clock.__setitem__(0,clock[0]+t)
     def tecla(t,pausa=0):
         passos.append(t)
@@ -45,7 +46,7 @@ for busy in (0,4.2):
     x,clock,f5,passos,mods=motor(busy)
     with patch.dict(sys.modules,mods),patch.object(m.time,'monotonic',side_effect=lambda:clock[0]),patch.object(m.observacao,'janela_saj_no_ponto'):
         x.atualizar_processo_apos_peticoes(registro)
-    assert passos[:4]==[('clique',(200,100)),('clique',(110,212)),'home',('clique',(110,212))]
+    assert passos[:4]==['ativar_autos',('clique',(110,212)),'home',('clique',(110,212))]
     assert passos.count('f5')==1
     assert passos[-1]=='reconferir_grupo'
     assert clock[0]-f5[0]>=max(3,busy)
@@ -77,6 +78,7 @@ i.atualizar_processo_apos_peticoes.assert_called_once_with(registro)
 for grupo in ([],['Carta'],['Decisão']):
     x=object.__new__(m.MotorIntegrado)
     x.fase='teste'
+    x.autos_iniciados=True;x.tela_atual='autos';x.ativar_autos=Mock()
     x.verificar=x.etapa=x.log=x.preparar_tela=x.carregar_processo=x.limpar_para_proximo=Mock()
     x.tratar_sigilo=Mock(return_value=True)
     def pet(r):
