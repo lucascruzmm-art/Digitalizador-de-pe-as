@@ -1,8 +1,8 @@
 {
-  "titulo": "SAJ — Retira sigilo de petição — Beta 6",
-  "data_registro": "2026-12-01",
+  "titulo": "SAJ — Retira sigilo de petição — Beta 7",
+  "data_registro": "2026-12-02",
   "situacao": "aguardando_validacao_no_SAJ",
   "integrado": false,
   "arquivo_principal": "robo_retira_sigilo_peticao_v1.py",
-  "revisao": "ativacao_saj_e_leitura_direta_dos_autos"
+  "revisao": "itens_da_arvore_independentes_de_nomes_repetidos"
 }

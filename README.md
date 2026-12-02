@@ -77,4 +77,4 @@ Os testes simulam as interações; não abrem nem alteram processos no SAJ. O te
 
 ## Robô avulso de sigilo de petições
 
-A [pasta `peticoes_sigilosas`](peticoes_sigilosas/) contém a Beta 6 avulsa e suas instruções. Está em validação para futura integração; ainda não é uma das funções do integrado.
+A [pasta `peticoes_sigilosas`](peticoes_sigilosas/) contém a Beta 7 avulsa e suas instruções. Está em validação para futura integração; ainda não é uma das funções do integrado.

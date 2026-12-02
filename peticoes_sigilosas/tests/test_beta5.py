@@ -20,7 +20,7 @@ for k in ('log','aguardar','ativar_saj','abrir_cadastro','inicio_lista','avancar
 x.inventario=Mock(return_value=['a','b']);x.linha=Mock(side_effect=['a','b']);x.protocolo=Mock(side_effect=['p1','p1','p2','p2']);x.localizar=Mock(return_value=None);x.conferidas=2;x.salvas=2;x.nao_identificadas=0
 x.executar();x.inventario.assert_called_once();assert x.avancar_peticao.call_count==2;assert x.processar_item.call_count==2;x.clicar.assert_called_once_with('fechar');x.tecla.assert_called_once_with('f5')
 # Recusa repetir a petição se Down não avançar.
-x=object.__new__(m.Motor);x.linha=Mock(return_value='a');x.vista_lista=Mock(return_value='tela');x.tecla=Mock();x.aguardar=Mock()
+x=object.__new__(m.Motor);x.estado_linha_visual=Mock(return_value=('a',10));x.tecla=Mock();x.verificar=Mock();clock=[0.];x.aguardar=Mock(side_effect=lambda n:clock.__setitem__(0,clock[0]+n));x.aguardar_avanco_visual=Mock(side_effect=RuntimeError('Sem avanço'))
 try:x.avancar_peticao()
 except RuntimeError:pass
 else:raise AssertionError('Deve bloquear avanço sem mudança')

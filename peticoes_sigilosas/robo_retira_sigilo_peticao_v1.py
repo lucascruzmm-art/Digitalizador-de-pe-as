@@ -14,7 +14,7 @@ BASE = Path(__file__).resolve().parent
 IMAGENS = BASE / 'imagens_peticoes'
 LAYOUT = BASE / 'calibracao_peticoes.json'
 HISTORICO = BASE / 'historico_sigilo_peticoes.csv'
-TITULO = 'SAJ — Retira sigilo de petição — Beta 6'
+TITULO = 'SAJ — Retira sigilo de petição — Beta 7'
 MAX_ITENS = 1000
 IMAGENS_ALVOS = {
     'cadastro': 'Menu Cadastro da barra superior do SAJ',
@@ -195,9 +195,10 @@ def identificar_linha(imagem):
         raise RuntimeError('Seleção da lista não identificada de forma única. Confira a área Lista e mantenha o foco nela.')
     x, y, w, h = candidatos[0]
     miolo = rgb[y + 2:y + h - 2, x + 2:x + w - 2]
-    saturacao = miolo.max(axis=2) - miolo.min(axis=2)
-    luz = miolo.mean(axis=2)
-    letras = (saturacao < 45) & ((luz < 150) | (luz > 225))
+    # O texto selecionado também pode ser azul-escuro, não apenas preto/branco.
+    cores, contagens = np.unique(miolo.reshape(-1, 3), axis=0, return_counts=True)
+    fundo = cores[contagens.argmax()]
+    letras = abs(miolo - fundo).mean(axis=2) > 45
     dados = str(letras.shape).encode() + np.packbits(letras).tobytes()
     return hashlib.sha256(dados).hexdigest()
 
@@ -224,6 +225,8 @@ class Motor:
         self.layout = carregar_layout()
         self.ancora = None
         self.pid = None
+        self.arvore_nativa = None
+        self.itens_nativos = []
         self.salvas = self.conferidas = self.nao_identificadas = 0
 
     def verificar(self):
@@ -511,6 +514,8 @@ class Motor:
 
     def linha(self):
         self.contexto()
+        if getattr(self, 'arvore_nativa', None):
+            return 'nativo:' + str(self.mensagem_arvore(0x110A, 9, 0))
         return identificar_linha(self.pg.screenshot(region=self.area('lista')))
 
     def vista_lista(self):
@@ -534,26 +539,112 @@ class Motor:
                 raise RuntimeError('Os dados da petição anterior não limparam ao selecionar a raiz do processo. Confira a área Nº do protocolo.')
             self.aguardar(.3)
 
+    def descobrir_arvore_nativa(self):
+        import win32gui
+        x, y, w, h = self.area('lista')
+        ponto = (int(x + min(35, w // 4)), int(y + 12))
+        self.contexto(ponto)
+        hwnd = win32gui.WindowFromPoint(ponto)
+        for _ in range(8):
+            if not hwnd:
+                break
+            classe = win32gui.GetClassName(hwnd).upper()
+            if 'TREEVIEW' in classe:
+                quantidade = int(win32gui.SendMessage(hwnd, 0x1105, 0, 0))
+                if 0 < quantidade <= MAX_ITENS + 1:
+                    self.arvore_nativa = int(hwnd)
+                    self.log('Árvore de petições reconhecida pelo Windows; identificar cada item independentemente do nome.')
+                    return True
+            hwnd = win32gui.GetParent(hwnd)
+        return False
+
+    def mensagem_arvore(self, mensagem, parametro=0, item=0):
+        import win32gui
+        ativo = self.contexto()
+        hwnd = self.arvore_nativa
+        if not hwnd or not win32gui.IsWindow(hwnd) or not win32gui.IsWindowVisible(hwnd) or not win32gui.IsWindowEnabled(hwnd):
+            raise RuntimeError('A árvore de petições não está disponível. Nenhum outro item foi alterado.')
+        if win32gui.GetAncestor(hwnd, 2) != win32gui.GetAncestor(ativo, 2):
+            raise ContextoIndisponivel('Outra janela do SAJ está sobre o cadastro. Nenhum comando foi enviado à árvore.')
+        return int(win32gui.SendMessage(hwnd, mensagem, parametro, item))
+
+    def inventario_nativo(self):
+        # TVM_GETNEXTITEM: raiz, primeiro filho e próximos irmãos.
+        raiz = self.mensagem_arvore(0x110A, 0, 0)
+        if not raiz:
+            raise RuntimeError('A árvore não informou a raiz do processo.')
+        atual = self.mensagem_arvore(0x110A, 4, raiz)
+        itens, vistos = [], set()
+        while atual:
+            self.verificar()
+            if atual in vistos or len(itens) >= MAX_ITENS:
+                raise RuntimeError('A árvore retornou um ciclo ou excedeu o limite de petições.')
+            vistos.add(atual)
+            itens.append('nativo:' + str(atual))
+            if self.mensagem_arvore(0x110A, 4, atual):
+                raise RuntimeError('Há subitens dentro de uma petição. Confira a organização da árvore antes de continuar.')
+            atual = self.mensagem_arvore(0x110A, 1, atual)
+        total = self.mensagem_arvore(0x1105)
+        if total != len(itens) + 1:
+            raise RuntimeError('A quantidade de itens da árvore mudou durante a leitura. Nenhuma petição foi alterada.')
+        self.itens_nativos = itens
+        return list(itens)
+
+    def selecionar_item_nativo(self, identidade):
+        if identidade not in self.itens_nativos:
+            raise RuntimeError('O item solicitado não pertence ao inventário deste processo.')
+        item = int(identidade.split(':', 1)[1])
+        self.mensagem_arvore(0x1114, 0, item)  # TVM_ENSUREVISIBLE
+        self.mensagem_arvore(0x110B, 9, item)  # TVM_SELECTITEM / TVGN_CARET
+        limite = time.monotonic() + 5
+        while time.monotonic() < limite:
+            if self.mensagem_arvore(0x110A, 9, 0) == item:
+                self.aguardar(.8)
+                return
+            self.aguardar(.2)
+        raise RuntimeError('O Windows não confirmou a seleção da petição solicitada.')
+
+    def estado_linha_visual(self):
+        return self.linha(), self.ponto_peticao_selecionada()[1]
+
+    def aguardar_avanco_visual(self, anterior, tempo=4):
+        limite = time.monotonic() + tempo
+        ultimo, repeticoes = None, 0
+        while time.monotonic() < limite:
+            self.verificar()
+            atual = self.estado_linha_visual()
+            if atual != anterior:
+                repeticoes = repeticoes + 1 if atual == ultimo else 1
+                if repeticoes >= 2:
+                    return atual
+            else:
+                repeticoes = 0
+            ultimo = atual
+            self.aguardar(.2)
+        raise RuntimeError('A seleção não mudou após a seta. Aguardou-se a atualização sem pular outra petição.')
+
     def inventario(self):
+        if self.descobrir_arvore_nativa():
+            return self.inventario_nativo()
+        self.log('Árvore sem acesso nativo; navegar por posição da linha e aguardar cada avanço. Nomes repetidos são permitidos.')
         self.inicio_lista()
-        raiz = self.linha()
+        raiz = self.estado_linha_visual()
         self.tecla('end')
-        self.aguardar(.4)
-        ultima = self.linha()
-        vista_final = self.vista_lista()
+        self.aguardar(.8)
+        ultima = self.estado_linha_visual()
         if ultima == raiz:
             return []
         self.tecla('home')
+        self.aguardar(.5)
+        anterior = self.estado_linha_visual()
         itens = []
-        for _ in range(MAX_ITENS):
+        for numero in range(MAX_ITENS):
             self.tecla('down')
-            self.aguardar(.3)
-            atual = self.linha()
-            if atual == raiz or atual in itens:
-                raise RuntimeError('A navegação da lista não avançou de forma segura. Nenhuma linha será pulada.')
-            itens.append(atual)
-            if atual == ultima and self.vista_lista() == vista_final:
+            atual = self.aguardar_avanco_visual(anterior)
+            itens.append('visual:' + str(numero + 1))
+            if atual == ultima:
                 return itens
+            anterior = atual
         raise RuntimeError('Limite de navegação atingido sem confirmar o fim da lista.')
 
     def ponto_peticao_selecionada(self):
@@ -573,12 +664,10 @@ class Motor:
         return int(x + cx + cw // 2), int(y + cy + ch // 2)
 
     def avancar_peticao(self):
-        antes = (self.linha(), self.vista_lista())
+        antes = self.estado_linha_visual()
         self.tecla('down')
-        self.aguardar(1)
-        depois = (self.linha(), self.vista_lista())
-        if depois == antes:
-            raise RuntimeError('A seleção não avançou para a próxima petição. Nenhuma alteração será repetida.')
+        self.aguardar_avanco_visual(antes)
+        self.aguardar(.5)
 
     def estado_sigilo(self):
         marcada = self.localizar('sigilo_marcado', tempo=0, opcional=True)
@@ -658,14 +747,19 @@ class Motor:
             self.log(f'Petição {numero}: desmarcar Sigilo externo e salvar individualmente.')
             if self.linha() != identidade or self.protocolo() != protocolo:
                 raise RuntimeError('A petição mudou antes da retirada do sigilo.')
-            px, py = self.ponto_peticao_selecionada()
-            ponto_peticao = (px - self.ancora.left, py - self.ancora.top)
+            ponto_peticao = None
+            if not getattr(self, 'arvore_nativa', None):
+                px, py = self.ponto_peticao_selecionada()
+                ponto_peticao = (px - self.ancora.left, py - self.ancora.top)
             self.clicar_ponto(caixa.left + caixa.width // 2, caixa.top + caixa.height // 2)
             self.aguardar(.3)
             self.esperar_desmarcado()
             self.salvar(protocolo)
             self.ancora = self.localizar('titulo', tempo=10)
-            self.clicar_ponto(self.ancora.left + ponto_peticao[0], self.ancora.top + ponto_peticao[1])
+            if getattr(self, 'arvore_nativa', None):
+                self.selecionar_item_nativo(identidade)
+            else:
+                self.clicar_ponto(self.ancora.left + ponto_peticao[0], self.ancora.top + ponto_peticao[1])
             self.aguardar(.5)
             if self.protocolo() != protocolo:
                 raise RuntimeError('O protocolo mudou após salvar. Confira a petição; a lista não será percorrida novamente.')
@@ -688,19 +782,16 @@ class Motor:
         self.abrir_cadastro()
         itens = self.inventario()
         self.log(f'{len(itens)} petição(ões) identificada(s). A lista não será refeita após cada salvamento.')
-        protocolos_visitados = set()
-        if itens:
+        if itens and not getattr(self, 'arvore_nativa', None):
             self.inicio_lista()
-        for numero in range(1, len(itens) + 1):
-            self.avancar_peticao()
+        for numero, item in enumerate(itens, 1):
+            if getattr(self, 'arvore_nativa', None):
+                self.selecionar_item_nativo(item)
+            else:
+                self.avancar_peticao()
             identidade = self.linha()
-            protocolo = self.protocolo()
-            if protocolo is not None and protocolo in protocolos_visitados:
-                raise RuntimeError('Um protocolo já conferido reapareceu durante o avanço. Execução interrompida para evitar repetição.')
+            self.log(f'Conferir petição {numero}/{len(itens)} individualmente.')
             self.processar_item(numero, identidade)
-            protocolo = self.protocolo()
-            if protocolo is not None:
-                protocolos_visitados.add(protocolo)
         self.log('Conferência da lista concluída. Fechar o cadastro e atualizar os autos.')
         self.clicar('fechar')
         limite = time.monotonic() + 10

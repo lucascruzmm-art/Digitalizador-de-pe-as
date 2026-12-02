@@ -1,14 +1,14 @@
-# Retira sigilo de petição — Beta 6
+# Retira sigilo de petição — Beta 7
 
 Robô avulso em desenvolvimento. Será incorporado como função do robô integrado após validação. Não altera o funcionamento do integrado.
 
 ## Situação
 
-A Beta 4 retirou e salvou o sigilo de uma petição, mas falhou na reconferência. A Beta 5 reduziu a navegação repetida; no teste em outra máquina, parou antes de abrir o cadastro por falta de foco no SAJ ou falha na leitura do número dos autos.
+A Beta 6 conseguiu conferir os autos, abrir o cadastro e carregar a lista, mas parou durante o inventário das petições, antes de verificar o sigilo. O usuário confirmou que nomes repetidos são normais e que cada petição pode ter um estado de sigilo diferente.
 
-A Beta 6 fecha a janela de calibragem ao iniciar, oculta o robô, ativa a janela do SAJ identificada no campo calibrado e lê diretamente o campo mascarado do processo. Se não houver leitura direta, tenta Ctrl+C e Ctrl+Insert sem Ctrl+A. Continua bloqueando qualquer alteração se o processo lido divergir do informado ou se o campo não puder ser lido. Em caso de falha de leitura, solicita recalibrar apenas Processo nos autos.
+A Beta 7 trata cada item separadamente. Quando a árvore do Windows está acessível, enumera e seleciona os itens pelos identificadores internos, sem usar o nome como chave. No modo visual, considera a posição da linha e aguarda o avanço estabilizar; não exige nomes únicos nem compara a imagem inteira da lista para reconhecer o fim. A leitura visual também passa a considerar texto azul-escuro na seleção.
 
-Esta revisão passou em testes simulados e ainda aguarda validação no SAJ.
+São preservados a ativação do SAJ, a conferência do processo e o salvamento individual de cada retirada de sigilo. Esta revisão passou em testes simulados com três petições de mesmo nome, duas sigilosas, e ainda aguarda validação no SAJ.
 
 ## Como executar
 
@@ -16,7 +16,7 @@ Esta revisão passou em testes simulados e ainda aguarda validação no SAJ.
 2. Se necessário, execute `instalar_bibliotecas.bat` na raiz do repositório. O iniciador usa Python 3.15 com Tkinter e as bibliotecas listadas no `requirements.txt` da raiz.
 3. Entre nesta pasta `peticoes_sigilosas` e execute seu `iniciar.bat`. Use Executar como administrador se necessário para interagir com o SAJ.
 4. Informe o número completo do processo e deixe esse processo aberto nos autos do SAJ.
-5. Faça a calibragem ou reutilize os arquivos locais da Beta 5 ou Beta 6. A janela de calibragem é fechada automaticamente ao iniciar; mantenha os autos do SAJ visíveis.
+5. Faça a calibragem ou reutilize os arquivos locais das Betas 5, 6 ou 7. A janela de calibragem é fechada automaticamente ao iniciar; mantenha os autos do SAJ visíveis.
 6. Clique em Iniciar processo e deixe o SAJ em primeiro plano durante os cinco segundos iniciais.
 
 Este robô é independente dos três módulos auxiliares do integrado. Não precisa copiar a pasta `imagens_saj`.
@@ -41,7 +41,7 @@ A área da lista é a do **cadastro de petições**, não a árvore Documentos d
 2. Abrir Cadastro → Petições Intermediárias e Incidentes Processuais.
 3. Clicar na seta de retorno ao lado de Processo para carregar o processo atual, sem digitar o número no cadastro.
 4. Aguardar o cadastro/lista ficar disponível por até 60 segundos.
-5. Percorrer as petições e desmarcar Sigilo externo quando estiver marcado e habilitado.
+5. Percorrer cada item da árvore, inclusive petições com nomes iguais, e desmarcar Sigilo externo quando estiver marcado e habilitado.
 6. Salvar cada alteração individualmente e conferir o protocolo/estado na própria petição.
 7. Caixa desmarcada, desabilitada ou não identificada: seguir sem alteração, sem tratar essa condição como erro.
 8. Fechar o cadastro e enviar F5 nos autos ao concluir.
@@ -57,6 +57,7 @@ Teste simulado da navegação/salvamento:
 ```bat
 py -3.15 peticoes_sigilosas/tests/test_beta5.py
 py -3.15 peticoes_sigilosas/tests/test_inicio_beta6.py
+py -3.15 peticoes_sigilosas/tests/test_arvore_beta7.py
 ```
 
 Execute o comando acima a partir da raiz do repositório. Os testes não executam ações no SAJ. A aprovação final depende de teste real na máquina do usuário.
