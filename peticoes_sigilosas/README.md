@@ -1,12 +1,16 @@
-# Retira sigilo de petição — Beta 8
+# Retira sigilo de petição — Beta 9
 
 Robô avulso em desenvolvimento. Será incorporado como função do robô integrado após validação. Não altera o funcionamento do integrado.
 
 ## Situação
 
-O usuário validou o fluxo da Beta 7: percorreu todas as petições e retirou o sigilo da que estava marcada. A Beta 8 otimiza os tempos e ainda aguarda validação dessa velocidade no SAJ.
+A velocidade da Beta 8 melhorou no teste do usuário. Em um processo com várias petições, porém, ela salvou uma retirada e falhou ao selecionar a seguinte.
 
-## Tempos da Beta 8
+Os identificadores internos dos itens podem mudar quando o SAJ atualiza a árvore após salvar. A Beta 9 passa a usar o código individual do item, separado do nome da petição, e atualiza o vínculo entre código e identificador interno depois de cada salvamento. Devolve o foco à lista, reconfere a petição salva e segue para as ainda não percorridas, sem repetir as alterações já concluídas. Nomes repetidos continuam permitidos.
+
+A retomada foi testada em simulação com dez petições de mesmo nome, recriação/reordenação da árvore após salvar e duas retiradas individuais. Também foi conferida em um controle SysTreeView32 de teste em Windows/Wine. Ainda aguarda validação da Beta 9 no SAJ.
+
+## Tempos mantidos da Beta 8
 
 - Orçamento de conferência de até 0,5 segundo por petição, incluindo o tempo de seleção no percurso. Caixa desabilitada ou não identificada continua sendo uma condição normal sem alteração.
 - Pausa após desmarcar Sigilo externo: 0,25 segundo.
@@ -14,7 +18,7 @@ O usuário validou o fluxo da Beta 7: percorreu todas as petições e retirou o 
 - Pausa após clicar em Fechar: 0,25 segundo.
 - Leituras consecutivas compartilham uma captura para conferir protocolo e caixa. Imagens de referência ficam em memória durante a execução.
 - Sem pausa automática acumulada do PyAutoGUI; permanecem as pausas explícitas e a parada de emergência.
-- Não seleciona novamente o mesmo item nativo após salvar quando ele continua selecionado.
+- Atualiza as referências internas da árvore após salvar e retoma pelo código individual; não reprocessa petições já concluídas.
 
 Esses valores limitam as esperas programadas. Captura de tela, resposta do Windows e carregamento/salvamento do SAJ dependem da máquina e podem acrescentar tempo. A confirmação do salvamento permanece obrigatória; se o SAJ ainda estiver salvando, a rotina aguarda sua conclusão sem clicar novamente. O histórico da tela informa a duração de cada conferência.
 
@@ -26,7 +30,7 @@ Cada item é independente do nome. Nomes repetidos não encerram a navegação n
 2. Se necessário, execute `instalar_bibliotecas.bat` na raiz do repositório. O iniciador usa Python 3.15 com Tkinter e as bibliotecas listadas no `requirements.txt` da raiz.
 3. Entre nesta pasta `peticoes_sigilosas` e execute seu `iniciar.bat`. Use Executar como administrador se necessário para interagir com o SAJ.
 4. Informe o número completo do processo e deixe esse processo aberto nos autos do SAJ.
-5. Faça a calibragem ou reutilize os arquivos locais das Betas 5 a 8. A janela de calibragem é fechada automaticamente ao iniciar; mantenha os autos do SAJ visíveis.
+5. Faça a calibragem ou reutilize os arquivos locais das Betas 5 a 9. A janela de calibragem é fechada automaticamente ao iniciar; mantenha os autos do SAJ visíveis.
 6. Clique em Iniciar processo e deixe o SAJ em primeiro plano durante os cinco segundos iniciais.
 
 Este robô é independente dos três módulos auxiliares do integrado. Não precisa copiar a pasta `imagens_saj`.
@@ -69,6 +73,7 @@ py -3.15 peticoes_sigilosas/tests/test_beta5.py
 py -3.15 peticoes_sigilosas/tests/test_inicio_beta6.py
 py -3.15 peticoes_sigilosas/tests/test_arvore_beta7.py
 py -3.15 peticoes_sigilosas/tests/test_tempos_beta8.py
+py -3.15 peticoes_sigilosas/tests/test_retomada_beta9.py
 ```
 
 Execute o comando acima a partir da raiz do repositório. Os testes não executam ações no SAJ. A aprovação final depende de teste real na máquina do usuário.

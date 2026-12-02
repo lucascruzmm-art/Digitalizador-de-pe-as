@@ -7,6 +7,7 @@ spec=importlib.util.spec_from_file_location('beta5',p);m=importlib.util.module_f
 x=object.__new__(m.Motor)
 for k in ('log','aguardar','clicar_ponto','esperar_desmarcado','salvar','registrar'):setattr(x,k,Mock())
 x.salvas=x.conferidas=x.nao_identificadas=0
+x.contexto=Mock()
 x.ancora=SimpleNamespace(left=0,top=0);x.localizar=Mock(return_value=x.ancora);x.ponto_peticao_selecionada=Mock(return_value=(100,100))
 x.linha=Mock(return_value='peticao');x.protocolo=Mock(return_value='protocolo1')
 x.esperar_dados=Mock(side_effect=[(True,SimpleNamespace(left=10,top=20,width=8,height=8),'protocolo1'),(False,None,'protocolo1')])

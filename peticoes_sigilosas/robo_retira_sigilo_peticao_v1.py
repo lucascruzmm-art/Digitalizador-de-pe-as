@@ -14,7 +14,7 @@ BASE = Path(__file__).resolve().parent
 IMAGENS = BASE / 'imagens_peticoes'
 LAYOUT = BASE / 'calibracao_peticoes.json'
 HISTORICO = BASE / 'historico_sigilo_peticoes.csv'
-TITULO = 'SAJ — Retira sigilo de petição — Beta 8'
+TITULO = 'SAJ — Retira sigilo de petição — Beta 9'
 MAX_ITENS = 1000
 TEMPO_CONFERENCIA = .5
 PAUSA_CLIQUE = .25
@@ -230,6 +230,9 @@ class Motor:
         self.pid = None
         self.arvore_nativa = None
         self.itens_nativos = []
+        self.mapa_itens = {}
+        self.modo_identidade = None
+        self.rotulos_iniciais = None
         self.referencias = {}
         self.limite_conferencia = None
         self.salvas = self.conferidas = self.nao_identificadas = 0
@@ -524,7 +527,11 @@ class Motor:
     def linha(self):
         self.contexto()
         if getattr(self, 'arvore_nativa', None):
-            return 'nativo:' + str(self.mensagem_arvore(0x110A, 9, 0))
+            atual = self.mensagem_arvore(0x110A, 9, 0)
+            for chave, item in getattr(self, 'mapa_itens', {}).items():
+                if item == atual:
+                    return chave
+            return 'nativo:' + str(atual)
         return identificar_linha(self.pg.screenshot(region=self.area('lista')))
 
     def vista_lista(self):
@@ -577,6 +584,28 @@ class Motor:
             raise ContextoIndisponivel('Outra janela do SAJ está sobre o cadastro. Nenhum comando foi enviado à árvore.')
         return int(win32gui.SendMessage(hwnd, mensagem, parametro, item))
 
+    def ler_rotulos_arvore(self):
+        from pywinauto.controls.common_controls import TreeViewWrapper
+        self.contexto()
+        controle = TreeViewWrapper(self.arvore_nativa)
+        raizes = controle.roots()
+        if len(raizes) != 1:
+            raise RuntimeError('O cadastro deve conter uma única raiz de processo.')
+        return {int(item.elem): item.text() for item in raizes[0].children()}
+
+    def focar_lista_nativa(self):
+        import win32api
+        import win32gui
+        import win32process
+        from pywinauto.controls.common_controls import TreeViewWrapper
+        self.contexto()
+        thread = win32process.GetWindowThreadProcessId(self.arvore_nativa)[0]
+        if thread == win32api.GetCurrentThreadId():
+            win32gui.SetFocus(self.arvore_nativa)
+        else:
+            TreeViewWrapper(self.arvore_nativa).set_keyboard_focus()
+        self.contexto()
+
     def inventario_nativo(self):
         # TVM_GETNEXTITEM: raiz, primeiro filho e próximos irmãos.
         raiz = self.mensagem_arvore(0x110A, 0, 0)
@@ -596,13 +625,46 @@ class Motor:
         total = self.mensagem_arvore(0x1105)
         if total != len(itens) + 1:
             raise RuntimeError('A quantidade de itens da árvore mudou durante a leitura. Nenhuma petição foi alterada.')
-        self.itens_nativos = itens
-        return list(itens)
+        rotulos = self.ler_rotulos_arvore()
+        handles = [int(item.split(':', 1)[1]) for item in itens]
+        if set(rotulos) != set(handles):
+            raise RuntimeError('A árvore mudou enquanto seus itens eram identificados. Nenhuma outra petição foi alterada.')
+        textos = [str(rotulos[item]) for item in handles]
+        codigos = [re.match(r'^\s*(\d+)\s*[-–—]', texto) for texto in textos]
+        por_codigo = all(codigos) and len({m.group(1) for m in codigos}) == len(codigos)
+        if not por_codigo and len(set(textos)) != len(textos):
+            raise RuntimeError('Há itens integralmente iguais sem código individual legível. Não é seguro distingui-los após salvar; nenhuma nova petição foi alterada.')
+        modo = 'codigo' if por_codigo else 'texto'
+        anterior = getattr(self, 'modo_identidade', None)
+        if anterior is not None and anterior != modo:
+            raise RuntimeError('A identificação das petições mudou após salvar. Confira o cadastro.')
+        if modo == 'codigo':
+            chaves = ['peticao:' + m.group(1) for m in codigos]
+        else:
+            # Rótulos completos únicos também sobrevivem à mudança de ordem.
+            chaves = ['texto:' + hashlib.sha256(texto.encode()).hexdigest() for texto in textos]
+        self.modo_identidade = modo
+        if getattr(self, 'rotulos_iniciais', None) is None:
+            self.rotulos_iniciais = textos
+        self.mapa_itens = dict(zip(chaves, handles))
+        self.itens_nativos = chaves
+        return list(chaves)
 
-    def selecionar_item_nativo(self, identidade):
+    def atualizar_lista_apos_salvar(self, identidade):
+        esperadas = set(self.itens_nativos)
+        self.log('Atualizar os itens da árvore após salvar e retomar a petição pelo seu código.')
+        if not self.descobrir_arvore_nativa():
+            raise RuntimeError('A árvore não foi reencontrada após salvar. A retirada já salva não será repetida.')
+        atuais = self.inventario_nativo()
+        if set(atuais) != esperadas:
+            raise RuntimeError('A lista ganhou/perdeu petições após salvar. A retirada já salva foi mantida; confira a lista antes de continuar.')
+        self.focar_lista_nativa()
+        self.selecionar_item_nativo(identidade, estabilizar=0)
+
+    def selecionar_item_nativo(self, identidade, estabilizar=.1):
         if identidade not in self.itens_nativos:
             raise RuntimeError('O item solicitado não pertence ao inventário deste processo.')
-        item = int(identidade.split(':', 1)[1])
+        item = self.mapa_itens[identidade]
         self.mensagem_arvore(0x1114, 0, item)  # TVM_ENSUREVISIBLE
         self.mensagem_arvore(0x110B, 9, item)  # TVM_SELECTITEM / TVGN_CARET
         limite = time.monotonic() + TEMPO_CONFERENCIA
@@ -611,7 +673,7 @@ class Motor:
             limite = min(limite, orcamento)
         while time.monotonic() < limite:
             if self.mensagem_arvore(0x110A, 9, 0) == item:
-                self.aguardar(min(.1, max(0, limite - time.monotonic())))
+                self.aguardar(min(estabilizar, max(0, limite - time.monotonic())))
                 return
             self.aguardar(INTERVALO_LEITURA)
         raise RuntimeError('O Windows não confirmou a seleção da petição solicitada.')
@@ -784,6 +846,15 @@ class Motor:
         self.evento('item', (numero, resultado))
         self.log(f'Petição {numero}: {resultado}')
 
+    def aguardar_protocolo_salvo(self, esperado):
+        limite = time.monotonic() + TEMPO_CONFERENCIA
+        while time.monotonic() < limite:
+            self.contexto()
+            if self.protocolo() == esperado:
+                return
+            self.aguardar(INTERVALO_LEITURA)
+        raise RuntimeError('O protocolo da petição salva não reapareceu após retomar a linha. Confira o cadastro antes de continuar.')
+
     def processar_item(self, numero, identidade):
         inicio = time.monotonic()
         limite = getattr(self, 'limite_conferencia', None)
@@ -809,13 +880,11 @@ class Motor:
             self.esperar_desmarcado()
             self.salvar(protocolo)
             if getattr(self, 'arvore_nativa', None):
-                if self.linha() != identidade:
-                    self.selecionar_item_nativo(identidade)
+                self.atualizar_lista_apos_salvar(identidade)
             else:
                 self.clicar_ponto(self.ancora.left + ponto_peticao[0], self.ancora.top + ponto_peticao[1])
                 self.aguardar(INTERVALO_LEITURA)
-            if self.protocolo() != protocolo:
-                raise RuntimeError('O protocolo mudou após salvar. Confira a petição; a lista não será percorrida novamente.')
+            self.aguardar_protocolo_salvo(protocolo)
             self.log(f'Petição {numero}: salvamento concluído; reconferir o protocolo e a caixa na própria petição.')
             depois, _, protocolo_depois = self.esperar_dados()
             if depois is True:
