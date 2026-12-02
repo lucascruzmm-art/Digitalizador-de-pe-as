@@ -46,26 +46,41 @@ else:raise AssertionError('O botão Parar deve interromper o motor de petições
 # Leitura nativa de todo o grupo, mesmo com nomes repetidos/páginas descendentes.
 def item(nome,filhos=()):
     return NS(text=lambda:nome,children=lambda:list(filhos),is_expanded=lambda:True)
-def ler(nomes,numero=CNJ,sem_grupo=False,vazia=False):
+def ler(nomes,numero=CNJ,sem_grupo=False,vazia=False,generico=False,recolhido=False,quantidade=5):
     x=object.__new__(m.MotorIntegrado)
-    x.verificar=x.etapa=Mock()
+    x.verificar=x.etapa=x.log=Mock()
     x.pg=NS(size=lambda:(1366,768))
     cab=NS(left=0,top=180,width=200,height=20)
     x.localizar_unico=Mock(return_value=cab);x.saj_disponivel=Mock(return_value=True)
     grupo=item('Peças sigilosas',[item(n,[item('Página: 1')]) for n in nomes])
+    estado={'expandido':not recolhido}
+    grupo.is_expanded=lambda:estado['expandido']
+    grupo.expand=Mock(side_effect=lambda:estado.__setitem__('expandido',True))
+    grupo.ensure_visible=Mock()
     raiz=item(numero,[] if sem_grupo else [grupo])
     ctl=NS(handle=3,roots=lambda:[] if vazia else [raiz],rectangle=lambda:NS(left=0,top=200,right=250,bottom=700),is_visible=lambda:True,is_enabled=lambda:True)
-    mods={'pywinauto':NS(Desktop=lambda **kw:NS(from_point=lambda *a:ctl)),
-          'win32gui':NS(GetForegroundWindow=lambda:1,GetAncestor=lambda h,f:1),
+    bruto=NS(handle=3,class_name=lambda:'TSAJTree',rectangle=ctl.rectangle,is_visible=ctl.is_visible,is_enabled=ctl.is_enabled)
+    wrapper=Mock(return_value=ctl)
+    mods={'pywinauto':NS(Desktop=lambda **kw:NS(from_point=lambda *a:bruto if generico else ctl)),
+          'pywinauto.controls.common_controls':NS(TreeViewWrapper=wrapper),
+          'win32gui':NS(GetForegroundWindow=lambda:1,GetAncestor=lambda h,f:1,SendMessage=lambda *args:quantidade),
           'win32process':NS(GetWindowThreadProcessId=lambda h:(1,42))}
     clock=[0.];x.aguardar=Mock(side_effect=lambda n:clock.__setitem__(0,clock[0]+n))
     with patch.dict(sys.modules,mods),patch.object(m.time,'monotonic',side_effect=lambda:clock[0]):
-        return x.ler_grupo_sigiloso_nativo(registro)
+        resultado=x.ler_grupo_sigiloso_nativo(registro)
+        if recolhido and not sem_grupo:
+            grupo.expand.assert_called_once()
+            grupo.ensure_visible.assert_called_once()
+            assert estado['expandido']
+        if generico:wrapper.assert_called_once_with(3)
+        return resultado
 assert ler(['Decisão'])==['Decisão']
 assert ler(['Decisão','Petição Intermediária','Petição Intermediária'])==['Decisão','Petição Intermediária','Petição Intermediária']
 assert ler([],sem_grupo=True)==[]
 assert ler([])==[]
-for kwargs in ({'vazia':True},{'numero':'0000002-00.0000.8.26.0000'}):
+assert ler(['Decisão'],generico=True,recolhido=True)==['Decisão']
+assert ler(['Decisão','Pedido de Penhora On-Line'],generico=True,recolhido=True)==['Decisão','Pedido de Penhora On-Line']
+for kwargs in ({'vazia':True},{'numero':'0000002-00.0000.8.26.0000'},{'generico':True,'quantidade':0}):
     try:ler([],**kwargs)
     except RuntimeError:pass
     else:raise AssertionError('Árvore vazia/divergente não pode ser interpretada como ausência de sigilo')

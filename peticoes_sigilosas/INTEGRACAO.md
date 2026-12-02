@@ -1,4 +1,4 @@
-# Integração de Retirar sigilo/Petição — versão 1.2
+# Integração de Retirar sigilo/Petição — versão 1.2.1
 
 A Beta 14 avulsa foi aprovada pelo usuário. A adaptação ao integrado está implementada e aguarda validação no SAJ.
 
@@ -9,6 +9,8 @@ A mesma linha da planilha fornece Processo para todas as funções. O integrado 
 ## Verificação antes de abrir Cadastro
 
 O integrado lê nativamente o grupo Peças sigilosas da árvore superior de documentos, incluindo filhos fora da área visível e nomes repetidos. Ausência do grupo ou apenas decisões dispensa Cadastro. Outros documentos sigilosos acionam a rotina de petições. Não confunde páginas descendentes de uma decisão com outra petição. Árvore vazia/ilegível ou CNJ divergente bloqueiam a verificação, sem assumir que não há sigilo.
+
+A revisão 1.2.1 também reconhece árvores personalizadas entregues como HwndWrapper genérico e expande Peças sigilosas mesmo quando os filhos já estão acessíveis. A correção foi exercitada com uma classe de janela personalizada real sob Windows/Wine.
 
 ## Execução aprovada
 

@@ -9,7 +9,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.2'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.2.1'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES = ('transicao',) + DIGITAIS + ('observacao',)
 NAVEGACAO = {'obs_titulo_digital': 'INTEGRAÇÃO: somente o título Digitalização de Peças Processuais da janela do SAJ, sem número do processo', 'obs_fechar_digital': 'INTEGRAÇÃO: X da janela Digitalização de Peças, na mesma barra do título; não capture o X que encerra todo o SAJ'}
@@ -540,7 +540,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.verificar()
             if controle is None:
                 break
-            if callable(getattr(controle, 'roots', None)):
+            classe = str(controle.class_name()).lower() if callable(getattr(controle, 'class_name', None)) else ''
+            if 'tree' in classe or callable(getattr(controle, 'roots', None)):
                 r = controle.rectangle()
                 ativo = win32gui.GetForegroundWindow()
                 if (not controle.is_visible() or not controle.is_enabled()
@@ -549,6 +550,15 @@ class MotorIntegrado(MotorPrincipalAprovado):
                         or not r.left <= x < r.right or not r.top <= y < r.bottom
                         or abs(r.top - (cabecalho.top + cabecalho.height)) > 20):
                     raise RuntimeError('A árvore superior não foi confirmada na janela ativa do SAJ.')
+                if not callable(getattr(controle, 'roots', None)):
+                    # Classes TTreeView/SAJ podem chegar como HwndWrapper genérico.
+                    # Confirmar o protocolo TreeView antes de usar o wrapper explícito.
+                    quantidade = int(win32gui.SendMessage(controle.handle, 0x1105, 0, 0))
+                    if not 0 < quantidade <= 20000:
+                        raise RuntimeError('A classe ' + classe + ' não respondeu como árvore de documentos; nenhum cadastro foi aberto.')
+                    from pywinauto.controls.common_controls import TreeViewWrapper
+                    controle = TreeViewWrapper(controle.handle)
+                    self.log('Árvore superior ' + classe + ' reconhecida pelo protocolo nativo TreeView.')
                 break
             controle = controle.parent()
         else:
@@ -577,9 +587,13 @@ class MotorIntegrado(MotorPrincipalAprovado):
         if not grupos:
             return []
         grupo = grupos[0]
-        if not grupo.children() and callable(getattr(grupo, 'is_expanded', None)) and not grupo.is_expanded():
+        if callable(getattr(grupo, 'is_expanded', None)) and not grupo.is_expanded():
+            self.etapa('expandir Peças sigilosas e conferir todos os itens do grupo')
             self.verificar()
+            if callable(getattr(grupo, 'ensure_visible', None)):
+                grupo.ensure_visible()
             grupo.expand()
+            self.aguardar(.25)
         limite = time.monotonic() + 2
         anterior = None
         while time.monotonic() < limite:
@@ -969,7 +983,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.2', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.2.1', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')

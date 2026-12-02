@@ -1,6 +1,12 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.2
+# Robô Sisbajud TJSP — Integrado — Versão 1.2.1
 
 Código completo do robô integrado, com os módulos auxiliares, 55 imagens gerais e a calibração aprovada de petições.
+
+## Correção 1.2.1 — leitura de Peças sigilosas
+
+O controle da lista pode ser apresentado pela biblioteca como uma janela genérica, sem o método roots. A verificação agora reconhece classes de árvore, confere o protocolo TreeView e usa explicitamente seu leitor nativo. O grupo Peças sigilosas é trazido à área visível e expandido sempre que estiver recolhido, inclusive se os filhos já puderem ser lidos. Só então classifica todos os itens para dispensar ou abrir o cadastro de petições. Mantém a distinção entre erro de leitura e ausência de sigilo. Ainda requer validação no SAJ.
+
+Para atualizar da versão 1.2, substitua somente `robosisbajud_integrado_5func_v1.PY`. A Beta 14, as imagens e a calibração permanecem iguais.
 
 ## Ações da interface
 
@@ -105,6 +111,7 @@ py -3.15 tests/test_consulta_observacao.py
 py -3.15 tests/test_texto_observacao.py
 py -3.15 tests/test_interface_acoes.py
 py -3.15 tests/test_integracao_peticoes.py
+py -3.15 tests/test_filtro_arvore_windows.py
 ```
 
 Os testes simulam as interações; não abrem nem alteram processos no SAJ. O teste do texto cobre leitura direta sem Ctrl+C, STATUS completo com acentos/múltiplas linhas, alternativa Ctrl+Insert, avanço para Salvar/Fechar/Nova pesquisa e bloqueio de texto truncado.

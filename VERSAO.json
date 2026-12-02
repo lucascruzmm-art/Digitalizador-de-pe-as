@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.2",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.2.1",
   "data": "2026-12-02",
-  "revisao": "integracao_peticoes_beta14_com_filtro_de_pecas_sigilosas",
-  "situacao": "integracao_peticoes_em_validacao_no_SAJ",
+  "revisao": "reconhece_arvore_personalizada_e_expande_grupo_sigiloso",
+  "situacao": "correcao_da_verificacao_previa_em_validacao_no_SAJ",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 55,
   "peticoes_avulso_integrado": true,
