@@ -52,6 +52,7 @@ x.mensagem_arvore = Mock(side_effect=mensagem)
 x.descobrir_arvore_nativa = Mock(side_effect=lambda: setattr(x, 'arvore_nativa', 555 + state['geracao']) or True)
 x.ler_rotulos_arvore = Mock(side_effect=lambda: {h: str(c) + ' - Pedido repetido' for c, h in handles().items()})
 x.focar_lista_nativa = Mock()
+x.preparar_retomada_cadastro = Mock(return_value=False)
 for nome in ('verificar', 'contexto', 'log', 'aguardar', 'ativar_saj', 'abrir_cadastro',
              'conferir_autos', 'tecla', 'esperar_desmarcado'):
     setattr(x, nome, Mock())
@@ -99,6 +100,7 @@ x = object.__new__(m.Motor)
 x.itens_nativos = ['peticao:80000']
 for nome in ('verificar', 'contexto', 'log', 'focar_lista_nativa', 'selecionar_item_nativo'):
     setattr(x, nome, Mock())
+x.preparar_retomada_cadastro = Mock(return_value=False)
 x.descobrir_arvore_nativa = Mock(return_value=True)
 x.inventario_nativo = Mock(side_effect=m.ArvoreEmAtualizacao('raiz ausente'))
 clock = [0.]

@@ -6,6 +6,7 @@ import queue
 import re
 import threading
 import time
+import unicodedata
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk, messagebox
@@ -14,7 +15,7 @@ BASE = Path(__file__).resolve().parent
 IMAGENS = BASE / 'imagens_peticoes'
 LAYOUT = BASE / 'calibracao_peticoes.json'
 HISTORICO = BASE / 'historico_sigilo_peticoes.csv'
-TITULO = 'SAJ — Retira sigilo de petição — Beta 12'
+TITULO = 'SAJ — Retira sigilo de petição — Beta 13'
 MAX_ITENS = 1000
 TEMPO_CONFERENCIA = .5
 PAUSA_CLIQUE = .25
@@ -30,7 +31,7 @@ IMAGENS_ALVOS = {
     'fechar': 'Fechar no rodapé do cadastro',
 }
 AREAS_ALVOS = {
-    'autos_processo': 'LEGADO/OPCIONAL: área do campo dos autos; não é usada na conferência da Beta 12',
+    'autos_processo': 'LEGADO/OPCIONAL: área do campo dos autos; não é usada na conferência da Beta 13',
     'lista': 'PAINEL ESQUERDO DO CADASTRO: processo + petições + espaço vazio; sem título e barras (não é a lista de documentos dos autos)',
     'protocolo': 'CAIXA Nº do protocolo à direita: somente o interior preenchido (ex.: WEFM...), com uma petição selecionada',
 }
@@ -232,6 +233,8 @@ class Motor:
         self.layout = carregar_layout()
         self.ancora = None
         self.pid = None
+        self.janela_saj = None
+        self.cadastro_nativo = None
         self.processo_confirmado = False
         self.arvore_nativa = None
         self.itens_nativos = []
@@ -401,6 +404,7 @@ class Motor:
             raise RuntimeError('Há mais de uma janela do SAJ. Coloque a janela desejada em primeiro plano antes de iniciar.')
         if not win32gui.IsWindowEnabled(raiz):
             raise RuntimeError('O SAJ está bloqueado por uma caixa aberta. Feche essa caixa antes de iniciar.')
+        self.janela_saj = raiz
         self.log('Ativar o SAJ pela janela do programa, sem coordenadas do campo Processo.')
         try:
             Desktop(backend='win32').window(handle=raiz).set_focus()
@@ -514,25 +518,110 @@ class Motor:
                 raise RuntimeError('Os dados da petição anterior não limparam ao selecionar a raiz do processo. Confira a área Nº do protocolo.')
             self.aguardar(.3)
 
+    def localizar_cadastro_nativo(self):
+        import win32gui
+        import win32process
+        self.contexto()
+        encontrados = set()
+
+        def examinar(hwnd, extra):
+            self.verificar()
+            if not win32gui.IsWindowVisible(hwnd):
+                return
+            if win32process.GetWindowThreadProcessId(hwnd)[1] != self.pid:
+                return
+            nome = unicodedata.normalize('NFKD', win32gui.GetWindowText(hwnd)).encode('ascii', 'ignore').decode().upper()
+            if 'CADASTRO DE PETICOES INTERMEDIARIAS' in nome and 'INCIDENTES PROCESSUAIS' in nome:
+                encontrados.add(int(hwnd))
+
+        def principal(hwnd, extra):
+            if win32process.GetWindowThreadProcessId(hwnd)[1] == self.pid:
+                examinar(hwnd, None)
+                win32gui.EnumChildWindows(hwnd, examinar, None)
+
+        win32gui.EnumWindows(principal, None)
+        if len(encontrados) > 1:
+            raise RuntimeError('Há mais de um cadastro de petições aberto. Nenhuma nova alteração foi feita.')
+        if not encontrados:
+            return None
+        hwnd = encontrados.pop()
+        if not win32gui.IsWindowEnabled(hwnd):
+            raise ContextoIndisponivel('O cadastro está bloqueado por outra caixa do SAJ. Nenhum comando foi enviado.')
+        return hwnd
+
+    def ativar_cadastro_nativo(self, hwnd):
+        import win32gui
+        from pywinauto import Desktop
+        ativo = self.contexto()
+        raiz = win32gui.GetAncestor(hwnd, 2)
+        raiz_ativa = win32gui.GetAncestor(ativo, 2)
+        if raiz != raiz_ativa:
+            # Só recupera foco devolvido ao SAJ principal; nunca atravessa outro diálogo.
+            if raiz_ativa != getattr(self, 'janela_saj', None):
+                raise ContextoIndisponivel('Outra janela está ativa sobre o cadastro. Nenhum comando foi enviado.')
+            Desktop(backend='win32').window(handle=raiz).set_focus()
+            ativo = self.contexto()
+            if win32gui.GetAncestor(ativo, 2) != raiz:
+                raise ContextoIndisponivel('Não foi possível devolver o foco ao cadastro de petições.')
+        self.cadastro_nativo = hwnd
+
+    def preparar_retomada_cadastro(self, reabrir=False):
+        import win32gui
+        hwnd = self.localizar_cadastro_nativo()
+        if hwnd is None:
+            if not reabrir or getattr(self, '_reabertura_tentada', False):
+                raise ArvoreEmAtualizacao('O cadastro ainda não reapareceu após a reabertura.')
+            ativo = self.contexto()
+            if win32gui.GetAncestor(ativo, 2) != getattr(self, 'janela_saj', None):
+                raise ContextoIndisponivel('O cadastro não está aberto e há outra janela ativa. Nenhum menu foi acionado.')
+            self.log('O cadastro foi fechado após salvar. Reabrir uma vez e conferir novamente o mesmo processo.')
+            self._reabertura_tentada = True
+            self.ancora = None
+            self.abrir_cadastro()
+            hwnd = self.localizar_cadastro_nativo()
+            if hwnd is None:
+                raise ArvoreEmAtualizacao('O cadastro reaberto ainda não está disponível.')
+            reaberto = True
+        else:
+            reaberto = False
+        self.ativar_cadastro_nativo(hwnd)
+        # A janela pode mudar de posição após salvar/reabrir. Atualizar somente a âncora,
+        # preservando todas as imagens e áreas calibradas relativas ao título.
+        ancora = self.localizar('titulo', tempo=0, opcional=True)
+        if ancora is None:
+            raise ArvoreEmAtualizacao('O título do cadastro ainda não está visível para a conferência.')
+        self.ancora = ancora
+        return reaberto
+
     def descobrir_arvore_nativa(self):
         import win32gui
-        x, y, w, h = self.area('lista')
-        ponto = (int(x + min(35, w // 4)), int(y + 12))
-        self.contexto(ponto)
-        hwnd = win32gui.WindowFromPoint(ponto)
-        for _ in range(8):
-            if not hwnd:
-                break
-            classe = win32gui.GetClassName(hwnd).upper()
-            if 'TREEVIEW' in classe:
-                quantidade = int(win32gui.SendMessage(hwnd, 0x1105, 0, 0))
-                if 0 < quantidade <= MAX_ITENS + 1:
-                    if getattr(self, 'arvore_nativa', None) != int(hwnd):
-                        self.log('Árvore de petições reconhecida pelo Windows; identificar cada item independentemente do nome.')
-                    self.arvore_nativa = int(hwnd)
-                    return True
-            hwnd = win32gui.GetParent(hwnd)
-        return False
+        import win32process
+        # Não usa WindowFromPoint nem a posição antiga da janela para localizar a árvore.
+        cadastro = self.localizar_cadastro_nativo()
+        if cadastro is None:
+            return False
+        self.ativar_cadastro_nativo(cadastro)
+        candidatos = []
+
+        def examinar(hwnd, extra):
+            if (win32gui.IsWindowVisible(hwnd) and win32gui.IsWindowEnabled(hwnd)
+                    and win32process.GetWindowThreadProcessId(hwnd)[1] == self.pid
+                    and 'TREEVIEW' in win32gui.GetClassName(hwnd).upper()):
+                candidatos.append(int(hwnd))
+
+        win32gui.EnumChildWindows(cadastro, examinar, None)
+        if len(candidatos) > 1:
+            raise RuntimeError('Há mais de uma árvore no cadastro. Não é seguro escolher uma delas.')
+        if not candidatos:
+            return False
+        hwnd = candidatos[0]
+        quantidade = int(win32gui.SendMessage(hwnd, 0x1105, 0, 0))
+        if not 0 < quantidade <= MAX_ITENS + 1:
+            return False
+        if getattr(self, 'arvore_nativa', None) != hwnd:
+            self.log('Árvore de petições identificada dentro da janela de cadastro, sem coordenadas da tela.')
+        self.arvore_nativa = hwnd
+        return True
 
     def mensagem_arvore(self, mensagem, parametro=0, item=0):
         import win32gui
@@ -625,10 +714,13 @@ class Motor:
         self.log('Aguardar a árvore ficar pronta após salvar e retomar a petição pelo seu código.')
         limite = time.monotonic() + tempo
         motivo = 'Árvore ainda não reencontrada.'
+        reaberto = False
+        self._reabertura_tentada = False
         while True:
             self.verificar()
             self.contexto()
             try:
+                reaberto = self.preparar_retomada_cadastro(reabrir=not reaberto) or reaberto
                 # O HWND e os handles dos itens podem mudar em momentos distintos.
                 if not self.descobrir_arvore_nativa():
                     raise ArvoreEmAtualizacao('A árvore ainda não foi reencontrada.')
@@ -637,6 +729,7 @@ class Motor:
                     raise ArvoreEmAtualizacao('A lista ainda não contém todas as petições anteriores.')
                 self.focar_lista_nativa()
                 self.selecionar_item_nativo(identidade, estabilizar=0)
+                self.log('Lista de petições retomada e seleção confirmada; continuar a sequência original.')
                 return
             except ArvoreEmAtualizacao as exc:
                 motivo = str(exc)

@@ -43,6 +43,7 @@ x.mensagem_arvore = Mock(side_effect=mensagem)
 x.descobrir_arvore_nativa = Mock(return_value=True)
 x.ler_rotulos_arvore = Mock(return_value={200: '80000 - Pedido repetido', 201: '80001 - Pedido repetido', 202: '80002 - Pedido repetido'})
 x.focar_lista_nativa = Mock()
+x.preparar_retomada_cadastro = Mock(return_value=False)
 for nome in ('verificar', 'contexto', 'log', 'aguardar', 'ativar_saj', 'abrir_cadastro',
              'conferir_autos', 'tecla', 'registrar', 'esperar_desmarcado', 'salvar'):
     setattr(x, nome, Mock())
