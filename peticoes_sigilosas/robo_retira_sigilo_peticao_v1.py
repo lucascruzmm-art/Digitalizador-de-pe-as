@@ -14,7 +14,7 @@ BASE = Path(__file__).resolve().parent
 IMAGENS = BASE / 'imagens_peticoes'
 LAYOUT = BASE / 'calibracao_peticoes.json'
 HISTORICO = BASE / 'historico_sigilo_peticoes.csv'
-TITULO = 'SAJ — Retira sigilo de petição — Beta 11'
+TITULO = 'SAJ — Retira sigilo de petição — Beta 12'
 MAX_ITENS = 1000
 TEMPO_CONFERENCIA = .5
 PAUSA_CLIQUE = .25
@@ -30,7 +30,7 @@ IMAGENS_ALVOS = {
     'fechar': 'Fechar no rodapé do cadastro',
 }
 AREAS_ALVOS = {
-    'autos_processo': 'LEGADO/OPCIONAL: área do campo dos autos; não é usada na conferência da Beta 11',
+    'autos_processo': 'LEGADO/OPCIONAL: área do campo dos autos; não é usada na conferência da Beta 12',
     'lista': 'PAINEL ESQUERDO DO CADASTRO: processo + petições + espaço vazio; sem título e barras (não é a lista de documentos dos autos)',
     'protocolo': 'CAIXA Nº do protocolo à direita: somente o interior preenchido (ex.: WEFM...), com uma petição selecionada',
 }
@@ -116,6 +116,10 @@ def titulo_por_contornos(referencia, captura):
             caixas.append(Caixa(int(x), int(y), int(w), int(h)))
     return caixas
 
+
+
+class ArvoreEmAtualizacao(RuntimeError):
+    """Leitura incompleta enquanto o SAJ recria os itens após salvar."""
 
 
 class ContextoIndisponivel(RuntimeError):
@@ -535,7 +539,7 @@ class Motor:
         ativo = self.contexto()
         hwnd = self.arvore_nativa
         if not hwnd or not win32gui.IsWindow(hwnd) or not win32gui.IsWindowVisible(hwnd) or not win32gui.IsWindowEnabled(hwnd):
-            raise RuntimeError('A árvore de petições não está disponível. Nenhum outro item foi alterado.')
+            raise ArvoreEmAtualizacao('A árvore de petições ainda não está disponível.')
         if win32gui.GetAncestor(hwnd, 2) != win32gui.GetAncestor(ativo, 2):
             raise ContextoIndisponivel('Outra janela do SAJ está sobre o cadastro. Nenhum comando foi enviado à árvore.')
         return int(win32gui.SendMessage(hwnd, mensagem, parametro, item))
@@ -543,12 +547,21 @@ class Motor:
     def ler_rotulos_arvore(self):
         from pywinauto.controls.common_controls import TreeViewWrapper
         self.contexto()
-        controle = TreeViewWrapper(self.arvore_nativa)
-        raizes = controle.roots()
-        if len(raizes) != 1:
-            raise RuntimeError('O cadastro deve conter uma única raiz de processo.')
-        self.conferir_raiz_processo(raizes[0].text())
-        return {int(item.elem): item.text() for item in raizes[0].children()}
+        try:
+            raizes = TreeViewWrapper(self.arvore_nativa).roots()
+            if not raizes:
+                raise ArvoreEmAtualizacao('A árvore ainda não apresentou a raiz.')
+            if len(raizes) != 1:
+                raise ValueError('O cadastro deve conter uma única raiz de processo.')
+            texto = raizes[0].text()
+            rotulos = {int(item.elem): item.text() for item in raizes[0].children()}
+        except (OSError, RuntimeError) as exc:
+            raise ArvoreEmAtualizacao('O Windows ainda está atualizando os itens da árvore.') from exc
+        if self.numero_da_raiz(texto) is None:
+            raise ArvoreEmAtualizacao('A raiz ainda não apresentou o número completo do processo.')
+        # Divergência de processo é definitiva: não pode ser escondida como espera.
+        self.conferir_raiz_processo(texto)
+        return rotulos
 
     def focar_lista_nativa(self):
         import win32api
@@ -567,7 +580,7 @@ class Motor:
         # TVM_GETNEXTITEM: raiz, primeiro filho e próximos irmãos.
         raiz = self.mensagem_arvore(0x110A, 0, 0)
         if not raiz:
-            raise RuntimeError('A árvore não informou a raiz do processo.')
+            raise ArvoreEmAtualizacao('A árvore não informou a raiz do processo.')
         atual = self.mensagem_arvore(0x110A, 4, raiz)
         itens, vistos = [], set()
         while atual:
@@ -581,11 +594,11 @@ class Motor:
             atual = self.mensagem_arvore(0x110A, 1, atual)
         total = self.mensagem_arvore(0x1105)
         if total != len(itens) + 1:
-            raise RuntimeError('A quantidade de itens da árvore mudou durante a leitura. Nenhuma petição foi alterada.')
+            raise ArvoreEmAtualizacao('A quantidade de itens da árvore mudou durante a leitura. Nenhuma petição foi alterada.')
         rotulos = self.ler_rotulos_arvore()
         handles = [int(item.split(':', 1)[1]) for item in itens]
         if set(rotulos) != set(handles):
-            raise RuntimeError('A árvore mudou enquanto seus itens eram identificados. Nenhuma outra petição foi alterada.')
+            raise ArvoreEmAtualizacao('A árvore mudou enquanto seus itens eram identificados. Nenhuma outra petição foi alterada.')
         textos = [str(rotulos[item]) for item in handles]
         codigos = [re.match(r'^\s*(\d+)\s*[-–—]', texto) for texto in textos]
         por_codigo = all(codigos) and len({m.group(1) for m in codigos}) == len(codigos)
@@ -607,16 +620,31 @@ class Motor:
         self.itens_nativos = chaves
         return list(chaves)
 
-    def atualizar_lista_apos_salvar(self, identidade):
+    def atualizar_lista_apos_salvar(self, identidade, tempo=15):
         esperadas = set(self.itens_nativos)
-        self.log('Atualizar os itens da árvore após salvar e retomar a petição pelo seu código.')
-        if not self.descobrir_arvore_nativa():
-            raise RuntimeError('A árvore não foi reencontrada após salvar. A retirada já salva não será repetida.')
-        atuais = self.inventario_nativo()
-        if set(atuais) != esperadas:
-            raise RuntimeError('A lista ganhou/perdeu petições após salvar. A retirada já salva foi mantida; confira a lista antes de continuar.')
-        self.focar_lista_nativa()
-        self.selecionar_item_nativo(identidade, estabilizar=0)
+        self.log('Aguardar a árvore ficar pronta após salvar e retomar a petição pelo seu código.')
+        limite = time.monotonic() + tempo
+        motivo = 'Árvore ainda não reencontrada.'
+        while True:
+            self.verificar()
+            self.contexto()
+            try:
+                # O HWND e os handles dos itens podem mudar em momentos distintos.
+                if not self.descobrir_arvore_nativa():
+                    raise ArvoreEmAtualizacao('A árvore ainda não foi reencontrada.')
+                atuais = self.inventario_nativo()
+                if set(atuais) != esperadas:
+                    raise ArvoreEmAtualizacao('A lista ainda não contém todas as petições anteriores.')
+                self.focar_lista_nativa()
+                self.selecionar_item_nativo(identidade, estabilizar=0)
+                return
+            except ArvoreEmAtualizacao as exc:
+                motivo = str(exc)
+            restante = limite - time.monotonic()
+            if restante <= 0:
+                raise RuntimeError('A árvore não ficou pronta após salvar: ' + motivo +
+                                   ' A retirada já salva foi registrada; nenhum novo sigilo foi alterado.')
+            self.aguardar(min(.05, restante))
 
     def selecionar_item_nativo(self, identidade, estabilizar=.1):
         if identidade not in self.itens_nativos:
@@ -838,19 +866,25 @@ class Motor:
             self.aguardar(PAUSA_CLIQUE)
             self.esperar_desmarcado()
             self.salvar(protocolo)
-            if getattr(self, 'arvore_nativa', None):
-                self.atualizar_lista_apos_salvar(identidade)
-            else:
-                self.clicar_ponto(self.ancora.left + ponto_peticao[0], self.ancora.top + ponto_peticao[1])
-                self.aguardar(INTERVALO_LEITURA)
-            self.aguardar_protocolo_salvo(protocolo)
-            self.log(f'Petição {numero}: salvamento concluído; reconferir o protocolo e a caixa na própria petição.')
-            depois, _, protocolo_depois = self.esperar_dados()
-            if depois is True:
-                raise RuntimeError('Sigilo externo permanece marcado após salvar a petição.')
-            if depois is False and protocolo_depois != protocolo:
-                raise RuntimeError('O protocolo não corresponde à petição salva.')
             self.salvas += 1
+            self.log(f'Petição {numero}: salvamento confirmado; retirada contabilizada antes da retomada.')
+            try:
+                if getattr(self, 'arvore_nativa', None):
+                    self.atualizar_lista_apos_salvar(identidade)
+                else:
+                    self.clicar_ponto(self.ancora.left + ponto_peticao[0], self.ancora.top + ponto_peticao[1])
+                    self.aguardar(INTERVALO_LEITURA)
+                self.aguardar_protocolo_salvo(protocolo)
+                self.log(f'Petição {numero}: salvamento concluído; reconferir o protocolo e a caixa na própria petição.')
+                depois, _, protocolo_depois = self.esperar_dados()
+                if depois is True:
+                    raise RuntimeError('Sigilo externo permanece marcado após salvar a petição.')
+                if depois is False and protocolo_depois != protocolo:
+                    raise RuntimeError('O protocolo não corresponde à petição salva.')
+            except Exception as exc:
+                self.conferidas += 1
+                self.registrar(numero, identidade, 'Salvamento confirmado; retomada/reconferência interrompida: ' + str(exc))
+                raise
             resultado = ('Sigilo externo retirado e salvamento reconferido' if depois is False
                          else 'Salvamento concluído; caixa não identificada na reconferência — sem nova alteração')
         self.conferidas += 1

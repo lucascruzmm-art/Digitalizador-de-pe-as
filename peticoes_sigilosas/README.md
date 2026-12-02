@@ -1,12 +1,14 @@
-# Retira sigilo de petição — Beta 11
+# Retira sigilo de petição — Beta 12
 
 Robô avulso em desenvolvimento. Será incorporado como função do robô integrado após validação. Não altera o funcionamento do integrado.
 
 ## Situação
 
-A Beta 11 corrige o prazo compartilhado que podia interromper na primeira petição mesmo com a linha já selecionada. A confirmação é lida após a resposta nativa do SAJ, com prazo próprio. Cada conferência de sigilo recebe seu próprio prazo de 0,5 s; permanece o bloqueio se o Windows realmente não confirmar a linha. Mantém a atualização dos identificadores após salvar, os mesmos arquivos de calibração e as pausas de clique de 0,25 s. Ainda requer validação no SAJ.
+A Beta 12 trata a reconstrução transitória da árvore após salvar. Aguarda até 15 s pela raiz, pelo número completo do mesmo processo e pelo conjunto completo de petições, sem pausa fixa longa nem repetir Salvar. Reencontra o controle e os identificadores a cada tentativa; depois devolve o foco à árvore e retoma pelo código individual. Processo divergente, perda de contexto ou identificação ambígua interrompem. O total e o histórico registram a retirada assim que o salvamento é confirmado, inclusive se a retomada falhar. Os tempos de conferência e as calibrações permanecem iguais. Esta revisão ainda depende de validação no SAJ.
 
-A Beta 9 ainda podia parar antes do cadastro ao tentar ler o número dos autos em coordenadas antigas de calibragem. A Beta 10 eliminou essa leitura por posição fixa; a Beta 11 mantém essa correção.
+A Beta 12 corrige o prazo compartilhado que podia interromper na primeira petição mesmo com a linha já selecionada. A confirmação é lida após a resposta nativa do SAJ, com prazo próprio. Cada conferência de sigilo recebe seu próprio prazo de 0,5 s; permanece o bloqueio se o Windows realmente não confirmar a linha. Mantém a atualização dos identificadores após salvar, os mesmos arquivos de calibração e as pausas de clique de 0,25 s. Ainda requer validação no SAJ.
+
+A Beta 9 ainda podia parar antes do cadastro ao tentar ler o número dos autos em coordenadas antigas de calibragem. A Beta 10 eliminou essa leitura por posição fixa; a Beta 12 mantém essa correção.
 
 O início agora identifica a janela nativa do SAJ, abre o cadastro e carrega o processo pela seta. Antes de alterar qualquer petição, lê e confere o número CNJ completo na raiz da árvore do cadastro. Se o número divergir do informado ou não puder ser lido por completo, bloqueia as alterações. Não copia nem digita no campo do processo dos autos. A área antiga `autos_processo` deixa de ser obrigatória e não aparece mais na calibragem.
 
@@ -49,7 +51,7 @@ Se for uma instalação nova, use Calibrar. O programa cria as imagens e o JSON 
 
 Imagens: Cadastro; menu Petições Intermediárias e Incidentes Processuais; título do cadastro; seta de retorno ao lado de Processo; Sigilo externo marcado/habilitado; Sigilo externo desmarcado/habilitado; Salvar habilitado; Fechar.
 
-Áreas obrigatórias: interior inteiro do painel esquerdo de petições no cadastro; interior do campo Nº do protocolo com uma petição selecionada. A antiga área do processo nos autos é ignorada na Beta 11; não é necessário capturá-la novamente.
+Áreas obrigatórias: interior inteiro do painel esquerdo de petições no cadastro; interior do campo Nº do protocolo com uma petição selecionada. A antiga área do processo nos autos é ignorada na Beta 12; não é necessário capturá-la novamente.
 
 A área da lista é a do **cadastro de petições**, não a árvore Documentos dos autos. A área do protocolo serve para comparar os dados, não para procurar o mesmo número de protocolo em todas as petições.
 
