@@ -21,6 +21,7 @@ assert m.identificar_linha(imagem('80000 - Pedido repetido')) != m.identificar_l
 
 # Três itens independentes, mesmo nome e dois marcados: salvar cada um.
 x = object.__new__(m.Motor)
+x.processo_confirmado = True
 x.arvore_nativa = 555
 x.itens_nativos = []
 x.salvas = x.conferidas = x.nao_identificadas = 0
@@ -60,6 +61,7 @@ x.tecla.assert_called_once_with('f5')
 
 # Sem árvore nativa, nomes iguais em posições diferentes não encerram a lista.
 x = object.__new__(m.Motor)
+x.processo_confirmado = True
 x.descobrir_arvore_nativa = Mock(return_value=False)
 x.log = Mock(); x.inicio_lista = Mock(); x.tecla = Mock(); x.aguardar = Mock()
 x.estado_linha_visual = Mock(side_effect=[('raiz', 10), ('nome igual', 70), ('raiz', 10)])
@@ -70,6 +72,7 @@ assert [c.args for c in x.tecla.call_args_list].count(('down',)) == 3
 
 # A seleção pode demorar a atualizar: aguarda sem enviar outra seta.
 x = object.__new__(m.Motor)
+x.processo_confirmado = True
 x.verificar = Mock()
 x.estado_linha_visual = Mock(side_effect=[('antiga', 10), ('antiga', 10), ('nova', 30), ('nova', 30)])
 clock = [0.]

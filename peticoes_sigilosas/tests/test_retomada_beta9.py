@@ -9,6 +9,7 @@ spec = importlib.util.spec_from_file_location('pet_beta9', p)
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 x = object.__new__(m.Motor)
+x.processo_confirmado = True
 x.arvore_nativa = 555
 x.itens_nativos = []
 x.salvas = x.conferidas = x.nao_identificadas = 0
@@ -79,6 +80,7 @@ print('PASSOU: dez petições com nomes repetidos, árvore recriada/reordenada a
 
 # O painel pode atualizar o protocolo alguns instantes após selecionar a linha.
 x = object.__new__(m.Motor)
+x.processo_confirmado = True
 x.contexto = Mock()
 x.protocolo = Mock(side_effect=['ANTERIOR', 'ANTERIOR', 'SALVO'])
 clock = [0.]

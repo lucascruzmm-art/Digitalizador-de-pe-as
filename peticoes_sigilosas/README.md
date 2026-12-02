@@ -1,14 +1,16 @@
-# Retira sigilo de petição — Beta 9
+# Retira sigilo de petição — Beta 10
 
 Robô avulso em desenvolvimento. Será incorporado como função do robô integrado após validação. Não altera o funcionamento do integrado.
 
 ## Situação
 
-A velocidade da Beta 8 melhorou no teste do usuário. Em um processo com várias petições, porém, ela salvou uma retirada e falhou ao selecionar a seguinte.
+A Beta 9 ainda podia parar antes do cadastro ao tentar ler o número dos autos em coordenadas antigas de calibragem. A Beta 10 elimina essa leitura por posição fixa.
 
-Os identificadores internos dos itens podem mudar quando o SAJ atualiza a árvore após salvar. A Beta 9 passa a usar o código individual do item, separado do nome da petição, e atualiza o vínculo entre código e identificador interno depois de cada salvamento. Devolve o foco à lista, reconfere a petição salva e segue para as ainda não percorridas, sem repetir as alterações já concluídas. Nomes repetidos continuam permitidos.
+O início agora identifica a janela nativa do SAJ, abre o cadastro e carrega o processo pela seta. Antes de alterar qualquer petição, lê e confere o número CNJ completo na raiz da árvore do cadastro. Se o número divergir do informado ou não puder ser lido por completo, bloqueia as alterações. Não copia nem digita no campo do processo dos autos. A área antiga `autos_processo` deixa de ser obrigatória e não aparece mais na calibragem.
 
-A retomada foi testada em simulação com dez petições de mesmo nome, recriação/reordenação da árvore após salvar e duas retiradas individuais. Também foi conferida em um controle SysTreeView32 de teste em Windows/Wine. Ainda aguarda validação da Beta 9 no SAJ.
+Mantém a navegação por código de cada petição, os nomes repetidos, a retomada após salvar e os tempos rápidos. A raiz também é conferida quando a árvore é relida depois de salvar.
+
+Testes simulados cobrem início sem coordenadas, janela de navegador com SAJ no título, múltiplas instâncias, carregamento da raiz e processo divergente. A leitura do CNJ completo também foi conferida em uma árvore SysTreeView32 de teste em Windows/Wine. Ainda falta validar esta revisão no SAJ.
 
 ## Tempos mantidos da Beta 8
 
@@ -30,7 +32,7 @@ Cada item é independente do nome. Nomes repetidos não encerram a navegação n
 2. Se necessário, execute `instalar_bibliotecas.bat` na raiz do repositório. O iniciador usa Python 3.15 com Tkinter e as bibliotecas listadas no `requirements.txt` da raiz.
 3. Entre nesta pasta `peticoes_sigilosas` e execute seu `iniciar.bat`. Use Executar como administrador se necessário para interagir com o SAJ.
 4. Informe o número completo do processo e deixe esse processo aberto nos autos do SAJ.
-5. Faça a calibragem ou reutilize os arquivos locais das Betas 5 a 9. A janela de calibragem é fechada automaticamente ao iniciar; mantenha os autos do SAJ visíveis.
+5. Faça a calibragem ou reutilize os arquivos locais das Betas 5 a 10. A janela de calibragem é fechada automaticamente ao iniciar; mantenha os autos do SAJ visíveis.
 6. Clique em Iniciar processo e deixe o SAJ em primeiro plano durante os cinco segundos iniciais.
 
 Este robô é independente dos três módulos auxiliares do integrado. Não precisa copiar a pasta `imagens_saj`.
@@ -45,16 +47,16 @@ Se for uma instalação nova, use Calibrar. O programa cria as imagens e o JSON 
 
 Imagens: Cadastro; menu Petições Intermediárias e Incidentes Processuais; título do cadastro; seta de retorno ao lado de Processo; Sigilo externo marcado/habilitado; Sigilo externo desmarcado/habilitado; Salvar habilitado; Fechar.
 
-Áreas: primeiro campo do processo nos autos; interior inteiro do painel esquerdo de petições no cadastro; interior do campo Nº do protocolo com uma petição selecionada.
+Áreas obrigatórias: interior inteiro do painel esquerdo de petições no cadastro; interior do campo Nº do protocolo com uma petição selecionada. A antiga área do processo nos autos é ignorada na Beta 10; não é necessário capturá-la novamente.
 
 A área da lista é a do **cadastro de petições**, não a árvore Documentos dos autos. A área do protocolo serve para comparar os dados, não para procurar o mesmo número de protocolo em todas as petições.
 
 ## Fluxo combinado
 
-1. Ativar o SAJ e conferir o processo já aberto nos autos, preferencialmente por leitura direta do campo.
+1. Ativar a janela do programa SAJ, sem usar coordenadas do campo Processo.
 2. Abrir Cadastro → Petições Intermediárias e Incidentes Processuais.
 3. Clicar na seta de retorno ao lado de Processo para carregar o processo atual, sem digitar o número no cadastro.
-4. Aguardar o cadastro/lista ficar disponível por até 60 segundos.
+4. Aguardar o cadastro/lista ficar disponível e conferir o CNJ completo na raiz antes de alterar qualquer sigilo, por até 60 segundos.
 5. Percorrer cada item da árvore, inclusive petições com nomes iguais, e desmarcar Sigilo externo quando estiver marcado e habilitado.
 6. Salvar cada alteração individualmente e conferir o protocolo/estado na própria petição.
 7. Caixa desmarcada, desabilitada ou não identificada: seguir sem alteração, sem tratar essa condição como erro.

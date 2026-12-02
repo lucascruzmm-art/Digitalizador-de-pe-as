@@ -30,4 +30,4 @@ O relatório identificará separadamente petições conferidas, sigilos retirado
 
 ## Situação atual
 
-A interface do integrado foi aprovada. A Beta 7 avulsa foi validada quanto ao fluxo; a velocidade da Beta 8 melhorou no teste do usuário e a Beta 9 corrige a retomada da lista após salvar. A opção Petição permanece inativa no integrado até concluirmos essa validação e a adaptação descrita aqui. Desdobrar e Encerrar pendência/Todas também permanecem em preparação.
+A interface do integrado foi aprovada. A Beta 7 avulsa foi validada quanto ao fluxo; a velocidade da Beta 8 melhorou no teste do usuário e a retomada da Beta 9 foi mantida; a Beta 10 substitui a leitura dos autos pela conferência do CNJ completo na raiz do cadastro. A opção Petição permanece inativa no integrado até concluirmos essa validação e a adaptação descrita aqui. Desdobrar e Encerrar pendência/Todas também permanecem em preparação.

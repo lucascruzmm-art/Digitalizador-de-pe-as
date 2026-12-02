@@ -14,7 +14,7 @@ BASE = Path(__file__).resolve().parent
 IMAGENS = BASE / 'imagens_peticoes'
 LAYOUT = BASE / 'calibracao_peticoes.json'
 HISTORICO = BASE / 'historico_sigilo_peticoes.csv'
-TITULO = 'SAJ — Retira sigilo de petição — Beta 9'
+TITULO = 'SAJ — Retira sigilo de petição — Beta 10'
 MAX_ITENS = 1000
 TEMPO_CONFERENCIA = .5
 PAUSA_CLIQUE = .25
@@ -30,7 +30,7 @@ IMAGENS_ALVOS = {
     'fechar': 'Fechar no rodapé do cadastro',
 }
 AREAS_ALVOS = {
-    'autos_processo': 'Área do PRIMEIRO campo com o número do processo nos autos (somente a caixa de texto)',
+    'autos_processo': 'LEGADO/OPCIONAL: área do campo dos autos; não é usada na conferência da Beta 10',
     'lista': 'PAINEL ESQUERDO DO CADASTRO: processo + petições + espaço vazio; sem título e barras (não é a lista de documentos dos autos)',
     'protocolo': 'CAIXA Nº do protocolo à direita: somente o interior preenchido (ex.: WEFM...), com uma petição selecionada',
 }
@@ -228,6 +228,7 @@ class Motor:
         self.layout = carregar_layout()
         self.ancora = None
         self.pid = None
+        self.processo_confirmado = False
         self.arvore_nativa = None
         self.itens_nativos = []
         self.mapa_itens = {}
@@ -368,102 +369,76 @@ class Motor:
         import win32process
         from pywinauto import Desktop
         self.verificar()
-        x, y, w, h = self.area('autos_processo')
-        ponto = (int(x + w // 2), int(y + h // 2))
-        controle = win32gui.WindowFromPoint(ponto)
-        if not controle:
-            raise RuntimeError('O campo calibrado dos autos não está visível. Deixe os autos abertos e confira a área Processo nos autos.')
-        pid = win32process.GetWindowThreadProcessId(controle)[1]
-        if pid == os.getpid():
-            raise RuntimeError('Uma janela do robô está sobre o campo dos autos. Feche a calibragem e deixe o SAJ visível.')
-        raiz = win32gui.GetAncestor(controle, 2)
-        atual, vistos, pertence = raiz, set(), False
-        while atual and atual not in vistos:
-            vistos.add(atual)
-            nome = win32gui.GetWindowText(atual).upper()
-            if 'SAJ' in nome or 'SISTEMA DE AUTOMA' in nome:
-                pertence = True
-                break
-            atual = win32gui.GetWindow(atual, 4) or win32gui.GetParent(atual)
-        if not pertence:
-            raise RuntimeError('O campo calibrado está sobre outro programa. Deixe o campo do processo do SAJ visível; nenhum clique foi enviado.')
+        candidatos = []
+
+        def examinar(hwnd, extra):
+            self.verificar()
+            if not win32gui.IsWindowVisible(hwnd):
+                return
+            pid = win32process.GetWindowThreadProcessId(hwnd)[1]
+            if pid == os.getpid():
+                return
+            classe = win32gui.GetClassName(hwnd).upper()
+            if classe.startswith(('CHROME_', 'MOZILLA', 'APPLICATIONFRAMEWINDOW')):
+                return
+            nome = win32gui.GetWindowText(hwnd).upper()
+            if 'SISTEMA DE AUTOMA' in nome:
+                candidatos.append(int(hwnd))
+
+        win32gui.EnumWindows(examinar, None)
+        ativo = win32gui.GetForegroundWindow()
+        raiz_ativa = win32gui.GetAncestor(ativo, 2) if ativo else 0
+        if raiz_ativa in candidatos:
+            raiz = raiz_ativa
+        elif len(candidatos) == 1:
+            raiz = candidatos[0]
+        elif not candidatos:
+            raise RuntimeError('Não encontrei uma janela visível do SAJ. Abra o SAJ com o processo desejado antes de iniciar.')
+        else:
+            raise RuntimeError('Há mais de uma janela do SAJ. Coloque a janela desejada em primeiro plano antes de iniciar.')
         if not win32gui.IsWindowEnabled(raiz):
-            raise RuntimeError('A janela dos autos está bloqueada por uma caixa do SAJ. Feche essa caixa antes de iniciar.')
-        self.log('Ativar a janela do SAJ antes de conferir o processo, sem digitar nem alterar seu número.')
+            raise RuntimeError('O SAJ está bloqueado por uma caixa aberta. Feche essa caixa antes de iniciar.')
+        self.log('Ativar o SAJ pela janela do programa, sem coordenadas do campo Processo.')
         try:
             Desktop(backend='win32').window(handle=raiz).set_focus()
         except (OSError, RuntimeError) as exc:
-            raise RuntimeError('Não foi possível ativar o SAJ. Execute o iniciador como administrador, deixe os autos visíveis e tente novamente.') from exc
-        self.aguardar(.5)
-        self.contexto(ponto)
+            raise RuntimeError('Não foi possível ativar o SAJ. Execute o iniciador como administrador e deixe o SAJ visível.') from exc
+        self.aguardar(.25)
+        self.contexto()
 
-    def ler_processo_autos(self, ponto):
-        from pywinauto import Desktop
-        self.contexto(ponto)
-        controle = Desktop(backend='win32').from_point(*ponto)
-        classe = controle.class_name().upper()
-        if not any(nome in classe for nome in ('EDIT', 'MASK', 'MEMO')):
-            return None
-        r = controle.rectangle()
-        if not (r.left <= ponto[0] < r.right and r.top <= ponto[1] < r.bottom):
-            return None
+    def numero_da_raiz(self, texto):
+        texto = str(texto or '')
+        padrao = r'(?<!\d)\d{7}\s*-\s*\d{2}\s*\.\s*\d{4}\s*\.\s*\d\s*\.\s*\d{2}\s*\.\s*\d{4}(?!\d)'
+        encontrados = {digitos(m.group(0)) for m in re.finditer(padrao, texto)}
+        encontrados.update(m.group(0) for m in re.finditer(r'(?<!\d)\d{20}(?!\d)', texto))
+        return next(iter(encontrados)) if len(encontrados) == 1 else None
+
+    def conferir_raiz_processo(self, texto):
+        self.processo_confirmado = False
+        numero = self.numero_da_raiz(texto)
+        if numero is None:
+            raise RuntimeError('A raiz do cadastro ainda não apresentou um número completo de processo. Nenhum sigilo foi alterado.')
+        if numero != self.processo:
+            self.processo_confirmado = False
+            raise RuntimeError('O processo carregado no cadastro é diferente do informado no robô. Nenhum novo sigilo foi alterado.')
+        self.processo_confirmado = True
+        return numero
+
+    def ler_raiz_cadastro(self):
+        from pywinauto.controls.common_controls import TreeViewWrapper
+        self.contexto()
         try:
-            texto = controle.window_text()
+            raizes = TreeViewWrapper(self.arvore_nativa).roots()
+            return raizes[0].text() if len(raizes) == 1 else None
         except (OSError, RuntimeError):
             return None
-        self.contexto(ponto)
-        return texto
-
-    def conferir_numero_lido(self, texto):
-        numero = digitos(texto or '')
-        if len(numero) not in (13, 20):
-            return False
-        esperado = self.processo if len(numero) == 20 else self.processo[:13]
-        if numero != esperado:
-            raise RuntimeError('O número lido nos autos é diferente do processo informado. Nenhuma petição foi alterada.')
-        return True
-
-    def conferir_autos(self):
-        import pyperclip
-        self.log('Conferir o número do processo já aberto nos autos.')
-        x, y, w, h = self.area('autos_processo')
-        ponto = (int(x + w // 2), int(y + h // 2))
-        self.contexto(ponto)
-        texto = self.ler_processo_autos(ponto)
-        if self.conferir_numero_lido(texto):
-            self.log('Número dos autos conferido por leitura direta do campo.')
-            return
-        self.log('O campo não ofereceu leitura direta. Tentar cópia sem Ctrl+A.')
-        anterior = pyperclip.paste()
-        try:
-            self.clicar_ponto(*ponto)
-            self.aguardar(.3)
-            for atalho in (('ctrl', 'c'), ('ctrl', 'insert')):
-                self.selecionar_campo()
-                marcador = '__CONFERIR_PROCESSO__' + str(time.monotonic_ns())
-                pyperclip.copy(marcador)
-                self.contexto(ponto)
-                self.atalho(*atalho)
-                limite = time.monotonic() + 1.5
-                while time.monotonic() < limite:
-                    self.aguardar(.1)
-                    self.contexto(ponto)
-                    texto = pyperclip.paste()
-                    if texto != marcador:
-                        if self.conferir_numero_lido(texto):
-                            self.tecla('right')
-                            self.log('Número dos autos conferido pela cópia do campo.')
-                            return
-                        break
-        finally:
-            pyperclip.copy(anterior)
-        raise RuntimeError('Não foi possível ler o campo do processo nos autos. Recalibre somente Processo nos autos: capture o interior da PRIMEIRA caixa, com número-ano, sem incluir os campos 8.26 e 0090. Nenhuma petição foi alterada.')
 
     def abrir_cadastro(self):
         self.log('Abrir Cadastro → Petições Intermediárias e Incidentes Processuais.')
         if self.localizar('titulo', tempo=0, opcional=True):
             raise RuntimeError('Feche o cadastro de petições e deixe o processo aberto nos autos antes de iniciar.')
-        self.conferir_autos()
+        self.processo_confirmado = False
+        self.log('O número será conferido na raiz do cadastro, após carregar o processo pela seta.')
         self.clicar('cadastro')
         self.clicar('menu_peticoes')
         self.ancora = self.localizar('titulo', tempo=15)
@@ -474,55 +449,36 @@ class Motor:
     def aguardar_lista_carregada(self, tempo=60):
         limite = time.monotonic() + tempo
         aviso = time.monotonic() + 10
-        anterior, estavel = None, 0
-        ultimo = 'A lista ainda não apresentou uma seleção reconhecível.'
-        self.log('Aguardar o cadastro e a lista carregarem: até 60 segundos, sem repetir o clique na seta.')
-        self.aguardar(3)
+        divergente = None
+        self.processo_confirmado = False
+        self.log('Aguardar a lista e conferir o número completo diretamente na raiz do cadastro.')
         while time.monotonic() < limite:
             self.verificar()
             try:
                 self.contexto()
                 ancora = self.localizar('titulo', tempo=0, opcional=True)
-                if ancora is None:
-                    anterior, estavel = None, 0
-                    ultimo = 'O título do cadastro ainda não está visível.'
-                else:
+                if ancora is not None:
                     self.ancora = ancora
-                    x, y, w, h = self.area('lista')
-                    ponto = (x + min(35, w // 4), y + 12)
-                    self.contexto(ponto)
-                    imagem = self.pg.screenshot(region=(x, y, w, h)).convert('RGB')
-                    atual = (tuple(map(int, ancora)), hashlib.sha256(imagem.tobytes()).hexdigest())
-                    estavel = estavel + 1 if atual == anterior else 1
-                    anterior = atual
-                    if estavel >= 3:
-                        self.clicar_ponto(*ponto)
-                        self.tecla('home')
-                        self.aguardar(.5)
-                        self.contexto(ponto)
-                        try:
-                            self.linha()
-                        except ContextoIndisponivel:
-                            raise
-                        except RuntimeError as exc:
-                            ultimo = str(exc)
-                            anterior, estavel = None, 0
-                        else:
-                            self.log('Cadastro disponível; lista carregada e seleção identificada.')
+                    if self.descobrir_arvore_nativa():
+                        texto = self.ler_raiz_cadastro()
+                        numero = self.numero_da_raiz(texto)
+                        if numero == self.processo:
+                            self.conferir_raiz_processo(texto)
+                            self.log('Processo completo conferido na raiz do cadastro. Lista liberada para conferência das petições.')
                             return
-            except ContextoIndisponivel as exc:
-                # Durante o carregamento, apenas aguardar; não enviar comandos.
-                ultimo = str(exc)
-                anterior, estavel = None, 0
+                        if numero is not None:
+                            if texto != divergente:
+                                self.log('O cadastro ainda exibe outro número. Aguardar atualização após a seta, sem alterar sigilo.')
+                            divergente = texto
+            except ContextoIndisponivel:
+                pass
             if time.monotonic() >= aviso:
-                self.log('Ainda aguardando o cadastro ficar disponível. ' + ultimo)
+                self.log('Ainda aguardando o cadastro apresentar a árvore com o número completo do processo.')
                 aviso = time.monotonic() + 10
-            self.aguardar(.5)
-        raise RuntimeError(
-            'O cadastro/lista não ficou disponível no prazo de carregamento. '
-            'Confira se há uma janela sobre o cadastro e se a área Lista corresponde '
-            'ao painel esquerdo do cadastro de petições. Última verificação: ' + ultimo
-        )
+            self.aguardar(.1)
+        if divergente is not None:
+            self.conferir_raiz_processo(divergente)
+        raise RuntimeError('O cadastro não apresentou uma raiz de processo legível. Nenhum sigilo foi alterado. Confira se a seta carregou o processo e se a área Lista corresponde ao painel de petições do cadastro.')
 
     def linha(self):
         self.contexto()
@@ -568,8 +524,9 @@ class Motor:
             if 'TREEVIEW' in classe:
                 quantidade = int(win32gui.SendMessage(hwnd, 0x1105, 0, 0))
                 if 0 < quantidade <= MAX_ITENS + 1:
+                    if getattr(self, 'arvore_nativa', None) != int(hwnd):
+                        self.log('Árvore de petições reconhecida pelo Windows; identificar cada item independentemente do nome.')
                     self.arvore_nativa = int(hwnd)
-                    self.log('Árvore de petições reconhecida pelo Windows; identificar cada item independentemente do nome.')
                     return True
             hwnd = win32gui.GetParent(hwnd)
         return False
@@ -591,6 +548,7 @@ class Motor:
         raizes = controle.roots()
         if len(raizes) != 1:
             raise RuntimeError('O cadastro deve conter uma única raiz de processo.')
+        self.conferir_raiz_processo(raizes[0].text())
         return {int(item.elem): item.text() for item in raizes[0].children()}
 
     def focar_lista_nativa(self):
@@ -856,6 +814,8 @@ class Motor:
         raise RuntimeError('O protocolo da petição salva não reapareceu após retomar a linha. Confira o cadastro antes de continuar.')
 
     def processar_item(self, numero, identidade):
+        if not getattr(self, 'processo_confirmado', False):
+            raise RuntimeError('O processo ainda não foi conferido na raiz do cadastro. Nenhum sigilo foi alterado.')
         inicio = time.monotonic()
         limite = getattr(self, 'limite_conferencia', None)
         restante = TEMPO_CONFERENCIA if limite is None else max(0, limite - inicio)
@@ -923,7 +883,7 @@ class Motor:
                 raise RuntimeError('O cadastro não fechou. F5 não enviado.')
             self.aguardar(.3)
         self.ancora = None
-        self.conferir_autos()
+        self.contexto()
         self.tecla('f5')
         self.log(f'Concluído: {self.conferidas} petições percorridas; {self.salvas} retiradas salvas; {self.nao_identificadas} sem estado identificado. F5 enviado. A Decisão não foi alterada.')
 
@@ -1008,7 +968,7 @@ class Aplicativo:
             layout = carregar_layout()
             if BASE_TITULO not in layout:
                 raise ValueError('Capture novamente o título do cadastro nesta versão e depois os itens indicados como pendentes.')
-            faltas = [k for k in AREAS_ALVOS if k not in layout]
+            faltas = [k for k in AREAS_ALVOS if k != 'autos_processo' and k not in layout]
             for chave in IMAGENS_ALVOS:
                 if not (IMAGENS / (chave + '.png')).is_file():
                     faltas.append(chave)
@@ -1080,11 +1040,13 @@ class Aplicativo:
             'Salvar: capture somente o comando HABILITADO, após uma alteração manual.\n'
             'Lista: capture todo o interior, inclusive o espaço vazio, sem título nem barras.\n'
             'Protocolo: capture o interior da caixa com os dados de uma petição, sem o rótulo.\n'
-            'Autos: selecione somente o primeiro campo com o número do processo nos autos.\n'
+            'Autos: a captura antiga é opcional e não é usada; o processo é conferido pela raiz do cadastro.\n'
             'Durante as capturas, mantenha o cadastro NA MESMA POSIÇÃO e tamanho. Se mover a janela ou mudar o recorte do título, recapture o título e os itens internos pendentes.'
         ), wraplength=850, justify='left').pack(fill='x', pady=8)
         labels = {}
         for chave, descricao in {**IMAGENS_ALVOS, **AREAS_ALVOS}.items():
+            if chave == 'autos_processo':
+                continue
             linha = ttk.Frame(conteudo)
             linha.pack(fill='x', pady=5)
             linha.columnconfigure(0, weight=1)
@@ -1152,7 +1114,7 @@ class Aplicativo:
                         imagem.crop((x1, y1, x2, y2)).save(IMAGENS / (chave + '.png'))
                     gravar_layout(layout)
                     for item, label in labels.items():
-                        sufixo = ' ✓' if calibragem_pronta(item, layout) else ' — pendente'
+                        sufixo = ' ✓' if calibragem_pronta(item, layout) else ' — opcional' if item == 'autos_processo' else ' — pendente'
                         label.configure(text={**IMAGENS_ALVOS, **AREAS_ALVOS}[item] + sufixo)
                     self.evento('log', 'Captura salva: ' + chave)
                     if chave == 'titulo':
