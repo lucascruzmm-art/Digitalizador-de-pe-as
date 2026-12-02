@@ -17,37 +17,31 @@ r.state('normal')
 r.geometry('1366x768+0+0')
 r.update()
 try:
-    textos = [a.caixas_acoes_interface[chave].cget('text') for chave in
-              ('desdobrar', 'transicao', 'juntada', 'sigilo', 'liberacao', 'observacao')]
+    textos = [a.caixas_acoes_interface[chave].cget('text') if chave not in a.titulos_grupos
+              else a.titulos_grupos[chave].cget('text')
+              for chave in ('desdobrar', 'transicao', 'juntada', 'sigilo', 'liberacao', 'observacao')]
     assert textos == ['1. Desdobrar ordem de bloqueio', '2. Encerrar pendência',
                       '3. Juntar PDF', '4. Retirar sigilo', '5. Liberar peças', '6. Mudar observação']
-    assert a.grupos_vars['sigilo'].get() == 2
+    for grupo in ('transicao', 'sigilo'):
+        assert isinstance(a.titulos_grupos[grupo], m.principal.ttk.Label)
+        assert grupo not in a.caixas_acoes_interface
     assert a.subopcoes_vars['sigilo']['decisao'].get()
     assert not a.subopcoes_vars['sigilo']['peticao'].get()
-    # Um clique no pai parcial marca ambos; outro desmarca ambos.
-    a.caixas_acoes_interface['sigilo'].invoke()
-    assert all(v.get() for v in a.subopcoes_vars['sigilo'].values())
-    assert a.grupos_vars['sigilo'].get() == 1
-    a.caixas_acoes_interface['sigilo'].invoke()
-    assert not any(v.get() for v in a.subopcoes_vars['sigilo'].values())
-    assert a.grupos_vars['sigilo'].get() == 0
-    # Filhos independentes e estado parcial nos dois grupos.
+    # Marcar/desmarcar um filho não altera o outro.
     for grupo, primeiro, segundo in [('sigilo', 'peticao', 'decisao'),
                                      ('transicao', 'transicao_fila', 'todas')]:
         for v in a.subopcoes_vars[grupo].values(): v.set(False)
         a.sincronizar_grupo(grupo)
         a.caixas_acoes_interface[primeiro].invoke()
-        assert a.grupos_vars[grupo].get() == 2
-        r.update()
-        assert 'alternate' in a.grupos_caixas[grupo].state()
-        a.caixas_acoes_interface[grupo].invoke()
+        assert a.subopcoes_vars[grupo][primeiro].get()
+        assert not a.subopcoes_vars[grupo][segundo].get()
+        a.caixas_acoes_interface[segundo].invoke()
         assert all(v.get() for v in a.subopcoes_vars[grupo].values())
         a.caixas_acoes_interface[primeiro].invoke()
         assert not a.subopcoes_vars[grupo][primeiro].get()
         assert a.subopcoes_vars[grupo][segundo].get()
-        assert a.grupos_vars[grupo].get() == 2
         a.caixas_acoes_interface[segundo].invoke()
-        assert a.grupos_vars[grupo].get() == 0
+        assert not any(v.get() for v in a.subopcoes_vars[grupo].values())
     # Apenas opções implementadas continuam disponíveis para execução.
     a.caixas_acoes_interface['decisao'].invoke()
     a.caixas_acoes_interface['transicao_fila'].invoke()
@@ -72,6 +66,6 @@ try:
     r.update()
     calibrar = next(w for w in a.controles if isinstance(w, m.principal.ttk.Button) and str(w.cget('text')) == 'Calibrar imagens')
     assert calibrar.winfo_rooty() + calibrar.winfo_height() < r.winfo_rooty() + r.winfo_height() - 100
-    print('PASSOU: seis ações, pais selecionam/desmarcam os dois filhos, escolhas individuais, estado parcial, opções futuras não executadas e controles bloqueados durante execução.')
+    print('PASSOU: seis ações, títulos dos grupos sem checkbox, escolhas independentes nos filhos, opções futuras não executadas e controles bloqueados durante execução.')
 finally:
     r.destroy()

@@ -1,8 +1,8 @@
 {
   "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.1",
   "data": "2026-12-02",
-  "revisao": "interface_seis_acoes_com_subopcoes",
-  "situacao": "interface_atualizada_opcoes_futuras_em_preparacao",
+  "revisao": "interface_titulos_sem_checkbox",
+  "situacao": "interface_simplificada",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 55,
   "peticoes_avulso_integrado": false,
@@ -13,6 +13,7 @@
     "Retirar sigilo: Petição",
     "Encerrar pendência: Todas"
   ],
-  "interface_aprovada_pelo_usuario": true,
-  "peticoes_fluxo_beta7_validado_pelo_usuario": true
+  "interface_aprovada_pelo_usuario": false,
+  "peticoes_fluxo_beta7_validado_pelo_usuario": true,
+  "interface_anterior_aprovada_pelo_usuario": true
 }

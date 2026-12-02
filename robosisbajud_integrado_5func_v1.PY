@@ -629,8 +629,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                 'decisao': tk.BooleanVar(master=self.root, value=self.acoes_vars['sigilo'].get()),
             },
         }
-        self.grupos_vars = {grupo: tk.IntVar(master=self.root, value=0) for grupo in self.subopcoes_vars}
-        self.grupos_caixas = {}
+        self.titulos_grupos = {}
         self.caixas_acoes_interface = {}
 
         def caixa(pai, texto, variavel, comando, chave, horizontal=False):
@@ -652,9 +651,9 @@ class AplicativoVersao11(AplicativoIntegrado):
                 caixa(quadro, str(numero) + '. ' + principal.NOMES_ACOES[acao],
                       self.acoes_vars[acao], self.atualizar_opcoes, acao)
                 continue
-            pai = caixa(quadro, str(numero) + '. ' + principal.NOMES_ACOES[acao],
-                        self.grupos_vars[acao], lambda g=acao: self.alternar_grupo(g), acao)
-            self.grupos_caixas[acao] = pai
+            titulo = ttk.Label(quadro, text=str(numero) + '. ' + principal.NOMES_ACOES[acao], font=('Tahoma', 9))
+            titulo.pack(anchor='w', padx=(14, 0), pady=1)
+            self.titulos_grupos[acao] = titulo
             filhos = ttk.Frame(quadro)
             filhos.pack(fill='x', padx=(20, 0), pady=(0, 2))
             descricoes = (('transicao_fila', 'Transição de Fila'), ('todas', 'Todas')) if acao == 'transicao' else (('peticao', 'Petição'), ('decisao', 'Decisão'))
@@ -667,28 +666,10 @@ class AplicativoVersao11(AplicativoIntegrado):
         self.atualizar_opcoes()
 
     def sincronizar_grupo(self, grupo):
+        # Os títulos dos grupos não possuem caixa. Cada filho é independente.
         filhos = self.subopcoes_vars[grupo]
-        marcados = sum(bool(var.get()) for var in filhos.values())
-        estado = 0 if marcados == 0 else 1 if marcados == len(filhos) else 2
-        self.grupos_vars[grupo].set(estado)
-        self.refletir_estado_grupo(grupo)
-        self.root.after_idle(lambda g=grupo: self.refletir_estado_grupo(g))
-        # Apenas as rotinas já implementadas são encaminhadas ao motor.
         chave = 'decisao' if grupo == 'sigilo' else 'transicao_fila'
         self.acoes_vars[grupo].set(bool(filhos[chave].get()))
-
-    def refletir_estado_grupo(self, grupo):
-        estado = self.grupos_vars[grupo].get()
-        flags = ['!selected', 'alternate'] if estado == 2 else ['selected', '!alternate'] if estado == 1 else ['!selected', '!alternate']
-        self.grupos_caixas[grupo].state(flags)
-
-    def alternar_grupo(self, grupo):
-        filhos = self.subopcoes_vars[grupo]
-        marcar = not all(var.get() for var in filhos.values())
-        for var in filhos.values():
-            var.set(marcar)
-        self.sincronizar_grupo(grupo)
-        self.atualizar_opcoes()
 
     def alterar_subopcao(self, grupo):
         self.sincronizar_grupo(grupo)

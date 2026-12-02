@@ -11,7 +11,7 @@ Código completo do robô integrado, com os três módulos auxiliares e 55 image
 5. **Liberar peças**.
 6. **Mudar observação**.
 
-Nos grupos Encerrar pendência e Retirar sigilo, clicar no quadrado principal marca os dois filhos; clicar novamente desmarca os dois. Os filhos podem ser escolhidos individualmente. Se apenas um filho estiver marcado, o quadrado principal assume estado parcial; clicar nele marca ambos.
+Encerrar pendência e Retirar sigilo são títulos, sem caixas de seleção. Somente seus filhos possuem caixas: Transição de Fila/Todas e Petição/Decisão. Cada filho é selecionado individualmente.
 
 Desdobrar ordem de bloqueio, Retirar sigilo/Petição e Encerrar pendência/Todas estão identificados como **em preparação**. Podem ser selecionados na interface, mas Conferir/Iniciar informa que ainda não possuem execução disponível no integrado. Não são substituídos silenciosamente pela rotina da Decisão ou da Transição de Fila. Para executar as rotinas existentes, selecione somente as opções disponíveis.
 
@@ -21,9 +21,9 @@ A interface mantém a edição de STATUS e Código na tabela e a exportação de
 
 ## Atualização da interface — 02/12/2026
 
-A interface foi aprovada pelo usuário e está organizada com seis ações, subseções e seleção conjunta ou individual. A lateral permanece compacta. A alteração está no arquivo `robosisbajud_integrado_5func_v1.PY`; os três módulos auxiliares e as rotinas de execução foram preservados.
+A interface anterior foi aprovada pelo usuário. Esta revisão simplifica os títulos e mantém a organização com seis ações, subseções com seleção apenas nos filhos. A lateral permanece compacta. A alteração está no arquivo `robosisbajud_integrado_5func_v1.PY`; os três módulos auxiliares e as rotinas de execução foram preservados.
 
-Foi testada a janela com Python Windows em Wine: cliques nos pais/filhos, seleção parcial, bloqueio de opções ainda sem implementação e bloqueio dos controles durante a execução. Esse teste de interface não executa ações no SAJ.
+Foi testada a janela com Python Windows em Wine: títulos sem checkbox e escolhas independentes nos filhos, bloqueio de opções ainda sem implementação e bloqueio dos controles durante a execução. Esse teste de interface não executa ações no SAJ.
 
 ## Atualizações — 01/12/2026
 
