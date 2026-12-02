@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.2.2",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.2.3",
   "data": "2026-12-02",
-  "revisao": "leitura_visual_TVirtualStringTree_e_pendencias_2s",
-  "situacao": "leitura_virtual_em_validacao_no_Windows_SAJ",
+  "revisao": "clique_no_processo_f5_e_espera_antes_da_decisao",
+  "situacao": "atualizacao_pos_peticoes_em_validacao_no_SAJ",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 55,
   "peticoes_avulso_integrado": true,
@@ -19,5 +19,8 @@
   "peticoes_beta14_avulsa_aprovada_pelo_usuario": true,
   "integracao_peticoes_aprovada_pelo_usuario": false,
   "pendencias_busca_inicial_segundos": 2,
-  "leitura_virtual": "OCR local do Windows via PowerShell, sem serviços externos"
+  "leitura_virtual": "OCR local do Windows via PowerShell, sem serviços externos",
+  "leitura_virtual_validada_pelo_usuario": true,
+  "peticoes_integradas_ate_fechar_validadas_pelo_usuario": true,
+  "espera_minima_apos_f5_segundos": 3
 }

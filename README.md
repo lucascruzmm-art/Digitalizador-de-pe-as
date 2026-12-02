@@ -1,6 +1,18 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.2.2
+# Robô Sisbajud TJSP — Integrado — Versão 1.2.3
 
 Código completo do robô integrado, com os módulos auxiliares, 55 imagens gerais e a calibração aprovada de petições.
+
+## Correção 1.2.3 — ativar o processo antes do F5
+
+O usuário validou a identificação das outras peças sigilosas e a entrada no cadastro, retirada, salvamento e fechamento. A passagem seguinte foi ajustada: o integrado reativa a Digitalização, dá foco à árvore por clique, traz a raiz ao topo com Home e clica no número do processo. Só então envia **F5 uma vez**. Aguarda pelo menos 3 segundos e a árvore disponível, com texto e estável em duas capturas, com limite de 15 segundos.
+
+Após a atualização, reconfere Peças sigilosas e só inicia a ação da decisão se uma decisão estiver presente no grupo atualizado. Se não houver decisão sigilosa, registra essa condição e segue para as demais ações. Se a atualização ou reconferência falhar, mantém o resumo das retiradas salvas e interrompe nesse processo.
+
+O F5 do motor avulso é interceptado pelo adaptador integrado, evitando um primeiro F5 sem foco e evitando F5 duplicado. A Beta 14 avulsa continua intacta. O prazo de 2 segundos para procurar Pendências e Prazos foi preservado.
+
+Para atualizar, substitua apenas `robosisbajud_integrado_5func_v1.PY`. Imagens, calibrações e os demais fontes permanecem iguais. A imagem já existente `obs_titulo_digital.png` também é usada na reativação da tela.
+
+Esta passagem ainda requer validação no SAJ. Os testes simulam foco, clique, F5 único, árvore carregando/estável, janela ocupada, timeout e decisão ausente/presente. Os testes de sequência usam interações simuladas e não validam o recarregamento real no SAJ.
 
 ## Correção 1.2.2 — lista virtual e pendências
 
@@ -14,7 +26,7 @@ A busca inicial por **Pendências e Prazos** fica limitada a **2 segundos**. Com
 
 Para atualizar de 1.2/1.2.1, substitua somente `robosisbajud_integrado_5func_v1.PY`. Preserve a pasta de petições, os módulos aprovados, imagens, calibrações e históricos.
 
-Os testes simulam a classe virtual, clique/expansão, OCR com decisão/petição/páginas, rolagem, parada do processo auxiliar e pendências antes/depois dos 2 segundos. O OCR WinRT não está disponível no ambiente Wine usado para os demais testes: **a leitura na máquina Windows do usuário ainda precisa ser validada**.
+Os testes simulam a classe virtual, clique/expansão, OCR com decisão/petição/páginas, rolagem, parada do processo auxiliar e pendências antes/depois dos 2 segundos. O OCR WinRT não está disponível no ambiente Wine usado para os demais testes: **o usuário posteriormente validou a leitura e a retirada/salvamento/fechamento no SAJ; a atualização após esse fechamento segue em validação na revisão 1.2.3**.
 
 ## Correção 1.2.1 — leitura de Peças sigilosas
 
@@ -127,6 +139,7 @@ py -3.15 tests/test_interface_acoes.py
 py -3.15 tests/test_integracao_peticoes.py
 py -3.15 tests/test_filtro_arvore_windows.py
 py -3.15 tests/test_virtual_e_pendencias.py
+py -3.15 tests/test_atualizacao_apos_peticoes.py
 ```
 
 Os testes simulam as interações; não abrem nem alteram processos no SAJ. O teste do texto cobre leitura direta sem Ctrl+C, STATUS completo com acentos/múltiplas linhas, alternativa Ctrl+Insert, avanço para Salvar/Fechar/Nova pesquisa e bloqueio de texto truncado.

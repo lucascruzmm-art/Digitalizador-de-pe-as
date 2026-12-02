@@ -9,7 +9,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.2.2'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.2.3'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES = ('transicao',) + DIGITAIS + ('observacao',)
 TEMPO_BUSCA_PENDENCIAS_INTEGRADO = 2
@@ -159,7 +159,7 @@ def imagens_necessarias(acoes, inicio=False):
         if inicio:
             chaves.add('digitalizacao')
     if 'peticoes' in acoes:
-        chaves.update(('sigilo_lista', 'sigilo_grupo'))
+        chaves.update(('sigilo_lista', 'sigilo_grupo', 'obs_titulo_digital'))
     if 'observacao' in acoes:
         chaves.update((chave for chave in observacao.ALVOS if chave not in ('obs_fluxo', 'obs_barra_pesquisa')))
         if inicio or digitais or 'transicao' in acoes:
@@ -366,6 +366,13 @@ class PeticoesIntegradas(peticoes.Motor):
         self.integrador = integrador
         self.registro = registro
 
+    def tecla(self, tecla, vezes=1):
+        if tecla.lower() == 'f5':
+            if vezes != 1:
+                raise RuntimeError('A atualização após petições deve enviar um único F5.')
+            return self.integrador.atualizar_processo_apos_peticoes(self.registro)
+        return super().tecla(tecla, vezes)
+
     def registrar(self, numero, identidade, resultado):
         detalhe = f'Petição {numero} ({identidade}): {resultado}'
         principal.gravar_historico(self.registro, self.integrador.fase, detalhe,
@@ -408,6 +415,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.abrir_tela_inicial = True
         self.acoes_integradas = ()
         self.peticoes_correntes = None
+        self.grupo_apos_peticoes = None
 
     def conferir_foco_codigo(self, caixa, hwnd):
         import win32gui
@@ -792,6 +800,89 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.aguardar(.25)
         raise RuntimeError('O grupo excedeu o limite de leitura visual; não foi declarada ausência de sigilo.')
 
+    def atualizar_processo_apos_peticoes(self, registro):
+        from pywinauto import Desktop
+        import win32gui
+        import win32process
+        import hashlib
+        import numpy as np
+        self.etapa('reativar o processo, enviar F5 e aguardar atualização da árvore')
+        titulo = self.localizar_unico('obs_titulo_digital', tempo=15)
+        observacao.janela_saj_no_ponto(titulo)
+        self.verificar()
+        self.pg.click(int(titulo.left + titulo.width // 2), int(titulo.top + titulo.height // 2))
+        cabecalho = self.localizar_unico('sigilo_lista', tempo=10)
+        if not self.saj_disponivel(cabecalho):
+            raise RuntimeError('A Digitalização não está ativa após fechar o cadastro. F5 não enviado.')
+        x, y = int(cabecalho.left + cabecalho.width // 2), int(cabecalho.top + cabecalho.height + 22)
+        controle = Desktop(backend='win32').from_point(x, y)
+        for _ in range(8):
+            self.verificar()
+            if controle is None:
+                break
+            if 'tree' in controle.class_name().lower():
+                break
+            controle = controle.parent()
+        if controle is None or 'tree' not in controle.class_name().lower():
+            raise RuntimeError('A árvore do processo não foi localizada para ativação. F5 não enviado.')
+        r = controle.rectangle()
+        ativo = win32gui.GetForegroundWindow()
+        if (not controle.is_visible() or not controle.is_enabled()
+                or win32process.GetWindowThreadProcessId(controle.handle)[1] != win32process.GetWindowThreadProcessId(ativo)[1]
+                or win32gui.GetAncestor(controle.handle, 2) != win32gui.GetAncestor(ativo, 2)
+                or not r.left <= x < r.right or not r.top <= y < r.bottom):
+            raise RuntimeError('A árvore não pertence à tela ativa do processo. F5 não enviado.')
+        ponto_x = int(r.left + min(110, max(60, (r.right - r.left) // 2)))
+        ponto_y = int(r.top + max(7, min(16, cabecalho.height // 2 + 2)))
+        ponto = principal.normalizar_regiao((ponto_x - 1, ponto_y - 1, 2, 2), self.pg.size())
+        # Verificação do ponto antes do clique; não clicar no ícone de expansão ou em caixa de seleção.
+        from pyscreeze import Box
+        if not self.saj_disponivel(Box(*ponto)):
+            raise RuntimeError('O número do processo está encoberto. F5 não enviado.')
+        self.verificar()
+        self.pg.click(ponto_x, ponto_y)  # Dar foco à árvore com um clique real.
+        self.tecla('home', pausa=.15)  # Trazer a raiz ao topo, mesmo após rolagem.
+        if not self.saj_disponivel(cabecalho):
+            raise RuntimeError('A árvore perdeu o foco ao localizar o processo. F5 não enviado.')
+        self.pg.click(ponto_x, ponto_y)  # Clicar no número do processo já visível.
+        self.aguardar(.15)
+        if not self.saj_disponivel(cabecalho):
+            raise RuntimeError('O processo perdeu o foco antes da atualização. F5 não enviado.')
+        self.log('Processo reativado pelo clique na raiz da árvore. Enviar F5 uma única vez.')
+        self.tecla('f5', pausa=0)
+        limite = time.monotonic() + 15
+        self.aguardar(3)
+        anterior, estavel = None, 0
+        while time.monotonic() < limite:
+            self.verificar()
+            if self.saj_disponivel(cabecalho):
+                atual = Desktop(backend='win32').from_point(x, y)
+                for _ in range(8):
+                    if atual is None or 'tree' in atual.class_name().lower():
+                        break
+                    atual = atual.parent()
+                if (atual is not None and 'tree' in atual.class_name().lower()
+                        and atual.is_visible() and atual.is_enabled()):
+                    ret = atual.rectangle()
+                    imagem = self.pg.screenshot(region=(int(ret.left), int(ret.top), int(ret.right - ret.left), int(ret.bottom - ret.top)))
+                    rgb = np.asarray(imagem.convert('RGB'))
+                    if int((rgb.mean(axis=2) < 150).sum()) > 20:
+                        assinatura = hashlib.sha256(imagem.tobytes()).hexdigest()
+                        estavel = estavel + 1 if assinatura == anterior else 1
+                        anterior = assinatura
+                        if estavel >= 2:
+                            self.log('Árvore do processo disponível e estável após F5. Reconferir Peças sigilosas antes da decisão.')
+                            self.grupo_apos_peticoes = self.ler_grupo_sigiloso_nativo(registro)
+                            return
+                    else:
+                        anterior, estavel = None, 0
+                else:
+                    anterior, estavel = None, 0
+            else:
+                anterior, estavel = None, 0
+            self.aguardar(min(.25, max(0, limite - time.monotonic())))
+        raise RuntimeError('A árvore não ficou disponível após F5. A etapa da decisão não foi iniciada; retiradas salvas foram mantidas.')
+
     def retirar_sigilo_peticoes(self, registro):
         self.tela_atual = 'verificando_peticoes'
         nomes = self.ler_grupo_sigiloso_nativo(registro)
@@ -846,6 +937,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
     def processo_integrado(self, registro, acoes):
         acoes = normalizar_acoes(acoes)
         self.sem_pecas_sigilosas = False
+        self.grupo_apos_peticoes = None
         self.acao_atual = ''
         self.tentadas = []
         self.concluidas = []
@@ -861,6 +953,10 @@ class MotorIntegrado(MotorPrincipalAprovado):
         if 'sigilo' in acoes:
 
             def sigilo():
+                grupo = getattr(self, 'grupo_apos_peticoes', None)
+                if grupo is not None and not any(re.match(r'^DECISAO(?:\b|$)', principal.normalizar(nome)) for nome in grupo):
+                    self.log('Grupo reconferido após F5: sem decisão sigilosa. Seguir para a próxima ação.')
+                    return 'sem decisão sigilosa'
                 return 'Sigilo da Decisão removido' if self.tratar_sigilo() else 'sem decisão sigilosa'
             self.executar_acao(registro, acoes, 'sigilo', sigilo)
         if 'liberacao' in acoes:
@@ -1171,7 +1267,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.2.2', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.2.3', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
