@@ -19,11 +19,17 @@ O robô de petições segue separado na pasta `peticoes_sigilosas`, em validaç�
 
 A interface mantém a edição de STATUS e Código na tabela e a exportação de relatório em Excel ou CSV.
 
-## Atualização da interface — 02/12/2026
+## Interface SAJ moderno — 02/12/2026
 
-A interface anterior foi aprovada pelo usuário. Esta revisão simplifica os títulos e mantém a organização com seis ações, subseções com seleção apenas nos filhos. A lateral permanece compacta. A alteração está no arquivo `robosisbajud_integrado_5func_v1.PY`; os três módulos auxiliares e as rotinas de execução foram preservados.
+A interface usa o azul institucional do SAJ, painéis brancos, fundo cinza-azulado e fonte Segoe UI. As seis etapas recebem marcadores numéricos e os filhos ficam recuados sob seus títulos, sem caixas nos títulos Encerrar pendência e Retirar sigilo.
 
-Foi testada a janela com Python Windows em Wine: títulos sem checkbox e escolhas independentes nos filhos, bloqueio de opções ainda sem implementação e bloqueio dos controles durante a execução. Esse teste de interface não executa ações no SAJ.
+Arquivos ficam em uma seção própria da lateral. As opções ainda não implementadas recebem a indicação Em breve no próprio item. Iniciar lote é a ação principal; executar apenas o selecionado, parar e exportar permanecem na barra inferior. As barras de rolagem da tabela aparecem somente quando necessárias.
+
+A lateral foi conferida sem rolagem em janelas 1280×700, 1366×720 e 1366×768. A execução continua igual: esta revisão altera somente a interface do arquivo `robosisbajud_integrado_5func_v1.PY`. Nenhuma rotina de automação, módulo auxiliar ou calibragem foi modificada.
+
+![Interface SAJ moderno](docs/interface_saj_moderno.png)
+
+Captura da interface durante teste com Python Windows em Wine. A aparência das fontes pode variar conforme o Windows e sua escala.
 
 ## Atualizações — 01/12/2026
 

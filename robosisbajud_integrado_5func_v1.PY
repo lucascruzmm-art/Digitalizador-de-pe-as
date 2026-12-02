@@ -601,22 +601,28 @@ class AplicativoVersao11(AplicativoIntegrado):
         self.btn_exportar.pack(side='right')
         self.evento('log', 'Proteção sem Ctrl+A carregada: ' + str(sum(mod._atalhos_substituidos for mod in (principal, observacao, transicao))) + ' chamadas substituídas nos módulos de base.')
         self.evento('log', 'STATUS: dois cliques na célula ou F2. Enter ou Tab salva; Esc cancela. A planilha original não é modificada.')
+        self.modernizar_layout()
 
     def organizar_acoes_interface(self):
         ttk = principal.ttk
         variaveis = {str(var) for var in self.acoes_vars.values()}
-        antigas = []
-        for widget in visitar_widgets(self.root):
-            if isinstance(widget, ttk.Checkbutton) and str(widget.cget('variable')) in variaveis:
-                antigas.append(widget)
+        antigas = [w for w in visitar_widgets(self.root)
+                   if isinstance(w, ttk.Checkbutton) and str(w.cget('variable')) in variaveis]
         if len(antigas) != len(ACOES):
             raise RuntimeError('Não foi possível organizar as ações da interface.')
-        quadro = ttk.Frame(antigas[0].master)
-        quadro.pack(fill='x', before=antigas[0])
-        for widget in antigas:
-            if widget in self.controles:
-                self.controles.remove(widget)
+        config = antigas[0].master
+        destruindo = set(visitar_widgets(config))
+        self.controles = [w for w in self.controles if w not in destruindo]
+        for widget in list(config.winfo_children()):
             widget.destroy()
+        config.configure(style='Sidebar.TFrame', padding=(12, 10))
+        canvas = config.master
+        canvas.configure(bg='#ffffff', width=314, highlightthickness=1,
+                         highlightbackground='#d9e2ec', highlightcolor='#d9e2ec')
+        for irmao in canvas.master.winfo_children():
+            if isinstance(irmao, ttk.Scrollbar):
+                irmao.pack_forget()
+        canvas.master.master.columnconfigure(0, minsize=334)
 
         self.desdobrar_var = tk.BooleanVar(master=self.root, value=False)
         self.subopcoes_vars = {
@@ -631,39 +637,183 @@ class AplicativoVersao11(AplicativoIntegrado):
         }
         self.titulos_grupos = {}
         self.caixas_acoes_interface = {}
+        self.numeros_etapas = {}
+        ttk.Label(config, text='Rotina do processo', style='Section.TLabel').pack(anchor='w', pady=(0, 7))
 
-        def caixa(pai, texto, variavel, comando, chave, horizontal=False):
-            widget = ttk.Checkbutton(pai, text=texto, variable=variavel,
-                                     command=comando, style='Compact.TCheckbutton')
-            if horizontal:
-                widget.pack(side='left', padx=(0, 10))
-            else:
-                widget.pack(anchor='w', pady=1)
+        def caixa(pai, texto, variavel, comando, chave, futuro=False):
+            widget = ttk.Checkbutton(pai, text=texto, variable=variavel, command=comando,
+                                     style='Future.Action.TCheckbutton' if futuro else 'Action.TCheckbutton')
             self.controles.append(widget)
             self.caixas_acoes_interface[chave] = widget
             return widget
 
-        caixa(quadro, '1. Desdobrar ordem de bloqueio', self.desdobrar_var,
-              self.atualizar_opcoes, 'desdobrar')
-        for numero, acao in ((2, 'transicao'), (3, 'juntada'), (4, 'sigilo'),
-                             (5, 'liberacao'), (6, 'observacao')):
-            if acao not in self.subopcoes_vars:
-                caixa(quadro, str(numero) + '. ' + principal.NOMES_ACOES[acao],
-                      self.acoes_vars[acao], self.atualizar_opcoes, acao)
-                continue
-            titulo = ttk.Label(quadro, text=str(numero) + '. ' + principal.NOMES_ACOES[acao], font=('Tahoma', 9))
-            titulo.pack(anchor='w', padx=(14, 0), pady=1)
-            self.titulos_grupos[acao] = titulo
-            filhos = ttk.Frame(quadro)
-            filhos.pack(fill='x', padx=(20, 0), pady=(0, 2))
-            descricoes = (('transicao_fila', 'Transição de Fila'), ('todas', 'Todas')) if acao == 'transicao' else (('peticao', 'Petição'), ('decisao', 'Decisão'))
-            for chave, texto in descricoes:
-                caixa(filhos, texto, self.subopcoes_vars[acao][chave],
-                      lambda g=acao: self.alterar_subopcao(g), chave, horizontal=True)
-            self.sincronizar_grupo(acao)
-        ttk.Label(quadro, text='Em preparação: Desdobrar, Petição e Todas.',
-                  wraplength=265, font=('Tahoma', 8)).pack(anchor='w', pady=(2, 3))
+        def breve(pai):
+            return ttk.Label(pai, text='EM BREVE', style='Soon.TLabel')
+
+        linhas = ((1, 'desdobrar', 'Desdobrar ordem de bloqueio'),
+                  (2, 'transicao', 'Encerrar pendência'), (3, 'juntada', 'Juntar PDF'),
+                  (4, 'sigilo', 'Retirar sigilo'), (5, 'liberacao', 'Liberar peças'),
+                  (6, 'observacao', 'Mudar observação'))
+        for numero, acao, texto in linhas:
+            linha = ttk.Frame(config, style='Sidebar.TFrame')
+            linha.pack(fill='x', pady=1)
+            linha.columnconfigure(1, weight=1)
+            numero_widget = ttk.Label(linha, text=str(numero), width=2, anchor='center',
+                                      style='Future.Step.TLabel' if acao == 'desdobrar' else 'Step.TLabel')
+            numero_widget.grid(row=0, column=0, sticky='n', padx=(0, 7), pady=2)
+            self.numeros_etapas[acao] = numero_widget
+            if acao in self.subopcoes_vars:
+                titulo = ttk.Label(linha, text=texto, style='Group.TLabel')
+                titulo.grid(row=0, column=1, columnspan=2, sticky='w', pady=(2, 0))
+                self.titulos_grupos[acao] = titulo
+                filhos = ttk.Frame(linha, style='Sidebar.TFrame')
+                filhos.grid(row=1, column=1, columnspan=2, sticky='w', pady=(1, 2))
+                opcoes = (('transicao_fila', 'Transição de Fila', False), ('todas', 'Todas', True)) if acao == 'transicao' else (('peticao', 'Petição', True), ('decisao', 'Decisão', False))
+                for chave, nome, futuro in opcoes:
+                    item = ttk.Frame(filhos, style='Sidebar.TFrame')
+                    item.pack(side='left', padx=(0, 8))
+                    widget = caixa(item, nome, self.subopcoes_vars[acao][chave],
+                                   lambda g=acao: self.alterar_subopcao(g), chave, futuro)
+                    widget.pack(side='left')
+                    if futuro:
+                        breve(item).pack(side='left', padx=(3, 0))
+                self.sincronizar_grupo(acao)
+            else:
+                variavel = self.desdobrar_var if acao == 'desdobrar' else self.acoes_vars[acao]
+                widget = caixa(linha, texto, variavel, self.atualizar_opcoes, acao, acao == 'desdobrar')
+                widget.grid(row=0, column=1, sticky='w')
+                if acao == 'desdobrar':
+                    breve(linha).grid(row=0, column=2, padx=(3, 0))
+
+        ttk.Frame(config, style='Rule.TFrame', height=1).pack(fill='x', pady=(6, 6))
+        ttk.Label(config, text='Arquivos', style='Section.TLabel').pack(anchor='w', pady=(0, 5))
+        for titulo, variavel, diretorio in (('Planilha Excel', self.planilha, False),
+                                           ('PDFs para juntada', self.pasta, True)):
+            ttk.Label(config, text=titulo, style='Field.TLabel').pack(anchor='w', pady=(1, 2))
+            linha = ttk.Frame(config, style='Sidebar.TFrame')
+            linha.pack(fill='x', pady=(0, 4))
+            linha.columnconfigure(0, weight=1)
+            entrada = ttk.Entry(linha, textvariable=variavel, width=18, style='Modern.TEntry')
+            entrada.grid(row=0, column=0, sticky='ew')
+            botao = ttk.Button(linha, text='Escolher', width=8, style='Browse.TButton',
+                               command=lambda v=variavel, d=diretorio: self.selecionar(v, d))
+            botao.grid(row=0, column=1, padx=(5, 0))
+            self.controles.extend((entrada, botao))
+            if diretorio:
+                self.entrada_pasta, self.botao_pasta = entrada, botao
+        caixa_inicio = ttk.Checkbutton(config, text='Abrir tela do SAJ ao iniciar', variable=self.inicio,
+                                       style='Small.Action.TCheckbutton')
+        caixa_inicio.pack(anchor='w', pady=(2, 6))
+        self.controles.append(caixa_inicio)
+        conferir = ttk.Button(config, text='Conferir planilha e ações', command=self.conferir, style='Tonal.TButton')
+        conferir.pack(fill='x', pady=(0, 5))
+        calibrar = ttk.Button(config, text='Calibrar imagens', command=self.calibrar, style='Quiet.TButton')
+        calibrar.pack(fill='x')
+        self.controles.extend((conferir, calibrar))
         self.atualizar_opcoes()
+
+    def tema(self):
+        super().tema()
+        s = principal.ttk.Style(self.root)
+        fundo, branco, texto, azul = '#eef3f8', '#ffffff', '#24364b', '#005a9e'
+        self.root.configure(bg=fundo)
+        s.configure('.', font=('Segoe UI', 9), background=fundo, foreground=texto)
+        s.configure('TFrame', background=fundo)
+        s.configure('TLabel', background=fundo, foreground=texto)
+        s.configure('Sidebar.TFrame', background=branco)
+        s.configure('Section.TLabel', background=branco, foreground='#164b73', font=('Segoe UI', 10, 'bold'))
+        s.configure('Group.TLabel', background=branco, foreground=texto, font=('Segoe UI', 9, 'bold'))
+        s.configure('Hint.TLabel', background=branco, foreground='#718296', font=('Segoe UI', 8))
+        s.configure('Field.TLabel', background=branco, foreground='#52687e', font=('Segoe UI', 8))
+        s.configure('Soon.TLabel', background='#f0f3f7', foreground='#7b8c9e', font=('Segoe UI', 7, 'bold'), padding=(4, 2))
+        s.configure('Step.TLabel', background='#e9f2fb', foreground=azul, font=('Segoe UI', 8, 'bold'), padding=(2, 3))
+        s.configure('Future.Step.TLabel', background='#f0f3f7', foreground='#8d9baa')
+        s.configure('Action.TCheckbutton', background=branco, foreground=texto, font=('Segoe UI', 9), padding=(0, 2))
+        s.map('Action.TCheckbutton', background=[('active', branco)], foreground=[('disabled', '#9aa8b6')],
+              indicatorbackground=[('disabled', '#edf1f5'), ('selected', azul), ('!selected', branco)])
+        s.configure('Future.Action.TCheckbutton', foreground='#8191a3')
+        s.map('Future.Action.TCheckbutton', foreground=[('disabled', '#acb7c1'), ('!disabled', '#8191a3')])
+        s.configure('Small.Action.TCheckbutton', font=('Segoe UI', 8))
+        s.configure('Rule.TFrame', background='#e4ebf2')
+        s.configure('TEntry', fieldbackground=branco, foreground=texto, bordercolor='#cfdbe7',
+                    lightcolor='#cfdbe7', darkcolor='#cfdbe7', padding=(7, 5))
+        s.map('TEntry', bordercolor=[('focus', '#3889c5')], fieldbackground=[('disabled', '#f3f6f9')])
+        s.configure('TButton', background=branco, foreground='#36516a', bordercolor='#cfdbe7',
+                    lightcolor=branco, darkcolor=branco, padding=(10, 6), font=('Segoe UI', 9))
+        s.map('TButton', background=[('disabled', '#f0f3f7'), ('pressed', '#dbe9f5'), ('active', '#eaf3fb')],
+              foreground=[('disabled', '#96a5b5')])
+        s.configure('Browse.TButton', padding=(7, 5), font=('Segoe UI', 8))
+        s.configure('Tonal.TButton', background='#e9f2fb', foreground=azul, bordercolor='#d5e5f5', font=('Segoe UI', 9, 'bold'))
+        s.configure('Quiet.TButton', background=branco, foreground='#60758b', bordercolor='#e5ebf2', padding=(8, 5), font=('Segoe UI', 8))
+        s.configure('Primary.TButton', background=azul, foreground=branco, bordercolor=azul,
+                    font=('Segoe UI', 9, 'bold'), padding=(16, 8))
+        s.map('Primary.TButton', background=[('disabled', '#dce5ee'), ('pressed', '#00467c'), ('active', '#0874b8')],
+              foreground=[('disabled', '#8da0b2'), ('!disabled', branco)], bordercolor=[('disabled', '#dce5ee'), ('!disabled', azul)])
+        s.configure('Stop.TButton', background='#fff8f7', foreground='#b44339', bordercolor='#eed5d1', padding=(13, 8))
+        s.map('Stop.TButton', background=[('active', '#fce7e4')])
+        s.configure('Treeview', background=branco, fieldbackground=branco, foreground=texto,
+                    rowheight=30, bordercolor='#d9e2ec', font=('Segoe UI', 9), relief='flat')
+        s.configure('Treeview.Heading', background='#f4f7fb', foreground='#526a81',
+                    font=('Segoe UI', 9, 'bold'), padding=(8, 9), relief='flat')
+        s.map('Treeview', background=[('selected', '#dcecf9')], foreground=[('selected', '#164b73')])
+        s.configure('TNotebook', background=fundo, bordercolor='#d9e2ec', tabmargins=(0, 3, 0, 0))
+        s.configure('TNotebook.Tab', background='#e6edf5', foreground='#627b93', padding=(18, 9), font=('Segoe UI', 9))
+        s.map('TNotebook.Tab', background=[('selected', branco), ('active', '#edf4fb')], foreground=[('selected', azul)])
+        s.configure('Status.TLabel', background=fundo, foreground=azul, font=('Segoe UI', 9, 'bold'))
+        s.configure('Horizontal.TProgressbar', background='#147ebc', troughcolor='#dde7f0', borderwidth=0, thickness=5)
+
+    def modernizar_layout(self):
+        ttk = principal.ttk
+        for widget in list(visitar_widgets(self.root)):
+            if not isinstance(widget, tk.Label):
+                continue
+            if str(widget.cget('text')) != TITULO:
+                continue
+            cabecalho = widget.master
+            cabecalho.unbind('<Configure>')
+            for filho in list(cabecalho.winfo_children()):
+                filho.destroy()
+            cabecalho.configure(bg='#005a9e')
+            marca = tk.Frame(cabecalho, bg='#005a9e')
+            marca.pack(side='left', fill='x', expand=True, padx=18, pady=10)
+            tk.Label(marca, text='Robô Sisbajud TJSP', font=('Segoe UI', 16, 'bold'),
+                     bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
+            tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
+                     bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.1', font=('Segoe UI', 8, 'bold'),
+                     bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
+            break
+        self.abas.tab(self.aba_historico, text='Histórico')
+        self.tabela.column('processo', width=215, minwidth=190)
+        self.tabela.column('status', width=110, minwidth=85, anchor='center')
+        self.tabela.column('codigo', width=70, minwidth=60, anchor='center')
+        self.tabela.tag_configure('erro', foreground='#b5473c', background='#fff6f4')
+        self.tabela.tag_configure('feito', foreground='#238360', background='#f2faf6')
+        for barra in self.tabela.master.winfo_children():
+            if not isinstance(barra, ttk.Scrollbar):
+                continue
+            orientacao = str(barra.cget('orient'))
+            def rolagem(primeiro, ultimo, widget=barra):
+                widget.set(primeiro, ultimo)
+                if float(primeiro) <= 0 and float(ultimo) >= 1:
+                    widget.grid_remove()
+                else:
+                    widget.grid()
+            self.tabela.configure(**{'xscrollcommand' if orientacao == 'horizontal' else 'yscrollcommand': rolagem})
+        self.log.configure(font=('Consolas', 9), bg='white', fg='#3c5268', bd=0, relief='flat', padx=12, pady=12)
+        self.btn_excluir.configure(text='Remover da lista', style='Quiet.TButton')
+        for botao in (self.btn_lote, self.btn_individual, self.btn_parar, self.btn_exportar):
+            botao.pack_forget()
+        self.btn_lote.configure(text='Iniciar lote', style='Primary.TButton')
+        self.btn_individual.configure(text='Executar selecionado', style='TButton')
+        self.btn_parar.configure(style='Stop.TButton')
+        self.btn_exportar.configure(style='TButton')
+        self.btn_lote.pack(side='left')
+        self.btn_individual.pack(side='left', padx=8)
+        self.btn_parar.pack(side='left')
+        self.btn_exportar.pack(side='right')
+        self.progresso.configure(style='Horizontal.TProgressbar')
+        self.root.update_idletasks()
 
     def sincronizar_grupo(self, grupo):
         # Os títulos dos grupos não possuem caixa. Cada filho é independente.
