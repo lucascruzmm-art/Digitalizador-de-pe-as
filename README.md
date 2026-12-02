@@ -21,7 +21,7 @@ A interface mantém a edição de STATUS e Código na tabela e a exportação de
 
 ## Atualização da interface — 02/12/2026
 
-A interface foi reorganizada com seis ações, subseções e seleção conjunta ou individual. A lateral permanece compacta. A alteração está no arquivo `robosisbajud_integrado_5func_v1.PY`; os três módulos auxiliares e as rotinas de execução foram preservados.
+A interface foi aprovada pelo usuário e está organizada com seis ações, subseções e seleção conjunta ou individual. A lateral permanece compacta. A alteração está no arquivo `robosisbajud_integrado_5func_v1.PY`; os três módulos auxiliares e as rotinas de execução foram preservados.
 
 Foi testada a janela com Python Windows em Wine: cliques nos pais/filhos, seleção parcial, bloqueio de opções ainda sem implementação e bloqueio dos controles durante a execução. Esse teste de interface não executa ações no SAJ.
 
@@ -91,4 +91,6 @@ Os testes simulam as interações; não abrem nem alteram processos no SAJ. O te
 
 ## Robô avulso de sigilo de petições
 
-A [pasta `peticoes_sigilosas`](peticoes_sigilosas/) contém a Beta 7 avulsa e suas instruções. Está em validação para futura integração; ainda não é uma das funções do integrado.
+A [pasta `peticoes_sigilosas`](peticoes_sigilosas/) contém a Beta 8 avulsa e suas instruções. Está em validação para futura integração; ainda não é uma das funções do integrado.
+
+O fluxo da Beta 7 de petições foi validado pelo usuário; a Beta 8 otimiza os tempos e aguarda validação de velocidade. A integração prevista usa a mesma planilha e o mesmo processo: [detalhes](peticoes_sigilosas/INTEGRACAO.md).

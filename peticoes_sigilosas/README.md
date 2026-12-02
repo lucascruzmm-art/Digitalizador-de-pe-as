@@ -1,14 +1,24 @@
-# Retira sigilo de petição — Beta 7
+# Retira sigilo de petição — Beta 8
 
 Robô avulso em desenvolvimento. Será incorporado como função do robô integrado após validação. Não altera o funcionamento do integrado.
 
 ## Situação
 
-A Beta 6 conseguiu conferir os autos, abrir o cadastro e carregar a lista, mas parou durante o inventário das petições, antes de verificar o sigilo. O usuário confirmou que nomes repetidos são normais e que cada petição pode ter um estado de sigilo diferente.
+O usuário validou o fluxo da Beta 7: percorreu todas as petições e retirou o sigilo da que estava marcada. A Beta 8 otimiza os tempos e ainda aguarda validação dessa velocidade no SAJ.
 
-A Beta 7 trata cada item separadamente. Quando a árvore do Windows está acessível, enumera e seleciona os itens pelos identificadores internos, sem usar o nome como chave. No modo visual, considera a posição da linha e aguarda o avanço estabilizar; não exige nomes únicos nem compara a imagem inteira da lista para reconhecer o fim. A leitura visual também passa a considerar texto azul-escuro na seleção.
+## Tempos da Beta 8
 
-São preservados a ativação do SAJ, a conferência do processo e o salvamento individual de cada retirada de sigilo. Esta revisão passou em testes simulados com três petições de mesmo nome, duas sigilosas, e ainda aguarda validação no SAJ.
+- Orçamento de conferência de até 0,5 segundo por petição, incluindo o tempo de seleção no percurso. Caixa desabilitada ou não identificada continua sendo uma condição normal sem alteração.
+- Pausa após desmarcar Sigilo externo: 0,25 segundo.
+- Pausa após clicar em Salvar: 0,25 segundo.
+- Pausa após clicar em Fechar: 0,25 segundo.
+- Leituras consecutivas compartilham uma captura para conferir protocolo e caixa. Imagens de referência ficam em memória durante a execução.
+- Sem pausa automática acumulada do PyAutoGUI; permanecem as pausas explícitas e a parada de emergência.
+- Não seleciona novamente o mesmo item nativo após salvar quando ele continua selecionado.
+
+Esses valores limitam as esperas programadas. Captura de tela, resposta do Windows e carregamento/salvamento do SAJ dependem da máquina e podem acrescentar tempo. A confirmação do salvamento permanece obrigatória; se o SAJ ainda estiver salvando, a rotina aguarda sua conclusão sem clicar novamente. O histórico da tela informa a duração de cada conferência.
+
+Cada item é independente do nome. Nomes repetidos não encerram a navegação nem impedem salvar individualmente.
 
 ## Como executar
 
@@ -16,7 +26,7 @@ São preservados a ativação do SAJ, a conferência do processo e o salvamento 
 2. Se necessário, execute `instalar_bibliotecas.bat` na raiz do repositório. O iniciador usa Python 3.15 com Tkinter e as bibliotecas listadas no `requirements.txt` da raiz.
 3. Entre nesta pasta `peticoes_sigilosas` e execute seu `iniciar.bat`. Use Executar como administrador se necessário para interagir com o SAJ.
 4. Informe o número completo do processo e deixe esse processo aberto nos autos do SAJ.
-5. Faça a calibragem ou reutilize os arquivos locais das Betas 5, 6 ou 7. A janela de calibragem é fechada automaticamente ao iniciar; mantenha os autos do SAJ visíveis.
+5. Faça a calibragem ou reutilize os arquivos locais das Betas 5 a 8. A janela de calibragem é fechada automaticamente ao iniciar; mantenha os autos do SAJ visíveis.
 6. Clique em Iniciar processo e deixe o SAJ em primeiro plano durante os cinco segundos iniciais.
 
 Este robô é independente dos três módulos auxiliares do integrado. Não precisa copiar a pasta `imagens_saj`.
@@ -58,6 +68,11 @@ Teste simulado da navegação/salvamento:
 py -3.15 peticoes_sigilosas/tests/test_beta5.py
 py -3.15 peticoes_sigilosas/tests/test_inicio_beta6.py
 py -3.15 peticoes_sigilosas/tests/test_arvore_beta7.py
+py -3.15 peticoes_sigilosas/tests/test_tempos_beta8.py
 ```
 
 Execute o comando acima a partir da raiz do repositório. Os testes não executam ações no SAJ. A aprovação final depende de teste real na máquina do usuário.
+
+## Integração futura
+
+Veja [INTEGRACAO.md](INTEGRACAO.md): a rotina usará a mesma linha da planilha e o mesmo processo da execução integrada, sem nova janela ou contagem inicial a cada etapa.

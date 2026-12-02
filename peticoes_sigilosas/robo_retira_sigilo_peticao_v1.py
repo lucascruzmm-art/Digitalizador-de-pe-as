@@ -14,8 +14,11 @@ BASE = Path(__file__).resolve().parent
 IMAGENS = BASE / 'imagens_peticoes'
 LAYOUT = BASE / 'calibracao_peticoes.json'
 HISTORICO = BASE / 'historico_sigilo_peticoes.csv'
-TITULO = 'SAJ — Retira sigilo de petição — Beta 7'
+TITULO = 'SAJ — Retira sigilo de petição — Beta 8'
 MAX_ITENS = 1000
+TEMPO_CONFERENCIA = .5
+PAUSA_CLIQUE = .25
+INTERVALO_LEITURA = .02
 IMAGENS_ALVOS = {
     'cadastro': 'Menu Cadastro da barra superior do SAJ',
     'menu_peticoes': 'Petições Intermediárias e Incidentes Processuais (sem Excepcionais)',
@@ -219,7 +222,7 @@ class Motor:
     def __init__(self, processo, parar, evento):
         import pyautogui as pg
         self.pg = pg
-        pg.FAILSAFE, pg.PAUSE = True, .15
+        pg.FAILSAFE, pg.PAUSE = True, 0
         self.processo = digitos(processo)
         self.parar, self.evento = parar, evento
         self.layout = carregar_layout()
@@ -227,6 +230,8 @@ class Motor:
         self.pid = None
         self.arvore_nativa = None
         self.itens_nativos = []
+        self.referencias = {}
+        self.limite_conferencia = None
         self.salvas = self.conferidas = self.nao_identificadas = 0
 
     def verificar(self):
@@ -303,8 +308,12 @@ class Motor:
 
     def ref(self, chave):
         from PIL import Image
-        with Image.open(IMAGENS / (chave + '.png')) as im:
-            return im.convert('RGB').copy()
+        if not hasattr(self, 'referencias'):
+            self.referencias = {}
+        if chave not in self.referencias:
+            with Image.open(IMAGENS / (chave + '.png')) as im:
+                self.referencias[chave] = im.convert('RGB').copy()
+        return self.referencias[chave]
 
     def area(self, chave, margem=0):
         x, y, w, h = self.layout[chave]
@@ -346,10 +355,10 @@ class Motor:
                 raise RuntimeError('Imagem não localizada: ' + IMAGENS_ALVOS[chave])
             self.aguardar(.2)
 
-    def clicar(self, chave):
+    def clicar(self, chave, pausa=.5):
         caixa = self.localizar(chave)
         self.clicar_ponto(caixa.left + caixa.width // 2, caixa.top + caixa.height // 2)
-        self.aguardar(.5)
+        self.aguardar(pausa)
 
     def ativar_saj(self):
         import win32gui
@@ -596,18 +605,21 @@ class Motor:
         item = int(identidade.split(':', 1)[1])
         self.mensagem_arvore(0x1114, 0, item)  # TVM_ENSUREVISIBLE
         self.mensagem_arvore(0x110B, 9, item)  # TVM_SELECTITEM / TVGN_CARET
-        limite = time.monotonic() + 5
+        limite = time.monotonic() + TEMPO_CONFERENCIA
+        orcamento = getattr(self, 'limite_conferencia', None)
+        if orcamento is not None:
+            limite = min(limite, orcamento)
         while time.monotonic() < limite:
             if self.mensagem_arvore(0x110A, 9, 0) == item:
-                self.aguardar(.8)
+                self.aguardar(min(.1, max(0, limite - time.monotonic())))
                 return
-            self.aguardar(.2)
+            self.aguardar(INTERVALO_LEITURA)
         raise RuntimeError('O Windows não confirmou a seleção da petição solicitada.')
 
     def estado_linha_visual(self):
         return self.linha(), self.ponto_peticao_selecionada()[1]
 
-    def aguardar_avanco_visual(self, anterior, tempo=4):
+    def aguardar_avanco_visual(self, anterior, tempo=TEMPO_CONFERENCIA):
         limite = time.monotonic() + tempo
         ultimo, repeticoes = None, 0
         while time.monotonic() < limite:
@@ -620,7 +632,7 @@ class Motor:
             else:
                 repeticoes = 0
             ultimo = atual
-            self.aguardar(.2)
+            self.aguardar(INTERVALO_LEITURA)
         raise RuntimeError('A seleção não mudou após a seta. Aguardou-se a atualização sem pular outra petição.')
 
     def inventario(self):
@@ -667,63 +679,99 @@ class Motor:
         antes = self.estado_linha_visual()
         self.tecla('down')
         self.aguardar_avanco_visual(antes)
-        self.aguardar(.5)
+        self.aguardar(.05)
 
-    def estado_sigilo(self):
-        marcada = self.localizar('sigilo_marcado', tempo=0, opcional=True)
-        desmarcada = self.localizar('sigilo_desmarcado', tempo=0, opcional=True)
+    def recorte_captura(self, captura, chave, margem=0):
+        x, y, w, h = self.area(chave, margem)
+        return captura.crop((x, y, x + w, y + h))
+
+    def localizar_em_captura(self, chave, captura):
+        import pyscreeze
+        from pyscreeze import Box
+        referencia = self.ref(chave)
+        x, y, w, h = self.area(chave, 10)
+        regiao = captura.crop((x, y, x + w, y + h))
+        try:
+            caixas = list(self.pg.locateAll(referencia, regiao, confidence=.95, grayscale=False))
+        except (self.pg.ImageNotFoundException, pyscreeze.ImageNotFoundException):
+            caixas = []
+        unicas = []
+        for caixa in caixas:
+            atual = regiao.crop((caixa.left, caixa.top,
+                                 caixa.left + caixa.width, caixa.top + caixa.height))
+            if not aparencia_confere(referencia, atual):
+                continue
+            global_ = Box(int(x + caixa.left), int(y + caixa.top), int(caixa.width), int(caixa.height))
+            if not any(abs(global_.left - outra.left) < 6 and abs(global_.top - outra.top) < 6 for outra in unicas):
+                unicas.append(global_)
+        if len(unicas) > 1:
+            raise RuntimeError('Mais de um alvo encontrado: ' + chave)
+        return unicas[0] if unicas else None
+
+    def estado_sigilo(self, captura=None):
+        if captura is None:
+            captura = self.pg.screenshot()
+        marcada = self.localizar_em_captura('sigilo_marcado', captura)
+        desmarcada = self.localizar_em_captura('sigilo_desmarcado', captura)
         if marcada is not None and desmarcada is None:
             return True, marcada
         if desmarcada is not None and marcada is None:
             return False, desmarcada
         return None, None
 
-    def protocolo(self):
-        return assinatura_protocolo(self.pg.screenshot(region=self.area('protocolo')))
+    def protocolo(self, captura=None):
+        imagem = self.pg.screenshot(region=self.area('protocolo')) if captura is None else self.recorte_captura(captura, 'protocolo')
+        return assinatura_protocolo(imagem)
 
-    def esperar_dados(self, tempo=12):
+    def esperar_dados(self, tempo=TEMPO_CONFERENCIA):
         limite = time.monotonic() + tempo
         anterior, repeticoes = None, 0
         while time.monotonic() < limite:
             self.contexto()
-            estado, caixa = self.estado_sigilo()
-            protocolo = self.protocolo()
+            captura = self.pg.screenshot()
+            estado, caixa = self.estado_sigilo(captura)
+            protocolo = self.protocolo(captura)
             atual = (estado, protocolo)
             if protocolo is not None and estado is not None:
                 repeticoes = repeticoes + 1 if atual == anterior else 1
-                if repeticoes >= 3:
+                if repeticoes >= 2:
                     return estado, caixa, protocolo
             else:
                 repeticoes = 0
             anterior = atual
-            self.aguardar(.3)
+            restante = limite - time.monotonic()
+            if restante > 0:
+                self.aguardar(min(INTERVALO_LEITURA, restante))
         return None, None, None
 
     def esperar_desmarcado(self):
-        limite = time.monotonic() + 5
+        limite = time.monotonic() + TEMPO_CONFERENCIA
         while time.monotonic() < limite:
             self.contexto()
             if self.estado_sigilo()[0] is False:
                 return
-            self.aguardar(.2)
+            self.aguardar(INTERVALO_LEITURA)
         raise RuntimeError('A caixa não ficou desmarcada após o clique. Salvar não foi acionado.')
 
     def salvar(self, protocolo):
-        if self.protocolo() != protocolo or self.estado_sigilo()[0] is not False:
+        captura = self.pg.screenshot()
+        if self.protocolo(captura) != protocolo or self.estado_sigilo(captura)[0] is not False:
             raise RuntimeError('Os dados mudaram antes de salvar. Salvamento não acionado.')
-        self.clicar('salvar')
+        self.clicar('salvar', pausa=PAUSA_CLIQUE)
+        # Não há pausa longa fixa. Só aguarda se o SAJ ainda está salvando.
         limite = time.monotonic() + 15
         estavel = 0
         while time.monotonic() < limite:
             self.contexto()
-            botao = self.localizar('salvar', tempo=0, opcional=True)
-            if botao is None and self.protocolo() == protocolo:
+            captura = self.pg.screenshot()
+            botao = self.localizar_em_captura('salvar', captura)
+            if botao is None and self.protocolo(captura) == protocolo:
                 estavel += 1
-                if estavel >= 3:
+                if estavel >= 2:
                     return
             else:
                 estavel = 0
-            self.aguardar(.4)
+            self.aguardar(INTERVALO_LEITURA)
         raise RuntimeError('O botão Salvar não voltou ao estado inativo. Confira o resultado no SAJ.')
 
     def registrar(self, numero, identidade, resultado):
@@ -737,7 +785,12 @@ class Motor:
         self.log(f'Petição {numero}: {resultado}')
 
     def processar_item(self, numero, identidade):
-        estado, caixa, protocolo = self.esperar_dados()
+        inicio = time.monotonic()
+        limite = getattr(self, 'limite_conferencia', None)
+        restante = TEMPO_CONFERENCIA if limite is None else max(0, limite - inicio)
+        estado, caixa, protocolo = self.esperar_dados(tempo=restante)
+        self.limite_conferencia = None
+        self.log(f'Petição {numero}: conferência em {time.monotonic() - inicio:.3f} s.')
         if estado is None:
             self.nao_identificadas += 1
             resultado = 'Sigilo externo desabilitado ou não identificado — sem alteração'
@@ -752,15 +805,15 @@ class Motor:
                 px, py = self.ponto_peticao_selecionada()
                 ponto_peticao = (px - self.ancora.left, py - self.ancora.top)
             self.clicar_ponto(caixa.left + caixa.width // 2, caixa.top + caixa.height // 2)
-            self.aguardar(.3)
+            self.aguardar(PAUSA_CLIQUE)
             self.esperar_desmarcado()
             self.salvar(protocolo)
-            self.ancora = self.localizar('titulo', tempo=10)
             if getattr(self, 'arvore_nativa', None):
-                self.selecionar_item_nativo(identidade)
+                if self.linha() != identidade:
+                    self.selecionar_item_nativo(identidade)
             else:
                 self.clicar_ponto(self.ancora.left + ponto_peticao[0], self.ancora.top + ponto_peticao[1])
-            self.aguardar(.5)
+                self.aguardar(INTERVALO_LEITURA)
             if self.protocolo() != protocolo:
                 raise RuntimeError('O protocolo mudou após salvar. Confira a petição; a lista não será percorrida novamente.')
             self.log(f'Petição {numero}: salvamento concluído; reconferir o protocolo e a caixa na própria petição.')
@@ -776,7 +829,7 @@ class Motor:
         self.registrar(numero, identidade, resultado)
 
     def executar(self):
-        self.log('Início em 5 segundos. Deixe o processo aberto nos autos do SAJ.')
+        self.log('Início em 5 segundos. Conferência até 0,5 s; pausas de clique 0,25 s. A resposta do SAJ pode exigir espera para confirmar salvamento.')
         self.aguardar(5)
         self.ativar_saj()
         self.abrir_cadastro()
@@ -785,6 +838,7 @@ class Motor:
         if itens and not getattr(self, 'arvore_nativa', None):
             self.inicio_lista()
         for numero, item in enumerate(itens, 1):
+            self.limite_conferencia = time.monotonic() + TEMPO_CONFERENCIA
             if getattr(self, 'arvore_nativa', None):
                 self.selecionar_item_nativo(item)
             else:
@@ -793,7 +847,7 @@ class Motor:
             self.log(f'Conferir petição {numero}/{len(itens)} individualmente.')
             self.processar_item(numero, identidade)
         self.log('Conferência da lista concluída. Fechar o cadastro e atualizar os autos.')
-        self.clicar('fechar')
+        self.clicar('fechar', pausa=PAUSA_CLIQUE)
         limite = time.monotonic() + 10
         while self.localizar('titulo', tempo=0, opcional=True):
             if time.monotonic() >= limite:
@@ -802,7 +856,6 @@ class Motor:
         self.ancora = None
         self.conferir_autos()
         self.tecla('f5')
-        self.aguardar(2)
         self.log(f'Concluído: {self.conferidas} petições percorridas; {self.salvas} retiradas salvas; {self.nao_identificadas} sem estado identificado. F5 enviado. A Decisão não foi alterada.')
 
 

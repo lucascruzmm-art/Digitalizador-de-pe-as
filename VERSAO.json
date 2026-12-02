@@ -12,5 +12,7 @@
     "Desdobrar ordem de bloqueio",
     "Retirar sigilo: Petição",
     "Encerrar pendência: Todas"
-  ]
+  ],
+  "interface_aprovada_pelo_usuario": true,
+  "peticoes_fluxo_beta7_validado_pelo_usuario": true
 }

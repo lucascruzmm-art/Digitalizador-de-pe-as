@@ -44,16 +44,16 @@ for nome in ('verificar', 'contexto', 'log', 'aguardar', 'ativar_saj', 'abrir_ca
              'conferir_autos', 'tecla', 'registrar', 'esperar_desmarcado', 'salvar'):
     setattr(x, nome, Mock())
 x.protocolo = Mock(side_effect=lambda: 'PROTO' + str(state['caret']))
-x.esperar_dados = Mock(side_effect=lambda: (marcadas[state['caret']], NS(left=20, top=20, width=14, height=14), x.protocolo()))
+x.esperar_dados = Mock(side_effect=lambda **kw: (marcadas[state['caret']], NS(left=20, top=20, width=14, height=14), x.protocolo()))
 x.clicar_ponto = Mock(side_effect=lambda *a: marcadas.__setitem__(state['caret'], False))
-x.clicar = Mock(side_effect=lambda chave: state.__setitem__('closed', True))
+x.clicar = Mock(side_effect=lambda chave, **kw: state.__setitem__('closed', True))
 x.localizar = Mock(side_effect=lambda *a, **kw: None if state['closed'] else x.ancora)
 x.ponto_peticao_selecionada = Mock(side_effect=AssertionError('Modo nativo não depende da aparência da seleção'))
 x.executar()
 assert x.conferidas == 3 and x.salvas == 2
 assert [c.args for c in x.salvar.call_args_list] == [('PROTO200',), ('PROTO202',)]
 assert [c.args[0] for c in x.registrar.call_args_list] == [1, 2, 3]
-x.clicar.assert_called_once_with('fechar')
+x.clicar.assert_called_once_with('fechar', pausa=.25)
 x.tecla.assert_called_once_with('f5')
 
 # Sem árvore nativa, nomes iguais em posições diferentes não encerram a lista.
