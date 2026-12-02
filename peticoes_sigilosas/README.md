@@ -33,9 +33,9 @@ Este robô é independente dos três módulos auxiliares do integrado. Não prec
 
 ## Calibragem
 
-As imagens e coordenadas de calibragem desta janela foram capturadas na máquina do usuário e não foram enviadas ao chat. Por isso, o repositório contém a pasta de destino, mas não inventa imagens nem coordenadas.
+As oito imagens em `imagens_peticoes` e o arquivo `calibracao_peticoes.json` estão incluídos no GitHub, conforme ZIP enviado pelo usuário em 02/12/2026. Os arquivos foram preservados exatamente como recebidos. São a calibragem da máquina de origem, com suas posições, escala e aparência do SAJ.
 
-Se você já tem sua pasta `imagens_peticoes` e o arquivo `calibracao_peticoes.json`, mantenha ambos ao lado do script desta pasta. Não substitua suas calibragens por uma pasta vazia.
+Se essa é a mesma máquina/configuração em que a calibragem funcionou, mantenha esses arquivos juntos ao script para reaproveitá-los. Se já possui uma calibragem local diferente, faça uma cópia antes de substituir a pasta pelo ZIP do repositório. Em outra configuração de tela, pode ser necessário recalibrar.
 
 Se for uma instalação nova, use Calibrar. O programa cria as imagens e o JSON localmente. Capture o título e os demais itens pendentes mantendo a janela de cadastro na mesma posição e tamanho durante as capturas.
 

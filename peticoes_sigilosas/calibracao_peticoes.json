@@ -1,0 +1,128 @@
+{
+  "_captura_cadastro": [
+    4,
+    25,
+    48,
+    19
+  ],
+  "cadastro": [
+    4,
+    25,
+    48,
+    19
+  ],
+  "_captura_menu_peticoes": [
+    25,
+    185,
+    276,
+    15
+  ],
+  "menu_peticoes": [
+    25,
+    185,
+    276,
+    15
+  ],
+  "_base_titulo": [
+    577,
+    251,
+    319,
+    12
+  ],
+  "_captura_carregar_processo_atual": [
+    623,
+    274,
+    22,
+    16
+  ],
+  "carregar_processo_atual": [
+    46,
+    23,
+    22,
+    16
+  ],
+  "_captura_sigilo_marcado": [
+    921,
+    692,
+    97,
+    22
+  ],
+  "sigilo_marcado": [
+    344,
+    441,
+    97,
+    22
+  ],
+  "_captura_sigilo_desmarcado": [
+    922,
+    692,
+    99,
+    24
+  ],
+  "sigilo_desmarcado": [
+    345,
+    441,
+    99,
+    24
+  ],
+  "_captura_salvar": [
+    562,
+    849,
+    38,
+    21
+  ],
+  "salvar": [
+    -15,
+    598,
+    38,
+    21
+  ],
+  "_captura_fechar": [
+    664,
+    851,
+    42,
+    20
+  ],
+  "fechar": [
+    87,
+    600,
+    42,
+    20
+  ],
+  "_captura_autos_processo": [
+    565,
+    292,
+    88,
+    18
+  ],
+  "autos_processo": [
+    565,
+    292,
+    88,
+    18
+  ],
+  "_captura_lista": [
+    572,
+    354,
+    305,
+    431
+  ],
+  "lista": [
+    -5,
+    103,
+    305,
+    431
+  ],
+  "_captura_protocolo": [
+    923,
+    365,
+    117,
+    18
+  ],
+  "protocolo": [
+    346,
+    114,
+    117,
+    18
+  ]
+}

@@ -11,5 +11,8 @@
     "clique_sigilo": 0.25,
     "clique_salvar": 0.25,
     "clique_fechar": 0.25
-  }
+  },
+  "calibracao_incluida": true,
+  "calibracao_recebida_em": "2026-12-02",
+  "imagens_calibradas": 8
 }
