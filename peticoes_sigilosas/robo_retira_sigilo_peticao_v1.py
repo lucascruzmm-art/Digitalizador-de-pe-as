@@ -14,7 +14,7 @@ BASE = Path(__file__).resolve().parent
 IMAGENS = BASE / 'imagens_peticoes'
 LAYOUT = BASE / 'calibracao_peticoes.json'
 HISTORICO = BASE / 'historico_sigilo_peticoes.csv'
-TITULO = 'SAJ — Retira sigilo de petição — Beta 10'
+TITULO = 'SAJ — Retira sigilo de petição — Beta 11'
 MAX_ITENS = 1000
 TEMPO_CONFERENCIA = .5
 PAUSA_CLIQUE = .25
@@ -30,7 +30,7 @@ IMAGENS_ALVOS = {
     'fechar': 'Fechar no rodapé do cadastro',
 }
 AREAS_ALVOS = {
-    'autos_processo': 'LEGADO/OPCIONAL: área do campo dos autos; não é usada na conferência da Beta 10',
+    'autos_processo': 'LEGADO/OPCIONAL: área do campo dos autos; não é usada na conferência da Beta 11',
     'lista': 'PAINEL ESQUERDO DO CADASTRO: processo + petições + espaço vazio; sem título e barras (não é a lista de documentos dos autos)',
     'protocolo': 'CAIXA Nº do protocolo à direita: somente o interior preenchido (ex.: WEFM...), com uma petição selecionada',
 }
@@ -235,7 +235,6 @@ class Motor:
         self.modo_identidade = None
         self.rotulos_iniciais = None
         self.referencias = {}
-        self.limite_conferencia = None
         self.salvas = self.conferidas = self.nao_identificadas = 0
 
     def verificar(self):
@@ -626,14 +625,16 @@ class Motor:
         self.mensagem_arvore(0x1114, 0, item)  # TVM_ENSUREVISIBLE
         self.mensagem_arvore(0x110B, 9, item)  # TVM_SELECTITEM / TVGN_CARET
         limite = time.monotonic() + TEMPO_CONFERENCIA
-        orcamento = getattr(self, 'limite_conferencia', None)
-        if orcamento is not None:
-            limite = min(limite, orcamento)
-        while time.monotonic() < limite:
+        # SendMessage aguarda o SAJ: seu tempo não consome a confirmação.
+        # Sempre ler o caret após a seleção, mesmo com resposta lenta do SAJ.
+        while True:
             if self.mensagem_arvore(0x110A, 9, 0) == item:
                 self.aguardar(min(estabilizar, max(0, limite - time.monotonic())))
                 return
-            self.aguardar(INTERVALO_LEITURA)
+            restante = limite - time.monotonic()
+            if restante <= 0:
+                break
+            self.aguardar(min(INTERVALO_LEITURA, restante))
         raise RuntimeError('O Windows não confirmou a seleção da petição solicitada.')
 
     def estado_linha_visual(self):
@@ -817,10 +818,8 @@ class Motor:
         if not getattr(self, 'processo_confirmado', False):
             raise RuntimeError('O processo ainda não foi conferido na raiz do cadastro. Nenhum sigilo foi alterado.')
         inicio = time.monotonic()
-        limite = getattr(self, 'limite_conferencia', None)
-        restante = TEMPO_CONFERENCIA if limite is None else max(0, limite - inicio)
-        estado, caixa, protocolo = self.esperar_dados(tempo=restante)
-        self.limite_conferencia = None
+        # A conferência começa depois da seleção confirmada; não herda prazo vencido.
+        estado, caixa, protocolo = self.esperar_dados(tempo=TEMPO_CONFERENCIA)
         self.log(f'Petição {numero}: conferência em {time.monotonic() - inicio:.3f} s.')
         if estado is None:
             self.nao_identificadas += 1
@@ -858,16 +857,15 @@ class Motor:
         self.registrar(numero, identidade, resultado)
 
     def executar(self):
-        self.log('Início em 5 segundos. Conferência até 0,5 s; pausas de clique 0,25 s. A resposta do SAJ pode exigir espera para confirmar salvamento.')
+        self.log('Início em 5 segundos. Conferência até 0,5 s após confirmar a seleção; pausas de clique 0,25 s. A resposta do SAJ pode acrescentar tempo à seleção e ao salvamento.')
         self.aguardar(5)
         self.ativar_saj()
         self.abrir_cadastro()
         itens = self.inventario()
-        self.log(f'{len(itens)} petição(ões) identificada(s). A lista não será refeita após cada salvamento.')
+        self.log(f'{len(itens)} petição(ões) identificada(s). A sequência será mantida; os identificadores serão atualizados após salvar.')
         if itens and not getattr(self, 'arvore_nativa', None):
             self.inicio_lista()
         for numero, item in enumerate(itens, 1):
-            self.limite_conferencia = time.monotonic() + TEMPO_CONFERENCIA
             if getattr(self, 'arvore_nativa', None):
                 self.selecionar_item_nativo(item)
             else:

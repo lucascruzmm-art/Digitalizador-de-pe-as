@@ -1,20 +1,22 @@
-# Retira sigilo de petição — Beta 10
+# Retira sigilo de petição — Beta 11
 
 Robô avulso em desenvolvimento. Será incorporado como função do robô integrado após validação. Não altera o funcionamento do integrado.
 
 ## Situação
 
-A Beta 9 ainda podia parar antes do cadastro ao tentar ler o número dos autos em coordenadas antigas de calibragem. A Beta 10 elimina essa leitura por posição fixa.
+A Beta 11 corrige o prazo compartilhado que podia interromper na primeira petição mesmo com a linha já selecionada. A confirmação é lida após a resposta nativa do SAJ, com prazo próprio. Cada conferência de sigilo recebe seu próprio prazo de 0,5 s; permanece o bloqueio se o Windows realmente não confirmar a linha. Mantém a atualização dos identificadores após salvar, os mesmos arquivos de calibração e as pausas de clique de 0,25 s. Ainda requer validação no SAJ.
+
+A Beta 9 ainda podia parar antes do cadastro ao tentar ler o número dos autos em coordenadas antigas de calibragem. A Beta 10 eliminou essa leitura por posição fixa; a Beta 11 mantém essa correção.
 
 O início agora identifica a janela nativa do SAJ, abre o cadastro e carrega o processo pela seta. Antes de alterar qualquer petição, lê e confere o número CNJ completo na raiz da árvore do cadastro. Se o número divergir do informado ou não puder ser lido por completo, bloqueia as alterações. Não copia nem digita no campo do processo dos autos. A área antiga `autos_processo` deixa de ser obrigatória e não aparece mais na calibragem.
 
 Mantém a navegação por código de cada petição, os nomes repetidos, a retomada após salvar e os tempos rápidos. A raiz também é conferida quando a árvore é relida depois de salvar.
 
-Testes simulados cobrem início sem coordenadas, janela de navegador com SAJ no título, múltiplas instâncias, carregamento da raiz e processo divergente. A leitura do CNJ completo também foi conferida em uma árvore SysTreeView32 de teste em Windows/Wine. Ainda falta validar esta revisão no SAJ.
+Testes simulados cobrem seleção síncrona de 0,8 s, prazo independente para a leitura do sigilo, bloqueio de caret divergente, retomada de dez petições após salvar e início sem coordenadas, janela de navegador com SAJ no título, múltiplas instâncias, carregamento da raiz e processo divergente. A leitura do CNJ completo também foi conferida em uma árvore SysTreeView32 de teste em Windows/Wine. Ainda falta validar esta revisão no SAJ.
 
 ## Tempos mantidos da Beta 8
 
-- Orçamento de conferência de até 0,5 segundo por petição, incluindo o tempo de seleção no percurso. Caixa desabilitada ou não identificada continua sendo uma condição normal sem alteração.
+- Orçamento de conferência de até 0,5 segundo por petição, após a seleção confirmada; o tempo de resposta nativa do SAJ não consome esse prazo. Caixa desabilitada ou não identificada continua sendo uma condição normal sem alteração.
 - Pausa após desmarcar Sigilo externo: 0,25 segundo.
 - Pausa após clicar em Salvar: 0,25 segundo.
 - Pausa após clicar em Fechar: 0,25 segundo.
@@ -47,7 +49,7 @@ Se for uma instalação nova, use Calibrar. O programa cria as imagens e o JSON 
 
 Imagens: Cadastro; menu Petições Intermediárias e Incidentes Processuais; título do cadastro; seta de retorno ao lado de Processo; Sigilo externo marcado/habilitado; Sigilo externo desmarcado/habilitado; Salvar habilitado; Fechar.
 
-Áreas obrigatórias: interior inteiro do painel esquerdo de petições no cadastro; interior do campo Nº do protocolo com uma petição selecionada. A antiga área do processo nos autos é ignorada na Beta 10; não é necessário capturá-la novamente.
+Áreas obrigatórias: interior inteiro do painel esquerdo de petições no cadastro; interior do campo Nº do protocolo com uma petição selecionada. A antiga área do processo nos autos é ignorada na Beta 11; não é necessário capturá-la novamente.
 
 A área da lista é a do **cadastro de petições**, não a árvore Documentos dos autos. A área do protocolo serve para comparar os dados, não para procurar o mesmo número de protocolo em todas as petições.
 
