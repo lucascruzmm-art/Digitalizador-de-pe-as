@@ -1,6 +1,10 @@
-# Integração de Retirar sigilo/Petição — versão 1.3
+# Integração de Retirar sigilo/Petição — versão 1.3.1
 
 A Beta 14 avulsa foi aprovada pelo usuário. A adaptação ao integrado está implementada e aguarda validação no SAJ.
+
+## Confirmação dos autos 1.3.1
+
+Pesquisa e abertura com F12 foram validadas pelo usuário. A revisão 1.3.1 corrige a confirmação que impedia a etapa seguinte: se título nativo/rótulo PNG não coincidirem, lê a página visível e o CNJ completo por OCR local, identifica seu contêiner pelo campo real e guarda o rótulo relativo para as demais linhas. Não repete a pesquisa/F12 e não altera a Beta 14. A nova confirmação ainda está em validação no SAJ.
 
 ## Navegação 1.3
 

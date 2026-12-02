@@ -1,6 +1,18 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.1
 
 Código completo do robô integrado, com os módulos auxiliares, 55 imagens gerais e a calibração aprovada de petições.
+
+## Correção 1.3.1 — confirmar os autos já abertos pelo F12
+
+O usuário confirmou que a pesquisa e o F12 abriram os autos. A versão 1.3 parava porque a confirmação dependia do título nativo da janela e da imagem antiga do rótulo Processo.
+
+A versão 1.3.1 mantém a consulta e acrescenta uma confirmação visual local: identifica Visualização de Autos (ou suas abas próprias), confere o número completo do processo na tela e encontra o contêiner real a partir do campo Processo. Uma legenda pequena não é tratada como a janela inteira. Usa o OCR local do Windows já empregado na lista virtual; não há nova biblioteca nem novas imagens.
+
+O rótulo do campo é aprendido na fonte/tamanho atuais e guardado relativamente à página confirmada. As próximas linhas continuam usando essa mesma página, Limpar e o próximo número, sem nova pesquisa/F12/OCR da tela. Caso a página seja fechada ou encoberta, não procura um campo parecido em outra tela para digitar.
+
+Após confirmar os autos, prossegue para Peças sigilosas e as ações marcadas. O erro de reconhecimento não é mais descrito como falha do F12. Imagens, calibrações, Beta 14 e demais módulos foram preservados. Substitua somente `robosisbajud_integrado_5func_v1.PY`.
+
+O teste simula a tela aberta sem título nativo nem rótulo PNG coincidente, confirma o CNJ e o contêiner MDI/comum, reutiliza o campo e verifica a passagem às petições. A confirmação visual nova ainda precisa ser validada no SAJ.
 
 ## Navegação da versão 1.3 — Fluxo somente na primeira consulta dos autos
 
@@ -157,6 +169,7 @@ py -3.15 tests/test_filtro_arvore_windows.py
 py -3.15 tests/test_virtual_e_pendencias.py
 py -3.15 tests/test_atualizacao_apos_peticoes.py
 py -3.15 tests/test_rotas_fluxo_autos.py
+py -3.15 tests/test_reconhecimento_autos.py
 ```
 
 Os testes simulam as interações; não abrem nem alteram processos no SAJ. O teste do texto cobre leitura direta sem Ctrl+C, STATUS completo com acentos/múltiplas linhas, alternativa Ctrl+Insert, avanço para Salvar/Fechar/Nova pesquisa e bloqueio de texto truncado.

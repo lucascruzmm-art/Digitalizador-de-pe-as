@@ -9,7 +9,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.1'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -332,6 +332,35 @@ def nomes_filhos_sigilosos(linhas, grupo_x, grupo_y, altura_grupo):
     return nomes
 
 
+def reconhecer_autos_visiveis(linhas, processo, origem=(0, 80)):
+    """Prova visual da página e do CNJ; rótulo ajustado à fonte real da máquina."""
+    titulos = [l for l in linhas if 'VISUALIZACAO DE AUTOS' in principal.normalizar(l['text']) and l['top'] < 100]
+    contexto = ' '.join(principal.normalizar(l['text']) for l in linhas)
+    if not titulos and not ('DOCUMENTOS' in contexto and 'VISUALIZACAO DO PROCESSO' in contexto):
+        return None
+    esperado = principal.digitos(processo)
+    if not any(esperado in principal.digitos(l['text']) for l in linhas):
+        # O OCR pode separar as três caixas do número em linhas da mesma altura.
+        conferido = False
+        for linha in linhas:
+            faixa = sorted((l for l in linhas if abs(l['top'] - linha['top']) <= 4), key=lambda l:l['left'])
+            if esperado in principal.digitos(' '.join(l['text'] for l in faixa)):
+                conferido = True
+                break
+        if not conferido:
+            return None
+    rotulos = [l for l in linhas if re.match(r'^PROCESSO(?:\b|:)', principal.normalizar(l['text']))
+               and l['left'] < 160 and 20 <= l['top'] <= 130]
+    if len(rotulos) != 1:
+        return None
+    from pyscreeze import Box
+    l = rotulos[0]
+    # Não incluir Outro nº quando o OCR agrupar rótulos na mesma linha.
+    largura = min(l['width'], max(25, l['height'] * 4))
+    return Box(int(origem[0] + l['left']), int(origem[1] + l['top']),
+               int(largura), max(8, int(l['height'])))
+
+
 class EntradaPeticoes:
     """Pausas locais por chamada, sem alterar pg.PAUSE dos demais motores."""
     SEM_PAUSA = {'click', 'press', 'hotkey', 'keyDown', 'keyUp', 'moveTo', 'write', 'typewrite'}
@@ -422,6 +451,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.grupo_apos_peticoes = None
         self.autos_iniciados = False
         self.autos_hwnd = None
+        self.autos_rotulo_relativo = None
 
     def conferir_foco_codigo(self, caixa, hwnd):
         import win32gui
@@ -578,6 +608,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.tela_atual = 'desconhecida'
         self.autos_iniciados = False
         self.autos_hwnd = None
+        self.autos_rotulo_relativo = None
         return super().executar(tarefas, self.acoes_integradas, False)
 
     def abrir_digitalizacao(self):
@@ -628,6 +659,86 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.observador.garantir_pesquisar()
         self.tela_atual = 'fluxo'
 
+    def memorizar_autos(self, hwnd, rotulo):
+        import win32gui
+        esquerda, topo, direita, baixo = win32gui.GetWindowRect(hwnd)
+        self.autos_hwnd = int(hwnd)
+        self.autos_rotulo_relativo = (int(rotulo.left - esquerda), int(rotulo.top - topo), int(rotulo.width), int(rotulo.height))
+        self.autos_iniciados = True
+        self.tela_atual = 'autos'
+
+    def localizar_rotulo_processo(self, tempo=20, opcional=False):
+        import win32gui
+        from pyscreeze import Box
+        relativo = getattr(self, 'autos_rotulo_relativo', None)
+        hwnd = getattr(self, 'autos_hwnd', None)
+        if (getattr(self, 'tela_atual', '') in ('autos', 'abrindo_autos', 'cadastro_peticoes', 'verificando_peticoes')
+                and relativo is not None):
+            if not hwnd or not win32gui.IsWindow(hwnd):
+                raise RuntimeError('A página de autos confirmada foi fechada. Nenhum número foi digitado em outra tela.')
+            esquerda, topo, direita, baixo = win32gui.GetWindowRect(hwnd)
+            x,y,w,h = relativo
+            caixa = Box(int(esquerda+x), int(topo+y), w,h)
+            ponto = (int(caixa.left+caixa.width//2), int(caixa.top+caixa.height//2))
+            sobre = win32gui.WindowFromPoint(ponto)
+            if (sobre == hwnd or win32gui.IsChild(hwnd,sobre)) and self.saj_disponivel(caixa):
+                return caixa
+            if opcional:
+                return None
+            raise RuntimeError('A página de autos confirmada não está disponível em primeiro plano. Nenhum número foi digitado em outra tela.')
+        return super().localizar_rotulo_processo(tempo=tempo, opcional=opcional)
+
+    def reconhecer_autos_na_tela(self, registro):
+        import win32gui
+        import win32process
+        self.verificar()
+        largura, altura = self.pg.size()
+        regiao = (0, 80, min(600, largura), min(300, altura-80))
+        linhas = ler_arvore_com_ocr_windows(self.pg.screenshot(region=regiao), self.verificar)
+        rotulo = reconhecer_autos_visiveis(linhas, registro['processo'], regiao[:2])
+        if rotulo is None:
+            return None
+        ponto = (int(rotulo.left + rotulo.width//2), int(rotulo.top+rotulo.height+max(8,round(rotulo.height*.65))))
+        campo = win32gui.WindowFromPoint(ponto)
+        ativo = win32gui.GetForegroundWindow()
+        if (not campo or not ativo or win32process.GetWindowThreadProcessId(campo)[1] != win32process.GetWindowThreadProcessId(ativo)[1]
+                or win32gui.GetAncestor(campo,2) != win32gui.GetAncestor(ativo,2)):
+            raise RuntimeError('O campo lido na tela não pertence ao SAJ ativo. Nenhuma ação nos documentos foi iniciada.')
+        # Procurar o contêiner MDI a partir do campo real, não de um rótulo de título.
+        raiz = win32gui.GetAncestor(campo,2)
+        hwnd, vistos = campo, set()
+        while hwnd and hwnd != raiz and hwnd not in vistos:
+            vistos.add(hwnd)
+            pai = win32gui.GetParent(hwnd)
+            ex = win32gui.GetWindowLong(hwnd,-20)
+            if ex & 0x40 or (pai and 'MDICLIENT' in win32gui.GetClassName(pai).upper()):
+                if not (hwnd == campo or win32gui.IsChild(hwnd,campo)):
+                    break
+                self.log('Visualização de Autos e número completo conferidos pela tela; contêiner da página identificado pelo campo Processo.')
+                return int(hwnd), rotulo
+            hwnd = pai
+        titulos = [l for l in linhas if 'VISUALIZACAO DE AUTOS' in principal.normalizar(l['text']) and l['top'] < 100]
+        if titulos:
+            t = titulos[0]
+            legenda = win32gui.WindowFromPoint((int(regiao[0]+t['left']+t['width']//2),
+                                              int(regiao[1]+t['top']+t['height']//2)))
+            hwnd, vistos = campo, set()
+            while hwnd and hwnd != raiz and hwnd not in vistos:
+                vistos.add(hwnd)
+                if hwnd == legenda or win32gui.IsChild(hwnd,legenda):
+                    e,t,d,b = win32gui.GetWindowRect(hwnd)
+                    if d-e >= 300 and b-t >= 150:
+                        self.log('Página dos autos confirmada pelo contêiner comum do título visível e do campo Processo.')
+                        return int(hwnd), rotulo
+                hwnd = win32gui.GetParent(hwnd)
+        # Janela independente também é aceita quando o campo e o título visível pertencem a ela.
+        if raiz and (raiz == campo or win32gui.IsChild(raiz,campo)):
+            nome = principal.normalizar(win32gui.GetWindowText(raiz))
+            if nome.startswith('VISUALIZACAO DE AUTOS'):
+                self.log('Visualização de Autos independente conferida pela tela e pelo número completo.')
+                return int(raiz), rotulo
+        raise RuntimeError('Os autos estão visíveis, mas seu contêiner não pôde ser confirmado. Nenhuma ação nos documentos foi iniciada.')
+
     def localizar_janela_autos(self):
         import os
         import win32gui
@@ -646,7 +757,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
             if (win32gui.IsWindowVisible(hwnd)
                     and win32process.GetWindowThreadProcessId(hwnd)[1] == pid
                     and principal.normalizar(win32gui.GetWindowText(hwnd)).startswith('VISUALIZACAO DE AUTOS')):
-                candidatos.add(int(hwnd))
+                e,t,d,b = win32gui.GetWindowRect(hwnd)
+                if d-e >= 300 and b-t >= 150:
+                    candidatos.add(int(hwnd))  # Não confundir um TLabel do cabeçalho com a janela inteira.
         def principal_saj(hwnd, extra):
             if win32process.GetWindowThreadProcessId(hwnd)[1] == pid:
                 examinar(hwnd, None)
@@ -705,13 +818,15 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     ponto = (int(rotulo.left + rotulo.width // 2), int(rotulo.top + rotulo.height // 2))
                     sobre = win32gui.WindowFromPoint(ponto)
                     if sobre == hwnd or win32gui.IsChild(hwnd, sobre):
-                        self.autos_hwnd = hwnd
-                        self.autos_iniciados = True
-                        self.tela_atual = 'autos'
+                        self.memorizar_autos(hwnd, rotulo)
                         break
+            visual = self.reconhecer_autos_na_tela(registro)
+            if visual is not None:
+                self.memorizar_autos(*visual)
+                break
             self.aguardar(.1)
         else:
-            raise RuntimeError('O F12 não apresentou a página de Visualização de Autos do processo. Nenhuma ação nos documentos foi iniciada.')
+            raise RuntimeError('Não foi possível confirmar a página dos autos e o número após F12. A tela pode já estar aberta; nenhuma ação nos documentos foi iniciada.')
         if 'transicao' in self.acoes_integradas and 'transicao' not in self.concluidas:
             while not self.pendencias_vistas and time.monotonic() < limite_pendencias:
                 self.verificar()
@@ -1381,7 +1496,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.1', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
