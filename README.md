@@ -2,15 +2,28 @@
 
 Código completo do robô integrado, com os três módulos auxiliares e 55 imagens de calibragem.
 
-## Funções
+## Ações da interface
 
-1. Encerrar pendência de transição de fila.
-2. Juntar PDF.
-3. Retirar sigilo da Decisão.
-4. Liberar peças.
-5. Mudar observação.
+1. **Desdobrar ordem de bloqueio** — opção preparada para desenvolvimento posterior.
+2. **Encerrar pendência** — subseções **Transição de Fila** e **Todas**.
+3. **Juntar PDF**.
+4. **Retirar sigilo** — subseções **Petição** e **Decisão**.
+5. **Liberar peças**.
+6. **Mudar observação**.
 
-Permite editar STATUS e Código na tabela e exportar o relatório em Excel ou CSV.
+Nos grupos Encerrar pendência e Retirar sigilo, clicar no quadrado principal marca os dois filhos; clicar novamente desmarca os dois. Os filhos podem ser escolhidos individualmente. Se apenas um filho estiver marcado, o quadrado principal assume estado parcial; clicar nele marca ambos.
+
+Desdobrar ordem de bloqueio, Retirar sigilo/Petição e Encerrar pendência/Todas estão identificados como **em preparação**. Podem ser selecionados na interface, mas Conferir/Iniciar informa que ainda não possuem execução disponível no integrado. Não são substituídos silenciosamente pela rotina da Decisão ou da Transição de Fila. Para executar as rotinas existentes, selecione somente as opções disponíveis.
+
+O robô de petições segue separado na pasta `peticoes_sigilosas`, em validação antes de sua incorporação. A opção Todas de encerramento e a função Desdobrar serão implementadas posteriormente.
+
+A interface mantém a edição de STATUS e Código na tabela e a exportação de relatório em Excel ou CSV.
+
+## Atualização da interface — 02/12/2026
+
+A interface foi reorganizada com seis ações, subseções e seleção conjunta ou individual. A lateral permanece compacta. A alteração está no arquivo `robosisbajud_integrado_5func_v1.PY`; os três módulos auxiliares e as rotinas de execução foram preservados.
+
+Foi testada a janela com Python Windows em Wine: cliques nos pais/filhos, seleção parcial, bloqueio de opções ainda sem implementação e bloqueio dos controles durante a execução. Esse teste de interface não executa ações no SAJ.
 
 ## Atualizações — 01/12/2026
 
@@ -71,6 +84,7 @@ Para repetir o teste, com as bibliotecas instaladas:
 ```bat
 py -3.15 tests/test_consulta_observacao.py
 py -3.15 tests/test_texto_observacao.py
+py -3.15 tests/test_interface_acoes.py
 ```
 
 Os testes simulam as interações; não abrem nem alteram processos no SAJ. O teste do texto cobre leitura direta sem Ctrl+C, STATUS completo com acentos/múltiplas linhas, alternativa Ctrl+Insert, avanço para Salvar/Fechar/Nova pesquisa e bloqueio de texto truncado.

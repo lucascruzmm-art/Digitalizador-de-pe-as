@@ -130,7 +130,7 @@ principal.HISTORICO_ANTERIOR = BASE / 'historico_saj.csv'
 observacao.ParadaSolicitada = principal.ParadaSolicitada
 transicao.ParadaSolicitada = principal.ParadaSolicitada
 principal.ACOES = ACOES
-principal.NOMES_ACOES = {'transicao': 'Encerrar pendência de transição de fila', 'juntada': 'Juntar PDF', 'sigilo': 'Retirar sigilo da Decisão', 'liberacao': 'Liberar peças', 'observacao': 'Mudar observação'}
+principal.NOMES_ACOES = {'transicao': 'Encerrar pendência', 'juntada': 'Juntar PDF', 'sigilo': 'Retirar sigilo', 'liberacao': 'Liberar peças', 'observacao': 'Mudar observação'}
 principal.ALVOS.update(observacao.ALVOS)
 principal.ALVOS.update(NAVEGACAO)
 principal.ALVOS.update(transicao.ALVOS)
@@ -138,7 +138,7 @@ principal.ALVOS.update(transicao.ALVOS)
 def normalizar_acoes(acoes):
     escolhidas = set(acoes or ())
     if not escolhidas or escolhidas - set(ACOES):
-        raise ValueError('Marque pelo menos uma das cinco funções.')
+        raise ValueError('Marque pelo menos uma ação disponível.')
     return tuple((acao for acao in ACOES if acao in escolhidas))
 principal.normalizar_acoes = normalizar_acoes
 
@@ -592,6 +592,7 @@ class AplicativoVersao11(AplicativoIntegrado):
         self.status_manuais = {}
         super().__init__(root)
         self.compactar_lateral()
+        self.organizar_acoes_interface()
         self.tabela.column('status', width=150)
         self.tabela.bind('<Double-1>', self.editar_celula)
         self.tabela.bind('<F2>', lambda evento: self.editar_status())
@@ -600,6 +601,123 @@ class AplicativoVersao11(AplicativoIntegrado):
         self.btn_exportar.pack(side='right')
         self.evento('log', 'Proteção sem Ctrl+A carregada: ' + str(sum(mod._atalhos_substituidos for mod in (principal, observacao, transicao))) + ' chamadas substituídas nos módulos de base.')
         self.evento('log', 'STATUS: dois cliques na célula ou F2. Enter ou Tab salva; Esc cancela. A planilha original não é modificada.')
+
+    def organizar_acoes_interface(self):
+        ttk = principal.ttk
+        variaveis = {str(var) for var in self.acoes_vars.values()}
+        antigas = []
+        for widget in visitar_widgets(self.root):
+            if isinstance(widget, ttk.Checkbutton) and str(widget.cget('variable')) in variaveis:
+                antigas.append(widget)
+        if len(antigas) != len(ACOES):
+            raise RuntimeError('Não foi possível organizar as ações da interface.')
+        quadro = ttk.Frame(antigas[0].master)
+        quadro.pack(fill='x', before=antigas[0])
+        for widget in antigas:
+            if widget in self.controles:
+                self.controles.remove(widget)
+            widget.destroy()
+
+        self.desdobrar_var = tk.BooleanVar(master=self.root, value=False)
+        self.subopcoes_vars = {
+            'transicao': {
+                'transicao_fila': tk.BooleanVar(master=self.root, value=self.acoes_vars['transicao'].get()),
+                'todas': tk.BooleanVar(master=self.root, value=False),
+            },
+            'sigilo': {
+                'peticao': tk.BooleanVar(master=self.root, value=False),
+                'decisao': tk.BooleanVar(master=self.root, value=self.acoes_vars['sigilo'].get()),
+            },
+        }
+        self.grupos_vars = {grupo: tk.IntVar(master=self.root, value=0) for grupo in self.subopcoes_vars}
+        self.grupos_caixas = {}
+        self.caixas_acoes_interface = {}
+
+        def caixa(pai, texto, variavel, comando, chave, horizontal=False):
+            widget = ttk.Checkbutton(pai, text=texto, variable=variavel,
+                                     command=comando, style='Compact.TCheckbutton')
+            if horizontal:
+                widget.pack(side='left', padx=(0, 10))
+            else:
+                widget.pack(anchor='w', pady=1)
+            self.controles.append(widget)
+            self.caixas_acoes_interface[chave] = widget
+            return widget
+
+        caixa(quadro, '1. Desdobrar ordem de bloqueio', self.desdobrar_var,
+              self.atualizar_opcoes, 'desdobrar')
+        for numero, acao in ((2, 'transicao'), (3, 'juntada'), (4, 'sigilo'),
+                             (5, 'liberacao'), (6, 'observacao')):
+            if acao not in self.subopcoes_vars:
+                caixa(quadro, str(numero) + '. ' + principal.NOMES_ACOES[acao],
+                      self.acoes_vars[acao], self.atualizar_opcoes, acao)
+                continue
+            pai = caixa(quadro, str(numero) + '. ' + principal.NOMES_ACOES[acao],
+                        self.grupos_vars[acao], lambda g=acao: self.alternar_grupo(g), acao)
+            self.grupos_caixas[acao] = pai
+            filhos = ttk.Frame(quadro)
+            filhos.pack(fill='x', padx=(20, 0), pady=(0, 2))
+            descricoes = (('transicao_fila', 'Transição de Fila'), ('todas', 'Todas')) if acao == 'transicao' else (('peticao', 'Petição'), ('decisao', 'Decisão'))
+            for chave, texto in descricoes:
+                caixa(filhos, texto, self.subopcoes_vars[acao][chave],
+                      lambda g=acao: self.alterar_subopcao(g), chave, horizontal=True)
+            self.sincronizar_grupo(acao)
+        ttk.Label(quadro, text='Em preparação: Desdobrar, Petição e Todas.',
+                  wraplength=265, font=('Tahoma', 8)).pack(anchor='w', pady=(2, 3))
+        self.atualizar_opcoes()
+
+    def sincronizar_grupo(self, grupo):
+        filhos = self.subopcoes_vars[grupo]
+        marcados = sum(bool(var.get()) for var in filhos.values())
+        estado = 0 if marcados == 0 else 1 if marcados == len(filhos) else 2
+        self.grupos_vars[grupo].set(estado)
+        self.refletir_estado_grupo(grupo)
+        self.root.after_idle(lambda g=grupo: self.refletir_estado_grupo(g))
+        # Apenas as rotinas já implementadas são encaminhadas ao motor.
+        chave = 'decisao' if grupo == 'sigilo' else 'transicao_fila'
+        self.acoes_vars[grupo].set(bool(filhos[chave].get()))
+
+    def refletir_estado_grupo(self, grupo):
+        estado = self.grupos_vars[grupo].get()
+        flags = ['!selected', 'alternate'] if estado == 2 else ['selected', '!alternate'] if estado == 1 else ['!selected', '!alternate']
+        self.grupos_caixas[grupo].state(flags)
+
+    def alternar_grupo(self, grupo):
+        filhos = self.subopcoes_vars[grupo]
+        marcar = not all(var.get() for var in filhos.values())
+        for var in filhos.values():
+            var.set(marcar)
+        self.sincronizar_grupo(grupo)
+        self.atualizar_opcoes()
+
+    def alterar_subopcao(self, grupo):
+        self.sincronizar_grupo(grupo)
+        self.atualizar_opcoes()
+
+    def validar_acoes_disponiveis(self):
+        if not hasattr(self, 'subopcoes_vars'):
+            return
+        pendentes = []
+        if self.desdobrar_var.get():
+            pendentes.append('Desdobrar ordem de bloqueio')
+        if self.subopcoes_vars['sigilo']['peticao'].get():
+            pendentes.append('Retirar sigilo: Petição')
+        if self.subopcoes_vars['transicao']['todas'].get():
+            pendentes.append('Encerrar pendência: Todas')
+        if pendentes:
+            raise ValueError('Estas opções estão preparadas na interface e ainda não estão disponíveis para execução no integrado:\n\n'
+                             + '\n'.join(pendentes)
+                             + '\n\nDesmarque-as para executar as funções disponíveis.')
+
+    def iniciar(self, lote):
+        if self.executando:
+            return
+        try:
+            self.validar_acoes_disponiveis()
+        except ValueError as exc:
+            principal.messagebox.showinfo('Opções em preparação', str(exc), parent=self.root)
+            return
+        return super().iniciar(lote)
 
     def compactar_lateral(self):
         ttk = principal.ttk
@@ -648,6 +766,11 @@ class AplicativoVersao11(AplicativoIntegrado):
 
     def conferir(self):
         if self.executando:
+            return
+        try:
+            self.validar_acoes_disponiveis()
+        except ValueError as exc:
+            principal.messagebox.showinfo('Opções em preparação', str(exc), parent=self.root)
             return
         try:
             caminho = str(Path(self.planilha.get()).resolve())

@@ -1,11 +1,16 @@
 {
   "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.1",
-  "data": "2026-12-01",
-  "revisao": "observacao_leitura_direta_texto",
-  "situacao": "salvamento_observacao_em_validacao_no_SAJ",
+  "data": "2026-12-02",
+  "revisao": "interface_seis_acoes_com_subopcoes",
+  "situacao": "interface_atualizada_opcoes_futuras_em_preparacao",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 55,
   "peticoes_avulso_integrado": false,
   "juntada_validada_pelo_usuario": true,
-  "selecao_observacao_validada_pelo_usuario": true
+  "selecao_observacao_validada_pelo_usuario": true,
+  "opcoes_em_preparacao": [
+    "Desdobrar ordem de bloqueio",
+    "Retirar sigilo: Petição",
+    "Encerrar pendência: Todas"
+  ]
 }
