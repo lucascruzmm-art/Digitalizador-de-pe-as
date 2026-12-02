@@ -1,33 +1,27 @@
-# Integração prevista para Retirar sigilo/Petição
+# Integração de Retirar sigilo/Petição — versão 1.2
 
-A integração será uma etapa da execução do mesmo processo, alimentada pela mesma linha da planilha do integrado. Não haverá outra planilha, nova digitação do número ou janela avulsa. O formulário avulso serve para desenvolver e validar a rotina.
+A Beta 14 avulsa foi aprovada pelo usuário. A adaptação ao integrado está implementada e aguarda validação no SAJ.
 
-## Sequência por processo
+## Entrada e sequência
 
-O integrado lê a linha da planilha, carrega o processo e executa as ações marcadas nessa ordem:
+A mesma linha da planilha fornece Processo para todas as funções. O integrado carrega o número na Digitalização e executa, quando marcadas: Encerrar pendência/Transição → Juntar PDF → Petições → Decisão → Liberar peças → Mudar observação. Só então segue à próxima linha. Petição e Decisão são escolhas independentes. Desdobrar e Encerrar pendência/Todas permanecem indisponíveis.
 
-1. Desdobrar ordem de bloqueio, quando a função estiver implementada.
-2. Encerrar pendência, na modalidade selecionada e implementada.
-3. Juntar PDF.
-4. Retirar sigilo das petições.
-5. Retirar sigilo da decisão.
-6. Liberar peças.
-7. Mudar observação usando o STATUS da mesma linha.
+## Verificação antes de abrir Cadastro
 
-Só então segue para a próxima linha/processo. As etapas não selecionadas são ignoradas. Petições precedem a decisão quando ambas as opções estiverem marcadas.
+O integrado lê nativamente o grupo Peças sigilosas da árvore superior de documentos, incluindo filhos fora da área visível e nomes repetidos. Ausência do grupo ou apenas decisões dispensa Cadastro. Outros documentos sigilosos acionam a rotina de petições. Não confunde páginas descendentes de uma decisão com outra petição. Árvore vazia/ilegível ou CNJ divergente bloqueiam a verificação, sem assumir que não há sigilo.
 
-## Entrada e navegação
+## Execução aprovada
 
-A rotina receberá o registro já carregado pelo motor integrado, especialmente seu número do processo. Usará a parada, o histórico e os eventos do integrado. Não abrirá a interface avulsa nem repetirá a contagem inicial de cinco segundos.
+O motor recebe o registro atual, a parada e o teclado protegido do integrado. Não abre o formulário avulso nem repete os cinco segundos iniciais. Abre Cadastro, carrega pela seta e confere o CNJ completo na raiz. Confere todas as petições individualmente; somente desmarca Sigilo externo quando marcado e habilitado. Salva cada alteração, aguarda pelo menos 3 segundos e a liberação da janela do SAJ. Retoma pelo código de cada petição, fecha e envia F5 uma vez. O integrado confirma o retorno à Digitalização antes de continuar.
 
-Com o processo já aberto, abrirá o cadastro de petições, carregará o processo pela seta, percorrerá cada petição, salvará individualmente as retiradas, fechará o cadastro e atualizará os autos uma vez. A etapa da decisão continuará a partir desse estado atualizado.
+As pausas da etapa são locais às chamadas de entrada: a integração não muda pg.PAUSE das demais funções. Não usa Ctrl+A. As imagens e o JSON continuam na pasta peticoes_sigilosas; Calibrar imagens oferece acesso à calibração sem iniciar o robô avulso.
 
-As imagens/calibragens de petições serão preservadas separadamente das imagens gerais. A adaptação usará o teclado protegido e as pausas do integrado, sem mudar globalmente o tempo das outras funções.
+## Histórico e interrupção
 
-## Resultado e recuperação
+Cada petição é registrada no histórico do integrado com o número do processo, a identidade individual e o resultado. O resumo informa conferidas, retiradas salvas e estados não identificados; não declara reconferência quando a caixa não é reconhecida. Falhas incluem esses totais. Se ocorrer falha com o cadastro em uso, o lote interrompe para conferência, sem repetir a juntada concluída nem passar à próxima linha sobre uma janela pendente. Após conferir o SAJ, selecione apenas as funções que ainda precisam ser executadas.
 
-O relatório identificará separadamente petições conferidas, sigilos retirados e resultado da decisão. Um erro nessa etapa não deverá repetir a juntada já concluída. A recuperação precisará reconhecer se o cadastro de petições ficou aberto e registrar com precisão as alterações já salvas.
+## Validação
 
-## Situação atual
+Testes simulam decisões isoladas, petições repetidas, páginas descendentes, duas linhas em sequência, opções independentes, histórico, parada, falha após salvamento e ausência de alteração global de pausas. A leitura nativa do grupo foi testada em SysTreeView32 real sob Windows/Wine. A interface também foi conferida no runtime Windows. Estes testes não acessam processos reais no SAJ.
 
-A interface do integrado foi aprovada. A Beta 7 avulsa foi validada quanto ao fluxo; a velocidade da Beta 8 melhorou no teste do usuário e a retomada da Beta 9 foi mantida; a Beta 10 substitui a leitura dos autos pela conferência do CNJ completo na raiz do cadastro. A opção Petição permanece inativa no integrado até concluirmos essa validação e a adaptação descrita aqui. Desdobrar e Encerrar pendência/Todas também permanecem em preparação.
+Próximo teste no SAJ: uma linha com Petição marcada; depois Petição + Decisão e as demais ações; por fim um pequeno lote com processos contendo apenas decisão e outros contendo petições sigilosas.

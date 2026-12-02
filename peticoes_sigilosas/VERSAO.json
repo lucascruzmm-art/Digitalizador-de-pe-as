@@ -1,8 +1,8 @@
 {
   "titulo": "SAJ — Retira sigilo de petição — Beta 14",
   "data_registro": "2026-12-02",
-  "situacao": "espera_processamento_apos_salvar_em_validacao_no_SAJ",
-  "integrado": false,
+  "situacao": "beta14_avulsa_aprovada_integracao_em_validacao",
+  "integrado": true,
   "arquivo_principal": "robo_retira_sigilo_peticao_v1.py",
   "revisao": "espera_minima_3s_e_disponibilidade_do_SAJ_sem_interagir_com_janela_transitoria",
   "fluxo_beta7_validado_pelo_usuario": true,
@@ -18,5 +18,7 @@
   "calibracao_recebida_em": "2026-12-02",
   "imagens_calibradas": 8,
   "velocidade_beta8_melhorou_no_teste_do_usuario": true,
-  "autos_processo_obrigatorio": false
+  "autos_processo_obrigatorio": false,
+  "beta14_avulsa_aprovada_pelo_usuario": true,
+  "integracao_aprovada_pelo_usuario": false
 }

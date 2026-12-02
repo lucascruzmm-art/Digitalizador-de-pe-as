@@ -1,6 +1,6 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.1
+# Robô Sisbajud TJSP — Integrado — Versão 1.2
 
-Código completo do robô integrado, com os três módulos auxiliares e 55 imagens de calibragem.
+Código completo do robô integrado, com os módulos auxiliares, 55 imagens gerais e a calibração aprovada de petições.
 
 ## Ações da interface
 
@@ -13,9 +13,21 @@ Código completo do robô integrado, com os três módulos auxiliares e 55 image
 
 Encerrar pendência e Retirar sigilo são títulos, sem caixas de seleção. Somente seus filhos possuem caixas: Transição de Fila/Todas e Petição/Decisão. Cada filho é selecionado individualmente.
 
-Desdobrar ordem de bloqueio, Retirar sigilo/Petição e Encerrar pendência/Todas estão identificados como **em preparação**. Podem ser selecionados na interface, mas Conferir/Iniciar informa que ainda não possuem execução disponível no integrado. Não são substituídos silenciosamente pela rotina da Decisão ou da Transição de Fila. Para executar as rotinas existentes, selecione somente as opções disponíveis.
+A opção **Petição está disponível**. Desdobrar ordem de bloqueio e Encerrar pendência/Todas continuam em preparação e não executam outras rotinas silenciosamente.
 
-O robô de petições segue separado na pasta `peticoes_sigilosas`, em validação antes de sua incorporação. A opção Todas de encerramento e a função Desdobrar serão implementadas posteriormente.
+## Integração de petições — versão 1.2
+
+A Beta 14 avulsa foi aprovada pelo usuário. A adaptação ao integrado usa o mesmo processo da linha da planilha, sem abrir a interface avulsa, pedir o número novamente ou repetir a contagem inicial. A integração ainda precisa ser validada no SAJ.
+
+A ordem por linha é: **Encerrar pendência → Juntar PDF → Petições → Decisão → Liberar peças → Mudar observação**. Executa apenas as opções marcadas e só então passa à próxima linha. Petição e Decisão são independentes.
+
+Antes de abrir Cadastro, lê o grupo **Peças sigilosas** na árvore superior. Se estiver ausente, vazio ou contiver somente decisões, dispensa o cadastro de petições. Se houver outros itens, abre Cadastro → Petições Intermediárias e Incidentes Processuais e executa a rotina aprovada. A leitura percorre todos os filhos do grupo e não depende de estarem visíveis na rolagem. Uma árvore ilegível ou de outro processo gera erro, sem ser interpretada como ausência de sigilo. Outros tipos de documento além de decisão também acionam a conferência no cadastro; o quadro Sigilo externo determina cada alteração.
+
+Mantém os salvamentos individuais e a espera mínima de 3 segundos após Salvar, aguardando a liberação do SAJ até 15 segundos. Ao concluir, fecha o cadastro, envia F5 uma vez e confirma a tela de Digitalização antes de seguir. O histórico e o resultado da linha incluem petições conferidas, retiradas salvas e estados não identificados. Uma falha com o cadastro aberto interrompe o lote para conferência; não repete a juntada nem inicia a próxima linha sobre esse cadastro.
+
+Para atualizar uma instalação existente, substitua `robosisbajud_integrado_5func_v1.PY` e `peticoes_sigilosas/robo_retira_sigilo_peticao_v1.py`. Mantenha os demais módulos, as imagens, `peticoes_sigilosas/calibracao_peticoes.json` e os históricos locais. A pasta `peticoes_sigilosas` deve continuar dentro da pasta do integrado. Não é necessário recalibrar por causa da integração.
+
+O botão **Calibrar imagens** agora oferece **Demais funções** e **Sigilo de petições**, preservando as calibrações separadas. Sem Juntar PDF, a etapa de petições requer apenas a coluna Processo; Status continua necessário quando Mudar observação estiver marcado.
 
 A interface mantém a edição de STATUS e Código na tabela e a exportação de relatório em Excel ou CSV.
 
@@ -25,7 +37,7 @@ A interface usa o azul institucional do SAJ, painéis brancos, fundo cinza-azula
 
 Arquivos ficam em uma seção própria da lateral. As opções ainda não implementadas recebem a indicação Em breve no próprio item. Iniciar lote é a ação principal; executar apenas o selecionado, parar e exportar permanecem na barra inferior. As barras de rolagem da tabela aparecem somente quando necessárias.
 
-A lateral foi conferida sem rolagem em janelas 1280×700, 1366×720 e 1366×768. A execução continua igual: esta revisão altera somente a interface do arquivo `robosisbajud_integrado_5func_v1.PY`. Nenhuma rotina de automação, módulo auxiliar ou calibragem foi modificada.
+A lateral foi conferida sem rolagem em janelas 1280×700, 1366×720 e 1366×768. A versão 1.2 mantém esse layout e habilita Petição sem a indicação Em breve.
 
 ![Interface SAJ moderno](docs/interface_saj_moderno.png)
 
@@ -49,7 +61,7 @@ A seleção do processo pela caixa foi confirmada como funcionando pelo usuário
 
 Na edição da observação, a revisão atual lê diretamente o campo Memo/Edit para conferir o STATUS colado. Se o controle não permitir a leitura direta, tenta Ctrl+C e Ctrl+Insert com seleção completa sem Ctrl+A. Só aciona Salvar quando o texto completo confere, preservando acentos e múltiplas linhas.
 
-O rodapé continua sendo conferido junto com a linha. A correção da conferência do texto/salvamento passou em testes simulados e ainda aguarda validação no SAJ. O robô avulso de sigilo de petições não está integrado neste conjunto.
+O rodapé continua sendo conferido junto com a linha. A correção da conferência do texto/salvamento passou em testes simulados e ainda aguarda validação no SAJ. A rotina aprovada de petições agora é reutilizada pela opção Petição do integrado.
 
 ## Executar no Windows
 
@@ -68,7 +80,8 @@ Este repositório contém os fontes e a lista de dependências. O Python e as bi
 - `robo_sisbajud_v9.py`: módulo auxiliar da digitalização.
 - `robo_observacao_v12.py`: módulo auxiliar de observação.
 - `robo_transicao_fila_v1.py`: módulo auxiliar de transição de fila.
-- `imagens_saj/`: imagens usadas para reconhecer a interface.
+- `imagens_saj/`: imagens gerais usadas para reconhecer a interface.
+- `peticoes_sigilosas/`: rotina Beta 14, imagens e JSON de calibração, também usados pelo integrado.
 - `iniciar.bat`: iniciador.
 - `requirements.txt` e `instalar_bibliotecas.bat`: instalação das bibliotecas.
 - `VERSAO.json` e `SHA256SUMS.txt`: identificação e conferência dos arquivos.
@@ -83,7 +96,7 @@ Ao atualizar uma instalação existente, preserve seu `historico_saj_beta.csv` e
 
 ## Verificação
 
-Sintaxe dos quatro fontes conferida. A juntada com Enter já foi validada pelo usuário no SAJ. A revisão da seleção foi testada com imagens sintéticas de caixas marcadas/desmarcadas sobre fundo branco/azul, contagem dos Espaços, intervalo de 0,5 segundo, clique de recuperação, confirmação da marcação, coordenadas da região e bloqueio de rodapé sem resultado.
+Sintaxe dos fontes conferida. A integração foi testada em simulações de duas linhas, seleção independente, filtro de peças sigilosas, falha parcial e leitura de uma árvore SysTreeView32 real em Windows/Wine. Não substitui a validação no SAJ. A juntada com Enter já foi validada pelo usuário no SAJ. A revisão da seleção foi testada com imagens sintéticas de caixas marcadas/desmarcadas sobre fundo branco/azul, contagem dos Espaços, intervalo de 0,5 segundo, clique de recuperação, confirmação da marcação, coordenadas da região e bloqueio de rodapé sem resultado.
 
 Para repetir o teste, com as bibliotecas instaladas:
 
@@ -91,12 +104,11 @@ Para repetir o teste, com as bibliotecas instaladas:
 py -3.15 tests/test_consulta_observacao.py
 py -3.15 tests/test_texto_observacao.py
 py -3.15 tests/test_interface_acoes.py
+py -3.15 tests/test_integracao_peticoes.py
 ```
 
 Os testes simulam as interações; não abrem nem alteram processos no SAJ. O teste do texto cobre leitura direta sem Ctrl+C, STATUS completo com acentos/múltiplas linhas, alternativa Ctrl+Insert, avanço para Salvar/Fechar/Nova pesquisa e bloqueio de texto truncado.
 
 ## Robô avulso de sigilo de petições
 
-A [pasta `peticoes_sigilosas`](peticoes_sigilosas/) contém a Beta 14 avulsa e suas instruções. Está em validação para futura integração; ainda não é uma das funções do integrado.
-
-O fluxo da Beta 7 de petições foi validado pelo usuário; a velocidade da Beta 8 melhorou no teste do usuário; a Beta 14 espera no mínimo 3 segundos após Salvar e aguarda o SAJ liberar o cadastro antes de reconferir o salvamento e retomar a sequência; aguarda validação no SAJ. A integração prevista usa a mesma planilha e o mesmo processo: [detalhes](peticoes_sigilosas/INTEGRACAO.md).
+A [pasta `peticoes_sigilosas`](peticoes_sigilosas/) contém a Beta 14 avulsa aprovada e suas calibrações. O integrado reutiliza seu motor, sem a janela avulsa e sem alterar globalmente as pausas das outras funções. [Contrato e validação da integração](peticoes_sigilosas/INTEGRACAO.md).

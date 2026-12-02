@@ -48,7 +48,14 @@ try:
     a.caixas_acoes_interface['transicao_fila'].invoke()
     a.validar_acoes_disponiveis()
     assert a.opcoes_execucao() == ('transicao', 'juntada', 'sigilo', 'liberacao')
-    for chave in ('peticao', 'todas', 'desdobrar'):
+    a.caixas_acoes_interface['peticao'].invoke()
+    a.validar_acoes_disponiveis()
+    assert a.opcoes_execucao() == ('transicao', 'juntada', 'peticoes', 'sigilo', 'liberacao')
+    a.caixas_acoes_interface['decisao'].invoke()
+    assert a.opcoes_execucao() == ('transicao', 'juntada', 'peticoes', 'liberacao')
+    a.caixas_acoes_interface['decisao'].invoke()
+    a.caixas_acoes_interface['peticao'].invoke()
+    for chave in ('todas', 'desdobrar'):
         a.caixas_acoes_interface[chave].invoke()
         try:
             a.validar_acoes_disponiveis()

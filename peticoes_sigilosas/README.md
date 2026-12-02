@@ -1,8 +1,10 @@
 # Retira sigilo de petição — Beta 14
 
-Robô avulso em desenvolvimento. Será incorporado como função do robô integrado após validação. Não altera o funcionamento do integrado.
+Beta 14 avulsa aprovada pelo usuário. O integrado 1.2 reutiliza este motor; essa adaptação está em validação no SAJ. O iniciador desta pasta continua abrindo a versão avulsa para testes/calibração.
 
 ## Situação
+
+A Beta 14 foi aprovada em 02/12/2026. As notas de validação abaixo registram as revisões anteriores. A integração 1.2 está documentada em [INTEGRACAO.md](INTEGRACAO.md). A extração do fluxo para um método reutilizável e a entrada de teclado injetável preservam o comportamento avulso, sem alterar suas imagens ou JSON.
 
 A Beta 14 trata a pausa de processamento do SAJ após Salvar, observada pelo usuário. Após o clique único, espera no mínimo 3 segundos e exige a janela do cadastro/SAJ principal disponível em duas leituras consecutivas, com limite de 15 segundos. Enquanto houver outra janela do próprio SAJ sobre o cadastro ou ele estiver bloqueado, somente espera: não clica, não fecha a janela e não reabre o cadastro durante essa espera. Só depois confere o salvamento e retoma a lista. Durante a retomada, transições de janela do mesmo SAJ também são aguardadas sem ignorar troca para outro aplicativo. As pausas curtas de conferência/desmarcação permanecem; o salvamento agora tem essa espera específica. Ainda requer validação no SAJ.
 

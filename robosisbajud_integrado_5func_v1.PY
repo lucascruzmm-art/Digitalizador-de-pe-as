@@ -1,6 +1,7 @@
 import ast
 import importlib.util
 import sys
+import re
 import time
 from pathlib import Path
 import tkinter as tk
@@ -8,8 +9,8 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.1'
-DIGITAIS = ('juntada', 'sigilo', 'liberacao')
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.2'
+DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES = ('transicao',) + DIGITAIS + ('observacao',)
 NAVEGACAO = {'obs_titulo_digital': 'INTEGRAÇÃO: somente o título Digitalização de Peças Processuais da janela do SAJ, sem número do processo', 'obs_fechar_digital': 'INTEGRAÇÃO: X da janela Digitalização de Peças, na mesma barra do título; não capture o X que encerra todo o SAJ'}
 
@@ -114,6 +115,8 @@ def carregar_modulo(nome, arquivo):
 principal = carregar_modulo('saj_principal_aprovado', ARQUIVO_PRINCIPAL)
 observacao = carregar_modulo('saj_observacao_aprovada', ARQUIVO_OBSERVACAO)
 transicao = carregar_modulo('saj_transicao_aprovada', ARQUIVO_TRANSICAO)
+peticoes = carregar_modulo('saj_peticoes_aprovadas', 'peticoes_sigilosas/robo_retira_sigilo_peticao_v1.py')
+peticoes.Parada = principal.ParadaSolicitada
 MotorPrincipalAprovado = principal.Motor
 AplicativoPrincipalAprovado = principal.Aplicativo
 ler_planilha_aprovada = principal.ler_planilha
@@ -130,7 +133,7 @@ principal.HISTORICO_ANTERIOR = BASE / 'historico_saj.csv'
 observacao.ParadaSolicitada = principal.ParadaSolicitada
 transicao.ParadaSolicitada = principal.ParadaSolicitada
 principal.ACOES = ACOES
-principal.NOMES_ACOES = {'transicao': 'Encerrar pendência', 'juntada': 'Juntar PDF', 'sigilo': 'Retirar sigilo', 'liberacao': 'Liberar peças', 'observacao': 'Mudar observação'}
+principal.NOMES_ACOES = {'transicao': 'Encerrar pendência', 'juntada': 'Juntar PDF', 'peticoes': 'Retirar sigilo: Petição', 'sigilo': 'Retirar sigilo: Decisão', 'liberacao': 'Liberar peças', 'observacao': 'Mudar observação'}
 principal.ALVOS.update(observacao.ALVOS)
 principal.ALVOS.update(NAVEGACAO)
 principal.ALVOS.update(transicao.ALVOS)
@@ -153,6 +156,8 @@ def imagens_necessarias(acoes, inicio=False):
         chaves.discard('pendencias')
         if inicio:
             chaves.add('digitalizacao')
+    if 'peticoes' in acoes:
+        chaves.add('sigilo_lista')
     if 'observacao' in acoes:
         chaves.update((chave for chave in observacao.ALVOS if chave not in ('obs_fluxo', 'obs_barra_pesquisa')))
         if inicio or digitais or 'transicao' in acoes:
@@ -220,6 +225,66 @@ class ObservadorIntegrado(observacao.Motor):
         self.integrador.monitorar_pendencias = True
         return super().aguardar_consulta()
 
+class EntradaPeticoes:
+    """Pausas locais por chamada, sem alterar pg.PAUSE dos demais motores."""
+    SEM_PAUSA = {'click', 'press', 'hotkey', 'keyDown', 'keyUp', 'moveTo', 'write', 'typewrite'}
+
+    def __init__(self, protegida):
+        self.protegida = protegida
+
+    def __getattr__(self, nome):
+        valor = getattr(self.protegida, nome)
+        if nome not in self.SEM_PAUSA:
+            return valor
+        def chamar(*args, **kwargs):
+            kwargs['_pause'] = False
+            return valor(*args, **kwargs)
+        return chamar
+
+
+def validar_calibracao_peticoes():
+    from PIL import Image
+    layout = peticoes.carregar_layout()
+    faltas = [chave for chave in (*peticoes.IMAGENS_ALVOS, 'lista', 'protocolo')
+              if not peticoes.calibragem_pronta(chave, layout)]
+    if faltas:
+        raise ValueError('Calibragem de petições incompleta: ' + ', '.join(faltas) +
+                         '. Use Calibrar imagens → Sigilo de petições.')
+    for chave in peticoes.IMAGENS_ALVOS:
+        with Image.open(peticoes.IMAGENS / (chave + '.png')) as imagem:
+            imagem.verify()
+
+
+class PeticoesIntegradas(peticoes.Motor):
+    def __init__(self, integrador, registro):
+        super().__init__(registro['processo'], integrador.parar,
+                         lambda tipo, dados: integrador.evento('log', '[Petições] ' + str(dados)) if tipo == 'log' else None,
+                         entrada=EntradaPeticoes(integrador.pg))
+        self.integrador = integrador
+        self.registro = registro
+
+    def registrar(self, numero, identidade, resultado):
+        detalhe = f'Petição {numero} ({identidade}): {resultado}'
+        principal.gravar_historico(self.registro, self.integrador.fase, detalhe,
+                                   self.integrador.acoes_integradas, 'peticoes', 'item')
+        self.log(detalhe)
+
+    def resumo(self):
+        return (f'Petições: {self.conferidas} conferidas; {self.salvas} retiradas salvas; '
+                f'{self.nao_identificadas} sem estado identificado')
+
+
+class CalibradorPeticoes:
+    calibrar = peticoes.Aplicativo.calibrar
+    capturar = peticoes.Aplicativo.capturar
+
+    def __init__(self, aplicativo):
+        self.root = aplicativo.root
+        self.executando = False
+        self.janelas_calibragem = []
+        self.evento = aplicativo.evento
+
+
 class MotorIntegrado(MotorPrincipalAprovado):
 
     def __init__(self, parar, evento):
@@ -239,6 +304,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.primeiro_processo = True
         self.abrir_tela_inicial = True
         self.acoes_integradas = ()
+        self.peticoes_correntes = None
 
     def conferir_foco_codigo(self, caixa, hwnd):
         import win32gui
@@ -388,6 +454,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
+        if 'peticoes' in self.acoes_integradas:
+            validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
         self.primeiro_processo = True
         self.tela_atual = 'desconhecida'
@@ -457,6 +525,101 @@ class MotorIntegrado(MotorPrincipalAprovado):
         elif precisa_digitalizacao and self.tela_atual != 'digitalizacao':
             self.abrir_digitalizacao()
 
+    def ler_grupo_sigiloso_nativo(self, registro):
+        from pywinauto import Desktop
+        import win32gui
+        import win32process
+        self.etapa('verificar se há outras peças sigilosas além de decisão')
+        largura, altura = self.pg.size()
+        cabecalho = self.localizar_unico('sigilo_lista', regiao=(0, 90, min(500, largura), altura - 90))
+        if not self.saj_disponivel(cabecalho):
+            raise RuntimeError('A lista de documentos não está disponível para conferir as peças sigilosas.')
+        x, y = int(cabecalho.left + cabecalho.width // 2), int(cabecalho.top + cabecalho.height + 22)
+        controle = Desktop(backend='win32').from_point(x, y)
+        for _ in range(8):
+            self.verificar()
+            if controle is None:
+                break
+            if callable(getattr(controle, 'roots', None)):
+                r = controle.rectangle()
+                ativo = win32gui.GetForegroundWindow()
+                if (not controle.is_visible() or not controle.is_enabled()
+                        or win32process.GetWindowThreadProcessId(controle.handle)[1] != win32process.GetWindowThreadProcessId(ativo)[1]
+                        or win32gui.GetAncestor(controle.handle, 2) != win32gui.GetAncestor(ativo, 2)
+                        or not r.left <= x < r.right or not r.top <= y < r.bottom
+                        or abs(r.top - (cabecalho.top + cabecalho.height)) > 20):
+                    raise RuntimeError('A árvore superior não foi confirmada na janela ativa do SAJ.')
+                break
+            controle = controle.parent()
+        else:
+            controle = None
+        if controle is None or not callable(getattr(controle, 'roots', None)):
+            raise RuntimeError('Não foi possível ler a árvore de documentos. Cadastro de petições não foi aberto.')
+        raizes = list(controle.roots())
+        if not raizes:
+            raise RuntimeError('A árvore de documentos ainda está vazia; não é possível concluir que não há petições sigilosas.')
+        def texto(item):
+            leitura = getattr(item, 'text', None)
+            if callable(leitura):
+                return str(leitura()).strip()
+            return ' '.join(str(t) for t in item.texts()).strip()
+        grupos = []
+        for raiz in raizes:
+            self.verificar()
+            nome = texto(raiz)
+            numero = re.search(r'(?<!\d)\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}(?!\d)', nome)
+            if numero and principal.digitos(numero.group()) != principal.digitos(registro['processo']):
+                raise RuntimeError('A árvore de documentos pertence a outro processo. Nenhum cadastro foi aberto.')
+            candidatos = [raiz] if principal.normalizar(nome).startswith('PECAS SIGILOSAS') else list(raiz.children())
+            grupos.extend(item for item in candidatos if re.fullmatch(r'PECAS SIGILOSAS(?:\s*\(\d+\))?', principal.normalizar(texto(item))))
+        if len(grupos) > 1:
+            raise RuntimeError('Mais de um grupo Peças sigilosas foi encontrado na árvore superior.')
+        if not grupos:
+            return []
+        grupo = grupos[0]
+        if not grupo.children() and callable(getattr(grupo, 'is_expanded', None)) and not grupo.is_expanded():
+            self.verificar()
+            grupo.expand()
+        limite = time.monotonic() + 2
+        anterior = None
+        while time.monotonic() < limite:
+            self.verificar()
+            nomes = [texto(item) for item in grupo.children()]
+            if all(nomes) and nomes == anterior:
+                if nomes or (callable(getattr(grupo, 'is_expanded', None)) and grupo.is_expanded()):
+                    return nomes
+            anterior = nomes
+            self.aguardar(.02)
+        raise RuntimeError('O grupo Peças sigilosas não ficou legível. Nenhum cadastro foi aberto.')
+
+    def retirar_sigilo_peticoes(self, registro):
+        nomes = self.ler_grupo_sigiloso_nativo(registro)
+        outras = [nome for nome in nomes if not re.match(r'^DECISAO(?:\b|$)', principal.normalizar(nome))]
+        if not outras:
+            detalhe = ('Somente decisão em Peças sigilosas; cadastro de petições dispensado'
+                       if nomes else 'Sem outras peças sigilosas; cadastro de petições dispensado')
+            self.log(detalhe)
+            return detalhe
+        self.log(f'{len(outras)} outra(s) peça(s) sigilosa(s) além de decisão. Abrir cadastro de petições do mesmo processo.')
+        motor = PeticoesIntegradas(self, registro)
+        self.peticoes_correntes = motor
+        anterior = self.monitorar_pendencias
+        self.monitorar_pendencias = False
+        self.tela_atual = 'cadastro_peticoes'
+        try:
+            motor.ativar_saj()
+            motor.executar_no_processo_atual()
+            self.localizar_rotulo_processo(tempo=15)
+            self.tela_atual = 'digitalizacao'
+            return motor.resumo()
+        except principal.ParadaSolicitada as exc:
+            raise principal.ParadaSolicitada(str(exc) + ' | ' + motor.resumo()) from exc
+        except Exception as exc:
+            raise RuntimeError(str(exc) + ' | ' + motor.resumo()) from exc
+        finally:
+            self.log(motor.resumo())
+            self.monitorar_pendencias = anterior if self.tela_atual == 'digitalizacao' else False
+
     def mudar_observacao(self, registro):
         texto = registro.get('observacao', registro.get('status', ''))
         if not isinstance(texto, str) or not texto.strip():
@@ -491,6 +654,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.carregar_processo(registro)
         if 'juntada' in acoes:
             self.executar_acao(registro, acoes, 'juntada', lambda: self.juntar_pdf(registro))
+        if 'peticoes' in acoes:
+            self.executar_acao(registro, acoes, 'peticoes', lambda: self.retirar_sigilo_peticoes(registro))
         if 'sigilo' in acoes:
 
             def sigilo():
@@ -511,6 +676,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
         return 'Concluído: ' + ' | '.join(self.resultados_acoes) + complemento
 
     def recuperar_apos_erro(self):
+        if self.tela_atual == 'cadastro_peticoes':
+            self.log('Lote interrompido na etapa de petições. Confira o cadastro e as retiradas salvas antes de retomar; a juntada concluída não será repetida automaticamente.')
+            raise principal.ParadaSolicitada('Cadastro de petições requer conferência após erro; próximas linhas não executadas.')
         while True:
             self.verificar()
             try:
@@ -540,6 +708,7 @@ class AplicativoIntegrado(AplicativoPrincipalAprovado):
         super().__init__(root)
         self.acoes_vars['observacao'].set(False)
         self.acoes_vars['transicao'].set(False)
+        self.acoes_vars['peticoes'].set(False)
         for widget in visitar_widgets(root):
             try:
                 texto = str(widget.cget('text'))
@@ -552,9 +721,29 @@ class AplicativoIntegrado(AplicativoPrincipalAprovado):
             elif texto.startswith('Sem Juntar PDF, basta a coluna Processo.'):
                 widget.configure(text='Sem juntada, PDFs não são necessários.\nPara Mudar observação, use Processo e Status.\nO Status será copiado com seu texto original.')
         self.atualizar_opcoes()
-        self.evento('log', 'Integração carregada: principal aprovado v9 + observações aprovadas Beta 12 + transição de fila aprovada v1.')
+        self.evento('log', 'Integração carregada: principal aprovado v9 + observações Beta 12 + transição v1 + petições Beta 14 aprovada (integração em validação).')
 
     def calibrar(self):
+        if self.executando:
+            return
+        top = tk.Toplevel(self.root)
+        top.title('Calibrar imagens')
+        top.resizable(False, False)
+        quadro = principal.ttk.Frame(top, padding=16)
+        quadro.pack(fill='both', expand=True)
+        principal.ttk.Label(quadro, text='Escolha as imagens que deseja calibrar.').pack(anchor='w', pady=(0, 12))
+        def geral():
+            top.destroy()
+            self.calibrar_geral()
+        def peticao():
+            top.destroy()
+            if not hasattr(self, 'calibrador_peticoes'):
+                self.calibrador_peticoes = CalibradorPeticoes(self)
+            self.calibrador_peticoes.calibrar()
+        principal.ttk.Button(quadro, text='Demais funções', command=geral).pack(fill='x', pady=3)
+        principal.ttk.Button(quadro, text='Sigilo de petições', command=peticao).pack(fill='x', pady=3)
+
+    def calibrar_geral(self):
         anteriores = set(self.root.winfo_children())
         super().calibrar()
         novos = [widget for widget in self.root.winfo_children() if widget not in anteriores and isinstance(widget, tk.Toplevel)]
@@ -631,7 +820,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                 'todas': tk.BooleanVar(master=self.root, value=False),
             },
             'sigilo': {
-                'peticao': tk.BooleanVar(master=self.root, value=False),
+                'peticao': self.acoes_vars['peticoes'],
                 'decisao': tk.BooleanVar(master=self.root, value=self.acoes_vars['sigilo'].get()),
             },
         }
@@ -668,7 +857,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                 self.titulos_grupos[acao] = titulo
                 filhos = ttk.Frame(linha, style='Sidebar.TFrame')
                 filhos.grid(row=1, column=1, columnspan=2, sticky='w', pady=(1, 2))
-                opcoes = (('transicao_fila', 'Transição de Fila', False), ('todas', 'Todas', True)) if acao == 'transicao' else (('peticao', 'Petição', True), ('decisao', 'Decisão', False))
+                opcoes = (('transicao_fila', 'Transição de Fila', False), ('todas', 'Todas', True)) if acao == 'transicao' else (('peticao', 'Petição', False), ('decisao', 'Decisão', False))
                 for chave, nome, futuro in opcoes:
                     item = ttk.Frame(filhos, style='Sidebar.TFrame')
                     item.pack(side='left', padx=(0, 8))
@@ -780,7 +969,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.1', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.2', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -831,8 +1020,6 @@ class AplicativoVersao11(AplicativoIntegrado):
         pendentes = []
         if self.desdobrar_var.get():
             pendentes.append('Desdobrar ordem de bloqueio')
-        if self.subopcoes_vars['sigilo']['peticao'].get():
-            pendentes.append('Retirar sigilo: Petição')
         if self.subopcoes_vars['transicao']['todas'].get():
             pendentes.append('Encerrar pendência: Todas')
         if pendentes:
@@ -848,6 +1035,17 @@ class AplicativoVersao11(AplicativoIntegrado):
         except ValueError as exc:
             principal.messagebox.showinfo('Opções em preparação', str(exc), parent=self.root)
             return
+        if self.acoes_vars['peticoes'].get():
+            try:
+                validar_calibracao_peticoes()
+            except Exception as exc:
+                principal.messagebox.showerror('Preparação de petições', str(exc), parent=self.root)
+                return
+        if hasattr(self, 'calibrador_peticoes'):
+            for janela in self.calibrador_peticoes.janelas_calibragem:
+                if janela.winfo_exists():
+                    janela.destroy()
+            self.calibrador_peticoes.janelas_calibragem.clear()
         return super().iniciar(lote)
 
     def compactar_lateral(self):

@@ -224,10 +224,12 @@ def assinatura_protocolo(imagem):
 
 
 class Motor:
-    def __init__(self, processo, parar, evento):
-        import pyautogui as pg
-        self.pg = pg
-        pg.FAILSAFE, pg.PAUSE = True, 0
+    def __init__(self, processo, parar, evento, entrada=None):
+        if entrada is None:
+            import pyautogui as pg
+            pg.FAILSAFE, pg.PAUSE = True, 0
+            entrada = pg
+        self.pg = entrada
         self.processo = digitos(processo)
         self.parar, self.evento = parar, evento
         self.layout = carregar_layout()
@@ -1031,6 +1033,10 @@ class Motor:
         self.log('Início em 5 segundos. Conferência até 0,5 s após confirmar a seleção; pausas de clique 0,25 s. A resposta do SAJ pode acrescentar tempo à seleção e ao salvamento.')
         self.aguardar(5)
         self.ativar_saj()
+        return self.executar_no_processo_atual()
+
+    def executar_no_processo_atual(self):
+        """Fluxo aprovado, sem interface avulsa ou contagem inicial de cinco segundos."""
         self.abrir_cadastro()
         itens = self.inventario()
         self.log(f'{len(itens)} petição(ões) identificada(s). A sequência será mantida; os identificadores serão atualizados após salvar.')
