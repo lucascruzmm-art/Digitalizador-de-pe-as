@@ -1,4 +1,12 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.7
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.8
+
+## Correção 1.3.8 — decisão identificada, cadeado ativo, Remover sigilo
+
+A decisão é identificada na primeira linha abaixo de Peças sigilosas e recebe um clique direcionado nos autos ativos. Em seguida, confirma a imagem do cadeado ativo na barra dessa árvore e sua disponibilidade antes de clicar. A cor azul deixou de ser condição obrigatória nessa passagem. O menu Remover sigilo precisa pertencer ao mesmo processo Windows dos autos confirmados. Após o clique, o menu deve encerrar e os autos voltar a ficar disponíveis.
+
+Se o alvo, o cadeado ou o menu não puderem ser confirmados, ou a operação deixar uma caixa aberta, interrompe o lote no processo atual, sem limpar a tela ou consultar o próximo. Preserva ações anteriores já salvas.
+
+Mantém Cadastro/petições → fechar → autos/F5 → decisão pelo cadeado. Oito testes passaram, incluindo decisão clicada + cadeado ativo com detector de azul falso, menu alheio, cadeado indisponível e menu que permanece aberto. Testes são simulados; validação no SAJ pendente. Imagens, calibrações e os demais módulos foram preservados. As notas de 1.3.7 sobre azul obrigatório são históricas.
 
 ## Correção 1.3.7 — confirmação da decisão selecionada
 

@@ -9,7 +9,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.7'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.8'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -724,6 +724,81 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.observador.garantir_pesquisar()
         self.tela_atual = 'fluxo'
 
+    def validar_menu_remocao_decisao(self, caixa):
+        import win32gui
+        import win32process
+        self.verificar()
+        pagina = getattr(self, 'autos_hwnd', None)
+        ativo = win32gui.GetForegroundWindow()
+        ponto = (int(caixa.left+caixa.width//2),int(caixa.top+caixa.height//2))
+        sobre = win32gui.WindowFromPoint(ponto)
+        if not pagina or not win32gui.IsWindow(pagina) or not ativo or not sobre:
+            raise RuntimeError('A página ou o menu da decisão não está disponível; nenhum clique em Remover sigilo foi enviado.')
+        pid = win32process.GetWindowThreadProcessId(pagina)[1]
+        if (win32process.GetWindowThreadProcessId(ativo)[1] != pid
+                or win32process.GetWindowThreadProcessId(sobre)[1] != pid
+                or not win32gui.IsWindowVisible(sobre) or not win32gui.IsWindowEnabled(sobre)):
+            raise RuntimeError('O menu Remover sigilo não pertence ao SAJ ativo ou está desabilitado; nenhum clique foi enviado.')
+
+    def tratar_sigilo(self):
+        self.decisao_pendente = True
+        self.etapa('localizar a decisão sigilosa e confirmar o cadeado ativo')
+        painel = self.arrastar_documentos_ate_fim()
+        regiao = (painel[0],painel[1],painel[2]-painel[0],painel[3]-painel[1])
+        grupo = self.localizar_grupo_sigilo(regiao,tempo=0,opcional=True)
+        if grupo is None or self.confirmar_grupo_sem_decisao(grupo):
+            self.decisao_pendente = False
+            self.log('Sem decisão no grupo Peças sigilosas.')
+            return False
+        if not self.saj_disponivel(grupo):
+            raise RuntimeError('Peças sigilosas está encoberta ou indisponível; nenhum clique enviado.')
+        # Right expande sem alternar um grupo já aberto.
+        self.pg.click(int(grupo.left+grupo.width//2),int(grupo.top+grupo.height//2))
+        self.tecla('right',pausa=.25)
+        grupo = self.localizar_grupo_sigilo(regiao,tempo=2)
+        contexto = self.contexto_decisao_sigilo(grupo,painel,tempo=2)
+        if contexto is None:
+            faixa = self.faixa_primeira_decisao(grupo,painel)
+            if faixa is not None:
+                candidata = self.localizar_decisao_por_forma(self.pg.screenshot(region=faixa),faixa,exigir_azul=False)
+                if candidata is not None:
+                    contexto = ('palavra',candidata)
+        if contexto is None:
+            if self.confirmar_grupo_sem_decisao(grupo):
+                self.decisao_pendente = False
+                return False
+            raise RuntimeError('Decisão não identificada na linha abaixo de Peças sigilosas; o cadeado não foi acionado.')
+        _, decisao = contexto
+        if not self.saj_disponivel(decisao):
+            raise RuntimeError('A decisão localizada não está nos autos ativos; nenhum clique foi enviado.')
+        self.etapa('selecionar a palavra Decisão dentro de Peças sigilosas')
+        self.pg.click(int(decisao.left+decisao.width//2),int(decisao.top+decisao.height//2))
+        self.aguardar(.25)
+        self.etapa('confirmar e clicar no cadeado ativo da decisão selecionada')
+        barra = principal.regiao_cadeado_sigilo(painel,self.pg.size(),principal.carregar_referencia('sigilo_cadeado'))
+        cadeado = self.localizar_unico('sigilo_cadeado',regiao=barra,tempo=3)
+        if not self.saj_disponivel(decisao) or not self.saj_disponivel(cadeado):
+            raise RuntimeError('A decisão ou o cadeado ativo ficou indisponível; nenhum clique no cadeado foi enviado.')
+        self.log('Palavra Decisão selecionada por clique direcionado e cadeado ativo confirmado; a cor azul não bloqueia esta etapa.')
+        self.pg.click(int(cadeado.left+cadeado.width//2),int(cadeado.top+cadeado.height//2))
+        self.aguardar(.25)
+        self.etapa('clicar em Remover sigilo no menu do cadeado')
+        remover = self.localizar_unico('sigilo_remover',tempo=3)
+        self.validar_menu_remocao_decisao(remover)
+        self.pg.click(int(remover.left+remover.width//2),int(remover.top+remover.height//2))
+        self.aguardar(1)
+        if self.localizar_unico('sigilo_remover',tempo=2,opcional=True):
+            raise RuntimeError('O menu Remover sigilo permaneceu aberto; lote mantido neste processo.')
+        limite = time.monotonic()+5
+        while not self.saj_disponivel(decisao):
+            self.verificar()
+            if time.monotonic() >= limite:
+                raise RuntimeError('O SAJ não voltou aos autos após Remover sigilo; lote mantido neste processo sem limpar a tela.')
+            self.aguardar(.1)
+        self.log('Decisão → cadeado ativo → Remover sigilo: comando executado, menu encerrado e autos disponíveis.')
+        self.decisao_pendente = False
+        return True
+
     def conferir_azul_decisao(self, caixa):
         # A seleção precisa existir no próprio rótulo da decisão, mas seu tom
         # não precisa ser idêntico ao tema da máquina usada na calibração.
@@ -740,7 +815,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         azul = (b-r >= 15) & (g-r >= 5) & (b >= 75)
         return bool(azul.mean() >= .30 and (azul.mean(axis=1) >= .25).mean() >= .50)
 
-    def localizar_decisao_por_forma(self, captura, regiao):
+    def localizar_decisao_por_forma(self, captura, regiao, exigir_azul=True):
         import cv2
         import numpy as np
         from pyscreeze import Box
@@ -761,7 +836,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 if nota < .90:
                     break
                 caixa = Box(regiao[0]+x,regiao[1]+y,referencia.width,referencia.height)
-                if self.conferir_azul_decisao(caixa):
+                if not exigir_azul or self.conferir_azul_decisao(caixa):
                     if not any(abs(c.left-caixa.left)<5 and abs(c.top-caixa.top)<5 for c in candidatos):
                         candidatos.append(caixa)
                 notas[max(0,y-4):y+5,max(0,x-6):x+7] = -1
@@ -1374,6 +1449,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
     def processo_integrado(self, registro, acoes):
         acoes = normalizar_acoes(acoes)
         self.sem_pecas_sigilosas = False
+        self.decisao_pendente = False
         self.grupo_apos_peticoes = None
         self.acao_atual = ''
         self.tentadas = []
@@ -1411,6 +1487,10 @@ class MotorIntegrado(MotorPrincipalAprovado):
         return 'Concluído: ' + ' | '.join(self.resultados_acoes) + complemento
 
     def recuperar_apos_erro(self):
+        if getattr(self, 'decisao_pendente', False):
+            self.log('Lote interrompido na decisão: não limpar nem consultar o próximo processo com uma etapa ou menu pendente.')
+            raise RuntimeError('Lote interrompido neste processo para conferir a retirada de sigilo da decisão; alterações anteriores mantidas.')
+
         if self.tela_atual in ('verificando_peticoes', 'cadastro_peticoes', 'abrindo_autos'):
             self.log('Lote interrompido neste processo porque a etapa de petições não terminou. Próximas linhas não serão executadas e a juntada concluída não será repetida automaticamente.')
             raise RuntimeError('Lote interrompido para conferir a etapa de petições; o motivo e as alterações já salvas foram mantidos no resultado.')
@@ -1705,7 +1785,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.7', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.8', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')

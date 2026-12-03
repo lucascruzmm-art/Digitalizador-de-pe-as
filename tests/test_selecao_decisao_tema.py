@@ -16,7 +16,7 @@ normal=Image.open(b/'imagens_saj/sigilo_decisao_texto.png').convert('RGB')
 azul=Image.open(b/'imagens_saj/sigilo_decisao_azul.png').convert('RGB')
 refs={'sigilo_decisao_texto':normal,'sigilo_decisao_azul':azul,'sigilo_cadeado':Image.new('RGB',(18,18))}
 x=object.__new__(m.MotorIntegrado)
-x.verificar=x.log=x.etapa=x.aguardar=Mock();x.saj_disponivel=Mock(return_value=True)
+x.verificar=x.log=x.etapa=x.aguardar=x.tecla=x.validar_menu_remocao_decisao=Mock();x.saj_disponivel=Mock(return_value=True)
 grupo=Box(70,200,80,15);regiao=(78,214,160,normal.height+8)
 painel=(0,180,250,650);cadeado=Box(252,320,18,18);remover=Box(280,320,100,20)
 x.arrastar_documentos_ate_fim=Mock(return_value=painel)

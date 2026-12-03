@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.7",
-  "data": "2026-12-02",
-  "revisao": "decisao_selecionada_por_forma_e_azul_independente_do_tema",
-  "situacao": "selecionar_cadeado_remover_testados_em_simulacao_pendente_no_SAJ",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.8",
+  "data": "2026-12-03",
+  "revisao": "decisao_por_alvo_e_cadeado_ativo_sem_trava_azul",
+  "situacao": "regressao_cadeado_e_parada_segura_testadas_em_simulacao_pendente_no_SAJ",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 55,
   "peticoes_avulso_integrado": true,
