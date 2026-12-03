@@ -2,7 +2,7 @@
   "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.16",
   "data": "2026-12-03",
   "revisao": "cadeado_ativo_no_popup_com_descarte_do_icone_cinza",
-  "situacao": "1_3_16_testes_tecnicos_passaram_pendente_no_SAJ_ultima_aprovada_1_3_8",
+  "situacao": "1_3_16_aprovada_pelo_usuario_no_fluxo_testado",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 55,
   "peticoes_avulso_integrado": true,
@@ -32,7 +32,7 @@
   "filtro_somente_decisao_validado_pelo_usuario": false,
   "prefiltro_ocr_para_peticoes": false,
   "ocr_pode_pular_decisao": false,
-  "versao_mais_recente_aprovada": "1.3.8",
+  "versao_mais_recente_aprovada": "1.3.16",
   "aprovacao_1_3_8": {
     "data": "2026-12-03",
     "commit_codigo": "0eb13f9902f13225c1ccb324f69b81c1ceb37a9f",
@@ -54,5 +54,13 @@
   "calibracoes_opcionais_cadeado_oculto": [
     "sigilo_menu_oculto",
     "sigilo_cadeado_menu"
-  ]
+  ],
+  "aprovacao_1_3_16": {
+    "data": "2026-12-03",
+    "commit_codigo": "d5042d60d5b97ec3b7a48996d6ae971f92429879",
+    "confirmacao_usuario": "Tudo ok com essa versão, pode aprovar",
+    "escopo": "Versão 1.3.16 no fluxo testado pelo usuário, incluindo correção do cadeado ativo no menu lateral e descarte do ícone cinza",
+    "todas_funcoes_em_conjunto_validadas": false,
+    "observacao": "Esta aprovação não amplia automaticamente o escopo para combinações de funções ainda não testadas."
+  }
 }

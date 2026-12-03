@@ -1,3 +1,7 @@
+# Aprovação vigente — Integrado 1.3.16
+
+Em 03/12/2026, o usuário confirmou o funcionamento e aprovou a versão 1.3.16. Código de referência: `d5042d60d5b97ec3b7a48996d6ae971f92429879`. A alternativa da decisão pelo menu lateral, distinguindo cadeado ativo do cinza, integra a versão aprovada. Código e calibrações foram preservados. A aprovação cobre o fluxo testado e não homologa automaticamente combinações de funções ainda não executadas. As aprovações e pendências descritas abaixo são o histórico anterior.
+
 ## Integrado 1.3.9 — mudança pendente de validação
 
 A etapa de sigilo agora tem como pré-condição o grupo Peças sigilosas existir ao fim da árvore. Ausência confirmada dispensa Cadastro/cadeado e segue outras ações; presença mantém a sequência aprovada de 1.3.8. Durante o Cadastro, o adaptador integrado fecha somente a janela identificada como Pendências e Prazos do Processo do mesmo SAJ, enviando Enter, sem marcar pendências. O motor avulso não foi alterado. A aprovação de 1.3.8 abaixo permanece como referência; não se estende automaticamente à 1.3.9.

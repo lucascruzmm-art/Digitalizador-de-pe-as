@@ -1,5 +1,13 @@
 # Robô Sisbajud TJSP — Integrado — Versão 1.3.16
 
+## Versão mais recente aprovada: 1.3.16
+
+**Aprovada pelo usuário em 03/12/2026 após teste no SAJ:** “Tudo ok com essa versão, pode aprovar”. Código aprovado: `d5042d60d5b97ec3b7a48996d6ae971f92429879`. A 1.3.16 passa a ser a referência aprovada, incluindo a alternativa pelo menu lateral e a distinção entre cadeado ativo escuro e ícone cinza desabilitado.
+
+Este registro preserva exatamente o código, as imagens e as calibrações da versão testada. Não requer nova instalação. As combinações de funções e a execução de todas simultaneamente que ainda não tenham sido testadas continuam pendentes; a aprovação é vinculada ao fluxo executado pelo usuário.
+
+As notas abaixo são históricas. Menções anteriores a “última aprovada 1.3.8” ou à validação pendente desta correção foram superadas por este registro.
+
 ## Correção 1.3.16 — distinguir cadeado ativo do cinza no menu
 
 Ao abrir a pequena seta, tenta delimitar a busca pelo retângulo da janela popup do próprio SAJ. Dentro dessa área, considera as correspondências de forma, mas só aceita o candidato cujos traços do CORPO do cadeado continuam escuros, como na referência ativa. Descarta o ícone cinza desabilitado. Não usa somente a seta preta ou a borda do botão como evidência de atividade. Uma correspondência por correlação, isoladamente, não decide o clique.
