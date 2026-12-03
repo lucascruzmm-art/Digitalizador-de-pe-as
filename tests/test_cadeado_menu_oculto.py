@@ -41,6 +41,7 @@ def motor(via_menu=False,falha=None):
             return remover if len(menus)==1 else None
         raise AssertionError(chave)
     x.localizar_unico=Mock(side_effect=localizar)
+    x.localizar_cadeado_no_menu=Mock(side_effect=lambda regiao,tempo=3:localizar('sigilo_cadeado_menu',regiao=regiao))
     return x,buscas
 with patch.dict(sys.modules,{'pyscreeze':NS(Box=Box)}),patch.object(m.principal,'carregar_referencia',side_effect=lambda chave:Image.new('RGB',(20,10),'gray') if chave=='sigilo_menu_oculto' else NS(width=18,height=30)),patch.object(m.principal,'regiao_cadeado_sigilo',return_value=barra):
     # O caminho aprovado não requer nenhuma captura nova.

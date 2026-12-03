@@ -1,4 +1,12 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.15
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.16
+
+## Correção 1.3.16 — distinguir cadeado ativo do cinza no menu
+
+Ao abrir a pequena seta, tenta delimitar a busca pelo retângulo da janela popup do próprio SAJ. Dentro dessa área, considera as correspondências de forma, mas só aceita o candidato cujos traços do CORPO do cadeado continuam escuros, como na referência ativa. Descarta o ícone cinza desabilitado. Não usa somente a seta preta ou a borda do botão como evidência de atividade. Uma correspondência por correlação, isoladamente, não decide o clique.
+
+Se houver um único cadeado ativo, segue para sua seta e Remover sigilo. Se ambos forem cinza ou houver dois realmente ativos, interrompe sem escolher por ordem de posição. O caminho do cadeado visível na barra permanece igual. A busca ampliada da pequena seta no rodapé da 1.3.15 foi mantida.
+
+28 testes automatizados locais passaram. O cenário novo inclui dois cadeados de mesma forma, um ativo e outro cinza, com posições invertidas e fundo de hover, dois cinzas, dois ativos, cinza com seta preta e popup de outro processo. As imagens de teste são geradas em memória, não substituem imagens calibradas. As capturas sigilo_menu_oculto e sigilo_cadeado_menu foram preservadas e continuam sendo utilizadas. Validação no SAJ real pendente; 1.3.8 permanece a última aprovada pelo usuário.
 
 ## Correção 1.3.15 — localizar a setinha no rodapé
 

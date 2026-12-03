@@ -9,7 +9,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.15'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.16'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -849,6 +849,79 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.log('Setinha confirmada pelos traços da imagem calibrada, com tolerância à cor do fundo.')
         return candidatos[0]
 
+    def regiao_popup_sigilo(self, seta, alternativa):
+        """Usa o retângulo do popup do SAJ, evitando os ícones das barras ao fundo."""
+        try:
+            import win32gui
+            import win32process
+            pagina = getattr(self,'autos_hwnd',None)
+            if not pagina:
+                return alternativa
+            pid = win32process.GetWindowThreadProcessId(pagina)[1]
+            candidatos = []
+            def examinar(hwnd,extra):
+                if hwnd==pagina or not win32gui.IsWindowVisible(hwnd) or win32process.GetWindowThreadProcessId(hwnd)[1]!=pid:
+                    return
+                classe = win32gui.GetClassName(hwnd).upper()
+                estilo = win32gui.GetWindowLong(hwnd,-16)
+                if not ('POPUP' in classe or estilo & 0x80000000):
+                    return
+                e,t,d,b = win32gui.GetWindowRect(hwnd)
+                cx,cy = seta.left+seta.width//2,seta.top+seta.height//2
+                dx,dy = max(e-cx,0,cx-d),max(t-cy,0,cy-b)
+                if 50<=d-e<=700 and 20<=b-t<=250 and dx<=80 and dy<=80:
+                    candidatos.append((hwnd,(e,t,d-e,b-t)))
+            win32gui.EnumWindows(examinar,None)
+            win32gui.EnumChildWindows(win32gui.GetAncestor(pagina,2),examinar,None)
+            candidatos = list(dict.fromkeys(candidatos))
+            if len(candidatos)==1:
+                self.log('Busca do cadeado restrita ao retângulo do menu lateral aberto: '+str(candidatos[0][1]))
+                return candidatos[0][1]
+        except (ImportError,OSError,AttributeError):
+            pass
+        return alternativa
+
+    def localizar_cadeado_no_menu(self, regiao, tempo=3):
+        import cv2
+        import numpy as np
+        from pyscreeze import Box
+        referencia = principal.carregar_referencia('sigilo_cadeado_menu').convert('RGB')
+        ref = np.asarray(referencia)
+        tracos = ref.max(axis=2)<110
+        tracos[0,:]=False;tracos[-1,:]=False;tracos[:,0]=False
+        # O desenho do cadeado fica à esquerda; não usar só a seta/borda preta,
+        # que pode continuar escura mesmo quando o ícone está desabilitado.
+        tracos[:,max(1,int(referencia.width*.75)):]=False
+        if np.count_nonzero(tracos)<6:
+            raise RuntimeError('sigilo_cadeado_menu não contém o desenho escuro do cadeado ativo. Capture o botão horizontal inteiro com o cadeado ATIVO e a seta à direita.')
+        molde = cv2.cvtColor(ref,cv2.COLOR_RGB2GRAY)
+        limite = time.monotonic()+tempo
+        while True:
+            self.verificar()
+            tela = np.asarray(self.pg.screenshot(region=regiao).convert('RGB'))
+            ativos = [];encontrados=0
+            if molde.shape[0]<=tela.shape[0] and molde.shape[1]<=tela.shape[1]:
+                notas = cv2.matchTemplate(cv2.cvtColor(tela,cv2.COLOR_RGB2GRAY),molde,cv2.TM_CCOEFF_NORMED)
+                for _ in range(30):
+                    _,nota,_,(x,y) = cv2.minMaxLoc(notas)
+                    if nota<.88:
+                        break
+                    encontrados+=1
+                    trecho = tela[y:y+referencia.height,x:x+referencia.width]
+                    valores = trecho.max(axis=2)[tracos]
+                    if np.median(valores)<=110 and np.mean(valores<120)>=.65:
+                        ativos.append(Box(regiao[0]+x,regiao[1]+y,referencia.width,referencia.height))
+                    dx,dy=max(6,referencia.width//2),max(4,referencia.height//2)
+                    notas[max(0,y-dy):y+dy+1,max(0,x-dx):x+dx+1] = -1
+            if len(ativos)==1:
+                self.log(f'Cadeados semelhantes no menu: {encontrados}; ativo escuro confirmado: 1. Ícones cinza descartados.')
+                return ativos[0]
+            if len(ativos)>1:
+                raise RuntimeError('Mais de um cadeado realmente ativo foi identificado dentro do menu; nenhum clique foi enviado.')
+            if time.monotonic()>=limite:
+                raise RuntimeError('O menu abriu, mas o cadeado ATIVO escuro não foi confirmado; nenhum clique em cadeado cinza foi enviado.')
+            self.aguardar(.1)
+
     def localizar_cadeado_da_decisao(self, painel):
         self.cadeado_no_menu = False
         barra = principal.regiao_cadeado_sigilo(painel,self.pg.size(),principal.carregar_referencia('sigilo_cadeado'))
@@ -871,7 +944,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
         baixo = min(altura,int(seta.top+seta.height+200))
         regiao_menu = (esquerda,topo,direita-esquerda,baixo-topo)
         self.etapa('localizar o cadeado ativo dentro do menu da barra lateral')
-        cadeado = self.localizar_unico('sigilo_cadeado_menu',regiao=regiao_menu,tempo=3)
+        regiao_menu = self.regiao_popup_sigilo(seta,regiao_menu)
+        cadeado = self.localizar_cadeado_no_menu(regiao_menu,tempo=3)
         self.validar_menu_remocao_decisao(cadeado)
         self.cadeado_no_menu = True
         return cadeado
@@ -2031,7 +2105,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.15', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.16', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
