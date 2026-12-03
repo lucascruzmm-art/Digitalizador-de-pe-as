@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.4",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.5",
   "data": "2026-12-02",
-  "revisao": "descendentes_sigilosos_sem_limite_de_recuo_e_releitura_da_expansao",
-  "situacao": "continuidade_ate_decisao_testada_em_simulacao_pendente_no_SAJ",
+  "revisao": "disponibilidade_autos_por_pagina_e_origem_do_ponto",
+  "situacao": "fluxo_ate_remover_sigilo_testado_em_simulacao_pendente_no_SAJ",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 55,
   "peticoes_avulso_integrado": true,

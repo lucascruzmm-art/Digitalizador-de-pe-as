@@ -1,4 +1,4 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.4
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.5
 
 Código completo do robô integrado, com os módulos auxiliares, 55 imagens gerais e a calibração aprovada de petições.
 
@@ -200,3 +200,9 @@ A saída JSON do reconhecimento local é recolhida enquanto o PowerShell executa
 Remove o limite máximo de recuo calculado pela altura da imagem de Peças sigilosas. Variações de fonte, DPI e profundidade da árvore não devem descartar a decisão. O OCR continua restrito à faixa do grupo, excluindo documentos liberados acima; páginas são ignoradas. Se houver conteúdo mas nenhum rótulo classificado, aguarda e relê a mesma faixa até três vezes. Se a leitura continuar inconclusiva, registra os rótulos lidos e interrompe sem presumir ausência. A máscara dos ícones fica à esquerda do texto do grupo, evitando cortar letras dos filhos.
 
 Regressão simulada: decisão com duas páginas, recuos de 4 a 52 pixels, expansão tardia e continuidade para a rotina da decisão sem Cadastro. Uma petição interna continua acionando o Cadastro. Não exige novas imagens nem recalibração. Validação no SAJ pendente.
+
+### Correção 1.3.5 — disponibilidade da árvore nos autos
+
+Nos autos previamente confirmados, valida a página pelo HWND, processo e raiz da janela ativa, e confirma que o ponto da tela pertence a essa página. Não exige que um controle filho/decorativo seja a própria janela em primeiro plano. Legendas desabilitadas não invalidam a página; árvore, botões e campos desabilitados continuam bloqueados. Outra janela sobre o ponto, outro programa, página desabilitada e SAJ travado bloqueiam ações. A disponibilidade inicial da lista pode aguardar até 3 segundos, sem alterar o limite de 2 segundos para procurar Pendências e Prazos.
+
+Regressão simulada com a rotina real da decisão: só Decisão e páginas no grupo → Cadastro dispensado → seleção azul confirmada → cadeado → Remover sigilo → menu encerrado. Sete testes passaram. Imagens e calibrações preservadas; validação no SAJ pendente.

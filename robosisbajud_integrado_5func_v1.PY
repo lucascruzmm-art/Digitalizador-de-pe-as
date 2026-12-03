@@ -9,7 +9,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.4'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.5'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -724,6 +724,50 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.observador.garantir_pesquisar()
         self.tela_atual = 'fluxo'
 
+    def saj_disponivel(self, caixa):
+        """Confirma a página real de autos, sem exigir foco na legenda/controle filho."""
+        hwnd = getattr(self, 'autos_hwnd', None)
+        if not hwnd or getattr(self, 'tela_atual', '') not in (
+                'autos', 'abrindo_autos', 'verificando_peticoes', 'cadastro_peticoes'):
+            return super().saj_disponivel(caixa)
+        import win32gui
+        import win32process
+        self.verificar()
+        try:
+            if not win32gui.IsWindow(hwnd):
+                return False
+            ativo = win32gui.GetForegroundWindow()
+            raiz = win32gui.GetAncestor(hwnd, 2)
+            pid = win32process.GetWindowThreadProcessId(hwnd)[1]
+            if (not ativo or win32gui.GetAncestor(ativo, 2) != raiz
+                    or win32process.GetWindowThreadProcessId(ativo)[1] != pid
+                    or not win32gui.IsWindowVisible(hwnd) or not win32gui.IsWindowEnabled(hwnd)
+                    or not win32gui.IsWindowEnabled(raiz)):
+                return False
+            ponto = (int(caixa.left + caixa.width//2), int(caixa.top + caixa.height//2))
+            sobre = win32gui.WindowFromPoint(ponto)
+            if (not sobre or (sobre != hwnd and not win32gui.IsChild(hwnd, sobre))
+                    or win32process.GetWindowThreadProcessId(sobre)[1] != pid
+                    or not win32gui.IsWindowVisible(sobre)):
+                return False
+            # Legendas decorativas podem ser desabilitadas. Um controle de ação
+            # desabilitado (árvore, botão, campo etc.) continua indisponível.
+            if not win32gui.IsWindowEnabled(sobre):
+                classe = win32gui.GetClassName(sobre).upper()
+                if classe not in ('STATIC', 'TLABEL', 'TCUSTOMLABEL', 'TDBTEXT'):
+                    return False
+            if sys.platform == 'win32':
+                import ctypes
+                from ctypes import wintypes
+                funcao = ctypes.WinDLL('user32', use_last_error=True).IsHungAppWindow
+                funcao.argtypes = [wintypes.HWND]
+                funcao.restype = wintypes.BOOL
+                if funcao(raiz):
+                    return False
+            return True
+        except Exception:
+            return False
+
     def memorizar_autos(self, hwnd, rotulo):
         import win32gui
         esquerda, topo, direita, baixo = win32gui.GetWindowRect(hwnd)
@@ -962,8 +1006,12 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.etapa('verificar se há outras peças sigilosas além de decisão')
         largura, altura = self.pg.size()
         cabecalho = self.localizar_unico('sigilo_lista', regiao=(0, 90, min(500, largura), altura - 90))
-        if not self.saj_disponivel(cabecalho):
-            raise RuntimeError('A lista de documentos não está disponível para conferir as peças sigilosas.')
+        limite_lista = time.monotonic() + 3
+        while not self.saj_disponivel(cabecalho):
+            self.verificar()
+            if time.monotonic() >= limite_lista:
+                raise RuntimeError('A lista de documentos não ficou disponível nos autos ativos após 3 segundos; nenhum clique foi enviado.')
+            self.aguardar(.1)
         x, y = int(cabecalho.left + cabecalho.width // 2), int(cabecalho.top + cabecalho.height + 22)
         controle = Desktop(backend='win32').from_point(x, y)
         for _ in range(8):
@@ -1607,7 +1655,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.4', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.5', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
