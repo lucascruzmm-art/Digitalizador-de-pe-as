@@ -4,13 +4,14 @@ import sys
 import re
 import time
 import queue
+import threading
 from pathlib import Path
 import tkinter as tk
 BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.21'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.22'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -1928,6 +1929,25 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.tela_atual = 'fluxo'
         return 'Observação atualizada com o Status; nova pesquisa preparada'
 
+    def executar_acao(self, registro, acoes, acao, funcao):
+        anteriores = registro.get('_retomada_concluidas', ())
+        if acao in anteriores:
+            self.verificar()
+            if acao not in self.concluidas:
+                self.concluidas.append(acao)
+            self.resultados_acoes.append('Mantida ação já concluída: ' + principal.NOMES_ACOES[acao])
+            self.log('Retomada: preservar ' + principal.NOMES_ACOES[acao] + ' já concluída neste processo.')
+            return
+        iid = registro.get('_iid_lote')
+        if iid is not None:
+            self.evento('checkpoint_acao', (iid, acao, False))
+        try:
+            return super().executar_acao(registro, acoes, acao, funcao)
+        finally:
+            # A ação pode ter terminado antes de uma falha no histórico.
+            if iid is not None and acao in self.concluidas:
+                self.evento('checkpoint_acao', (iid, acao, True))
+
     def processo(self, registro, acoes):
         self.registro_corrente = registro
         self.monitorar_pendencias = False
@@ -2096,11 +2116,21 @@ class MetricasExecucao:
         self.inicio = None
         self.fim = None
         self.resultados = {}
+        self.acumulado = 0
 
     def iniciar(self, agora):
         self.inicio = agora
         self.fim = None
         self.resultados.clear()
+        self.acumulado = 0
+
+    def retomar(self, agora):
+        if self.inicio is None:
+            self.iniciar(agora)
+        elif self.fim is not None:
+            self.acumulado += max(0, self.fim - self.inicio)
+            self.inicio = agora
+            self.fim = None
 
     def registrar(self, tipo, dados, agora):
         if self.inicio is None or self.fim is not None:
@@ -2123,10 +2153,35 @@ class MetricasExecucao:
             self.fim = agora
 
     def valores(self, agora):
-        segundos = 0 if self.inicio is None else max(0, (self.fim if self.fim is not None else agora) - self.inicio)
+        segundos = 0 if self.inicio is None else self.acumulado + max(0, (self.fim if self.fim is not None else agora) - self.inicio)
         sucessos = sum(v == 'sucesso' for v in self.resultados.values())
         erros = sum(v == 'erro' for v in self.resultados.values())
         return segundos, sucessos, erros, segundos / sucessos if sucessos else None
+
+
+class LoteRetomavel:
+    """Estado real do motor na sessão, independente do texto editável da tabela."""
+    def __init__(self, ids, assinatura, acoes):
+        self.ids = tuple(ids)
+        self.assinatura = assinatura
+        self.acoes = tuple(acoes)
+        self.resultados = {}
+        self.concluidas = {}
+        self.tentadas = {}
+
+    def registrar(self, tipo, dados):
+        if tipo == 'linha':
+            iid, texto = dados
+            self.resultados[iid] = 'sucesso' if texto.startswith('Concluído') else 'pendente'
+        elif tipo == 'checkpoint_acao':
+            iid, acao, concluida = dados
+            self.tentadas.setdefault(iid, set()).add(acao)
+            if concluida:
+                self.concluidas.setdefault(iid, set()).add(acao)
+
+    def pendentes(self, existentes):
+        existentes = set(existentes)
+        return [iid for iid in self.ids if iid in existentes and self.resultados.get(iid) != 'sucesso']
 
 
 def formatar_duracao(segundos):
@@ -2140,18 +2195,30 @@ class AplicativoVersao11(AplicativoIntegrado):
     def __init__(self, root):
         self.metricas = MetricasExecucao()
         self.eventos_metricas = queue.SimpleQueue()
+        self.lote_retomavel = None
+        self.retomando = False
+        self.posicoes_execucao = ()
+        self.total_execucao = 0
+        self.edicoes_manuais = {}
+        self.coluna_editor = None
         self.status_manuais = {}
         super().__init__(root)
         self.compactar_lateral()
         self.organizar_acoes_interface()
         self.tabela.column('status', width=150)
         self.tabela.bind('<Double-1>', self.editar_celula)
-        self.tabela.bind('<F2>', lambda evento: self.editar_status())
-        self.menu_processos.insert_command(0, label='Editar STATUS da linha', command=self.editar_status)
+        self.tabela.bind('<F2>', lambda evento: self.editar_coluna(getattr(self, 'ultima_coluna', 'processo')))
+        self.tabela.bind('<ButtonRelease-1>', self.guardar_coluna, add='+')
+        self.tabela.bind('<Control-a>', self.selecionar_todos_processos)
+        self.tabela.bind('<Control-A>', self.selecionar_todos_processos)
+        self.tabela.configure(selectmode='extended')
+        self.menu_processos.insert_command(0, label='Editar célula (F2)', command=lambda: self.editar_coluna(getattr(self, 'ultima_coluna', 'processo')))
+        self.menu_processos.add_command(label='Selecionar todos (Ctrl+A)', command=self.selecionar_todos_processos)
         self.btn_exportar = principal.ttk.Button(self.btn_parar.master, text='Exportar relatório', command=self.exportar_relatorio)
         self.btn_exportar.pack(side='right')
+        self.btn_retomar = principal.ttk.Button(self.btn_parar.master, text='Retomar lote', command=self.retomar_lote, state='disabled')
         self.evento('log', 'Proteção sem Ctrl+A carregada: ' + str(sum(mod._atalhos_substituidos for mod in (principal, observacao, transicao))) + ' chamadas substituídas nos módulos de base.')
-        self.evento('log', 'STATUS: dois cliques na célula ou F2. Enter ou Tab salva; Esc cancela. A planilha original não é modificada.')
+        self.evento('log', 'Todas as colunas: dois cliques ou F2. Enter/Tab salva; Esc cancela. Ctrl/Shift seleciona várias linhas; Ctrl+A seleciona a tabela. Alterações valem nesta sessão, sem modificar o Excel.')
         self.modernizar_layout()
         self.criar_painel_metricas()
 
@@ -2178,7 +2245,15 @@ class AplicativoVersao11(AplicativoIntegrado):
 
     def evento(self, tipo, dados):
         # A thread do motor só envia dados. Todo acesso ao Tk fica na thread UI.
-        if tipo in ('linha', 'fim'):
+        if tipo == 'atual' and getattr(self, 'posicoes_execucao', ()):
+            numero, separador, processo = dados.partition(' • ')
+            indice = int(numero.split('/')[0]) - 1
+            if 0 <= indice < len(self.posicoes_execucao):
+                dados = f'{self.posicoes_execucao[indice]}/{self.total_execucao}' + separador + processo
+        elif tipo == 'progresso' and getattr(self, 'posicoes_execucao', ()):
+            indice = max(0, min(len(self.posicoes_execucao)-1, round(dados * len(self.posicoes_execucao) / 100)-1))
+            dados = self.posicoes_execucao[indice] / self.total_execucao * 100
+        if tipo in ('linha', 'fim', 'checkpoint_acao'):
             self.eventos_metricas.put((tipo, dados, time.monotonic()))
         return super().evento(tipo, dados)
 
@@ -2189,6 +2264,8 @@ class AplicativoVersao11(AplicativoIntegrado):
             except queue.Empty:
                 break
             self.metricas.registrar(tipo, dados, instante)
+            if getattr(self, 'lote_retomavel', None) is not None:
+                self.lote_retomavel.registrar(tipo, dados)
 
     def exibir_metricas(self):
         if not hasattr(self, 'resumo_execucao'):
@@ -2201,13 +2278,17 @@ class AplicativoVersao11(AplicativoIntegrado):
     def atualizar_metricas_periodicamente(self):
         self.consumir_metricas()
         self.exibir_metricas()
+        self.atualizar_botao_retomar()
         self.root.after(250, self.atualizar_metricas_periodicamente)
 
     def definir_executando(self, ativo):
         if ativo and not self.executando:
             # Só inicia depois que as validações da preparação passaram.
             self.consumir_metricas()
-            self.metricas.iniciar(time.monotonic())
+            if self.retomando:
+                self.metricas.retomar(time.monotonic())
+            else:
+                self.metricas.iniciar(time.monotonic())
             self.atual.set('Aguardando primeiro processo')
         elif not ativo:
             self.consumir_metricas()
@@ -2216,6 +2297,7 @@ class AplicativoVersao11(AplicativoIntegrado):
         if hasattr(self, 'btn_exportar'):
             self.btn_exportar.configure(state='disabled' if ativo else 'normal')
         self.exibir_metricas()
+        self.atualizar_botao_retomar()
 
     def organizar_acoes_interface(self):
         ttk = principal.ttk
@@ -2394,7 +2476,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.21', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.22', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -2424,6 +2506,7 @@ class AplicativoVersao11(AplicativoIntegrado):
         self.btn_exportar.configure(style='TButton')
         self.btn_lote.pack(side='left')
         self.btn_individual.pack(side='left', padx=8)
+        self.btn_retomar.pack(side='left', padx=(0, 8))
         self.btn_parar.pack(side='left')
         self.btn_exportar.pack(side='right')
         self.progresso.configure(style='Horizontal.TProgressbar')
@@ -2452,7 +2535,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                              + '\n'.join(pendentes)
                              + '\n\nDesmarque-as para executar as funções disponíveis.')
 
-    def iniciar(self, lote):
+    def iniciar(self, lote, retomar=False):
         if self.executando:
             return
         try:
@@ -2471,7 +2554,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                 if janela.winfo_exists():
                     janela.destroy()
             self.calibrador_peticoes.janelas_calibragem.clear()
-        return super().iniciar(lote)
+        return self.executar_interface(lote, retomar)
 
     def compactar_lateral(self):
         ttk = principal.ttk
@@ -2519,7 +2602,7 @@ class AplicativoVersao11(AplicativoIntegrado):
         self.root.update_idletasks()
 
     def conferir(self):
-        if self.executando:
+        if self.executando or not self.salvar_edicao_codigo():
             return
         try:
             self.validar_acoes_disponiveis()
@@ -2530,6 +2613,7 @@ class AplicativoVersao11(AplicativoIntegrado):
             caminho = str(Path(self.planilha.get()).resolve())
             if caminho != self.planilha_carregada:
                 self.status_manuais.clear()
+                self.edicoes_manuais.clear()
         except Exception:
             pass
         leitor_anterior = principal.ler_planilha
@@ -2537,6 +2621,10 @@ class AplicativoVersao11(AplicativoIntegrado):
         def ler_editados(caminho, pasta='', acoes=ACOES):
             registros = ler_planilha(caminho, pasta, acoes)
             for indice, registro in enumerate(registros):
+                editados = self.edicoes_manuais.get(registro['linha'], {})
+                if editados:
+                    registro.update(editados)
+                    registros[indice] = registro = self.validar_registro_editado(registro, acoes)
                 chave = (registro['linha'], principal.digitos(registro['processo']))
                 if chave in self.status_manuais:
                     registros[indice] = aplicar_status(registro, self.status_manuais[chave], acoes, self.codigos_manuais.get(chave))
@@ -2544,76 +2632,155 @@ class AplicativoVersao11(AplicativoIntegrado):
         principal.ler_planilha = ler_editados
         try:
             super().conferir()
+            self.lote_retomavel = None
+            for iid, registro in self.registros.items():
+                edits = self.edicoes_manuais.get(registro['linha'], {})
+                if 'resultado' in edits:
+                    registro['resultado'] = edits['resultado']
+                    self.tabela.set(iid, 'resultado', edits['resultado'])
+            self.atualizar_botao_retomar()
         finally:
             principal.ler_planilha = leitor_anterior
 
-    def editar_celula(self, event):
-        if self.tabela.identify_column(event.x) == '#2':
-            return self.editar_status(event)
-        return self.editar_codigo(event)
+    def atualizar_botao_retomar(self):
+        if not hasattr(self, 'btn_retomar'):
+            return
+        lote = self.lote_retomavel
+        disponivel = not self.executando and lote is not None and bool(lote.pendentes(self.registros))
+        self.btn_retomar.configure(state='normal' if disponivel else 'disabled')
 
-    def cancelar_edicao_codigo(self, event=None):
-        self.editando_status = False
-        return super().cancelar_edicao_codigo(event)
+    def retomar_lote(self):
+        return self.iniciar(True, retomar=True)
 
-    def salvar_edicao_codigo(self, event=None):
-        if not getattr(self, 'editando_status', False):
-            return super().salvar_edicao_codigo(event)
-        editor = getattr(self, 'editor_codigo', None)
-        if editor is None:
-            self.editando_status = False
-            return True
-        iid = self.editor_codigo_iid
-        registro = self.registros[iid]
-        texto = editor.get()
-        chave = (registro['linha'], principal.digitos(registro['processo']))
-        novo = aplicar_status(registro, texto, self.opcoes_execucao(), self.codigos_manuais.get(chave))
-        self.status_manuais[chave] = texto
-        self.registros[iid] = novo
-        self.tabela.set(iid, 'status', texto)
-        self.tabela.set(iid, 'codigo', novo.get('codigo', ''))
-        resultado = novo['erro'] or novo.get('resultado') or 'Pronto para as ações selecionadas'
-        self.tabela.set(iid, 'resultado', resultado)
-        if novo['erro'] or resultado.startswith(('Erro', 'Interrompido')):
-            tags = ('erro',)
-        elif resultado.startswith('Concluído'):
-            tags = ('feito',)
+    def preparar_tarefas_interface(self, lote, retomar, acoes):
+        assinatura = self.assinatura_conferencia(acoes)
+        if self.conferencia != assinatura:
+            raise ValueError('As ações, a planilha ou a pasta mudaram. Clique em Conferir planilha e ações novamente.')
+        plano = self.lote_retomavel
+        if retomar:
+            if plano is None or plano.assinatura != assinatura or plano.acoes != tuple(acoes):
+                raise ValueError('Não há lote compatível para retomar nesta sessão. Confira a planilha e inicie um novo lote.')
+            ids = plano.pendentes(self.registros)
         else:
-            tags = ()
-        self.tabela.item(iid, tags=tags)
-        self.cancelar_edicao_codigo()
-        self.atualizar_resumo()
-        self.estado.set('STATUS atualizado nesta sessão')
-        self.evento('log', 'STATUS editado para o processo ' + novo['processo'])
-        return True
+            ids = list(self.tabela.get_children() if lote else self.tabela.selection())
+            if not lote and len(ids) != 1:
+                raise ValueError('Selecione exatamente um processo para Executar selecionado.')
+        anteriores = principal.ler_historico() if 'juntada' in acoes else set()
+        tarefas = []
+        for iid in ids:
+            registro = self.registros[iid]
+            if registro['erro']:
+                if retomar or not lote:
+                    raise ValueError(f'{registro["processo"]}: {registro["erro"]}')
+                continue
+            copia = dict(registro)
+            feitas = plano.concluidas.get(iid, set()) if retomar else set()
+            tentativa_incerta = retomar and 'juntada' in plano.tentadas.get(iid, set()) and 'juntada' not in feitas
+            if 'juntada' in acoes and 'juntada' not in feitas and (principal.digitos(registro['processo']) in anteriores or tentativa_incerta):
+                if lote and not retomar:
+                    self.tabela.set(iid, 'resultado', 'Juntada já tentada no histórico — revisar; nenhuma ação iniciada')
+                    continue
+                if not principal.messagebox.askyesno('Juntada já tentada',
+                        f'{registro["processo"]}: há uma tentativa anterior de juntada sem conclusão confirmada nesta sessão. '
+                        'Confira o SAJ para evitar PDF duplicado. Deseja executar a juntada novamente?', parent=self.root):
+                    return None
+            if 'juntada' in acoes:
+                principal.validar_codigo(registro['codigo'])
+            copia['_iid_lote'] = iid
+            copia['_retomada_concluidas'] = tuple(feitas)
+            tarefas.append((iid, copia))
+        if not tarefas:
+            raise ValueError('Não há processos pendentes elegíveis para esta execução.')
+        return tarefas, assinatura
+
+    def executar_interface(self, lote, retomar=False):
+        if self.executando or not self.salvar_edicao_codigo():
+            return
+        try:
+            acoes = self.opcoes_execucao()
+            # Mesmas dependências e preparação do início aprovado.
+            import pyautogui, pyperclip, cv2, pywinauto
+            preparado = self.preparar_tarefas_interface(lote, retomar, acoes)
+            if preparado is None:
+                return
+            tarefas, assinatura = preparado
+            erros = principal.validar_referencias(principal.imagens_necessarias(acoes, self.inicio.get()))
+            if erros:
+                raise ValueError('Calibre ou substitua estas imagens antes de iniciar:\n\n' + '\n\n'.join(erros))
+        except Exception as exc:
+            principal.messagebox.showerror('Preparação', str(exc), parent=self.root)
+            return
+        # Troca o estado somente depois que toda a preparação foi aceita.
+        self.consumir_metricas()
+        if not retomar:
+            self.lote_retomavel = LoteRetomavel([iid for iid, _ in tarefas], assinatura, acoes)
+        ordem = [iid for iid in self.lote_retomavel.ids if iid in self.registros]
+        self.posicoes_execucao = tuple(ordem.index(iid) + 1 for iid, _ in tarefas)
+        self.total_execucao = len(ordem)
+        self.retomando = retomar
+        self.definir_executando(True)
+        self.retomando = False
+        self.parar.clear()
+        self.progresso['value'] = (self.posicoes_execucao[0]-1) / self.total_execucao * 100
+        self.estado.set('Retomando lote' if retomar else 'Preparando execução')
+        inicio = self.inicio.get()
+        self.root.iconify()
+        def trabalho():
+            try:
+                MotorIntegrado(self.parar, self.evento).executar(tarefas, acoes, inicio)
+            except Exception as exc:
+                self.evento('fase', 'Execução interrompida')
+                self.evento('log', str(exc))
+            finally:
+                self.evento('fim', None)
+        threading.Thread(target=trabalho, daemon=True).start()
+
+    def selecionar_todos_processos(self, event=None):
+        if not self.executando and self.salvar_edicao_codigo():
+            self.tabela.selection_set(self.tabela.get_children())
+        return 'break'
+
+    def guardar_coluna(self, event):
+        coluna = self.tabela.identify_column(event.x)
+        if coluna in ('#1', '#2', '#3', '#4'):
+            self.ultima_coluna = ('processo', 'status', 'codigo', 'resultado')[int(coluna[1:])-1]
+
+    def editar_celula(self, event):
+        if self.tabela.identify_region(event.x, event.y) != 'cell':
+            return 'break'
+        coluna = self.tabela.identify_column(event.x)
+        if coluna not in ('#1', '#2', '#3', '#4'):
+            return 'break'
+        return self.editar_coluna(('processo', 'status', 'codigo', 'resultado')[int(coluna[1:])-1], event)
 
     def editar_status(self, event=None):
+        return self.editar_coluna('status', event)
+
+    def editar_codigo(self, event=None):
+        return self.editar_coluna('codigo', event)
+
+    def editar_coluna(self, coluna, event=None):
         if self.executando or not self.salvar_edicao_codigo():
             return 'break'
-        if event is not None:
-            if self.tabela.identify_region(event.x, event.y) != 'cell' or self.tabela.identify_column(event.x) != '#2':
-                return 'break'
-            iid = self.tabela.identify_row(event.y)
-        else:
-            selecionadas = self.tabela.selection()
-            iid = self.tabela.focus() or (selecionadas[0] if selecionadas else '')
-        if not iid or iid not in self.registros:
+        selecionadas = self.tabela.selection()
+        iid = self.tabela.identify_row(event.y) if event is not None else self.tabela.focus() or (selecionadas[0] if selecionadas else '')
+        if iid not in self.registros:
             return 'break'
-        self.tabela.selection_set(iid)
+        self.ultima_coluna = coluna
         self.tabela.focus(iid)
+        if iid not in selecionadas:
+            self.tabela.selection_set(iid)
         self.tabela.see(iid)
         self.tabela.update_idletasks()
-        caixa = self.tabela.bbox(iid, 'status')
+        caixa = self.tabela.bbox(iid, coluna)
         if not caixa:
             return 'break'
         x, y, largura, altura = caixa
         editor = principal.ttk.Entry(self.tabela)
-        editor.insert(0, self.registros[iid].get('status', ''))
+        editor.insert(0, self.tabela.set(iid, coluna))
         editor.place(x=x, y=y, width=largura, height=altura)
-        self.editor_codigo = editor
-        self.editor_codigo_iid = iid
-        self.editando_status = True
-
+        self.editor_codigo, self.editor_codigo_iid, self.coluna_editor = editor, iid, coluna
+        self.editando_status = coluna == 'status'
         def confirmar(evento=None):
             if self.salvar_edicao_codigo():
                 self.tabela.focus_set()
@@ -2624,6 +2791,100 @@ class AplicativoVersao11(AplicativoIntegrado):
         editor.select_range(0, 'end')
         editor.focus_set()
         return 'break'
+
+    def cancelar_edicao_codigo(self, event=None):
+        self.coluna_editor = None
+        self.editando_status = False
+        return super().cancelar_edicao_codigo(event)
+
+    def validar_registro_editado(self, registro, acoes):
+        novo = dict(registro)
+        chave = principal.digitos(novo['processo'])
+        erro = ''
+        if len(chave) != 20:
+            erro = 'Processo deve ser Texto com 20 dígitos'
+        elif any(r['linha'] != novo['linha'] and principal.digitos(r['processo']) == chave for r in self.registros.values()):
+            erro = 'Processo repetido na planilha'
+        novo['observacao'] = novo.get('status', '')
+        if 'juntada' in acoes:
+            pdfs = [p for p in Path(self.pasta.get()).glob('*') if p.is_file() and p.suffix.lower() == '.pdf' and principal.digitos(p.stem) == chave]
+            novo['pdf'] = str(pdfs[0].resolve()) if len(pdfs) == 1 else ''
+            if not erro and principal.normalizar(novo.get('status', '')) not in ('IRRISORIO', 'PARCIAL', 'INTEGRAL'):
+                erro = 'Status inválido para Juntar PDF'
+            if not erro and len(pdfs) != 1:
+                erro = 'PDF ausente ou mais de um correspondente'
+        if 'observacao' in acoes and not novo.get('status', '').strip() and not erro:
+            erro = 'Status vazio para mudar observação'
+        novo['erro'] = erro
+        return novo
+
+    def salvar_edicao_codigo(self, event=None):
+        editor = getattr(self, 'editor_codigo', None)
+        if editor is None:
+            return True
+        iid, coluna = self.editor_codigo_iid, self.coluna_editor
+        original = self.registros[iid]
+        texto = editor.get()
+        try:
+            acoes = self.opcoes_execucao()
+            if coluna == 'processo':
+                texto = texto.strip()
+                if len(principal.digitos(texto)) != 20:
+                    raise ValueError('O número do processo precisa conter 20 dígitos.')
+                if any(k != iid and principal.digitos(r['processo']) == principal.digitos(texto) for k,r in self.registros.items()):
+                    raise ValueError('Este processo já existe na lista.')
+            elif coluna == 'codigo' and (texto.strip() or 'juntada' in acoes):
+                texto = principal.validar_codigo(texto)
+            novo = dict(original)
+            novo[coluna] = texto
+            if coluna == 'status':
+                novo['codigo'] = {'IRRISORIO': '938', 'PARCIAL': '939', 'INTEGRAL': '939'}.get(principal.normalizar(texto), novo.get('codigo', ''))
+                manual = self.codigos_manuais.get((novo['linha'], principal.digitos(novo['processo'])))
+                if manual is not None:
+                    novo['codigo'] = manual
+            if coluna != 'resultado':
+                novo = self.validar_registro_editado(novo, acoes)
+        except ValueError as exc:
+            principal.messagebox.showerror('Valor inválido', str(exc), parent=self.root)
+            editor.focus_set()
+            return False
+        self.registros[iid] = novo
+        edits = self.edicoes_manuais.setdefault(novo['linha'], {})
+        edits[coluna] = texto
+        chave = (novo['linha'], principal.digitos(novo['processo']))
+        if coluna == 'status':
+            self.status_manuais[chave] = texto
+            edits['codigo'] = novo.get('codigo', '')
+        elif coluna == 'codigo':
+            self.codigos_manuais[chave] = texto
+        if coluna == 'processo' and texto != original['processo']:
+            novo['resultado'] = ''
+            novo['tentado'] = False
+            edits.pop('resultado', None)
+            self.metricas.resultados.pop(iid, None)
+            if self.lote_retomavel is not None:
+                for mapa in (self.lote_retomavel.resultados, self.lote_retomavel.concluidas, self.lote_retomavel.tentadas):
+                    mapa.pop(iid, None)
+        # Resultado é uma anotação editável, sem fabricar execução ou sucesso.
+        resultado = novo['erro'] or novo.get('resultado') or 'Pronto para as ações selecionadas'
+        if coluna == 'resultado':
+            resultado = texto
+        for nome in ('processo', 'status', 'codigo'):
+            self.tabela.set(iid, nome, novo.get(nome, ''))
+        self.tabela.set(iid, 'resultado', resultado)
+        self.tabela.item(iid, tags=('erro',) if novo['erro'] or resultado.startswith(('Erro','Interrompido')) else ())
+        self.cancelar_edicao_codigo()
+        self.atualizar_resumo()
+        self.exibir_metricas()
+        self.atualizar_botao_retomar()
+        self.estado.set(f'{coluna.upper()} atualizado nesta sessão')
+        self.evento('log', f'{coluna.upper()} editado para o processo {novo["processo"]}')
+        return True
+
+    def excluir_selecionados(self, event=None):
+        resultado = super().excluir_selecionados(event)
+        self.atualizar_botao_retomar()
+        return resultado
 
     def exportar_relatorio(self):
         if self.executando or not self.salvar_edicao_codigo():

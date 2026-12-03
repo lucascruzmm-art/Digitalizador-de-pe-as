@@ -1,4 +1,20 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.21
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.22
+
+## Atualização 1.3.22 — retomar lote, editar colunas e excluir várias linhas
+
+**Retomar lote** reativa a execução na mesma sessão do robô, incluindo o primeiro processo com erro/interrompido ou ainda pendente. Preserva a ordem e não repete processos concluídos com sucesso, mesmo que existam sucessos depois de uma falha recuperável. O andamento continua relativo ao lote original. O botão fica habilitado somente com o motor parado e processos pendentes ainda presentes na lista.
+
+O cronômetro acumula os trechos de execução e exclui o intervalo parado entre tentativas. Os contadores e a média são mantidos por processo: se uma linha com erro terminar com sucesso na retomada, seu resultado substitui o erro, sem duplicar a contagem. Iniciar lote e Executar selecionado continuam começando uma nova execução com métricas zeradas. A retomada não persiste após fechar o aplicativo; Conferir novamente inicia uma nova conferência e descarta o ponto de retomada. Mudanças na planilha/ações/pasta exigem nova conferência.
+
+Checkpoints registram as ações que já terminaram no processo interrompido, inclusive quando a gravação do histórico falha depois da ação. A retomada mantém essas ações e executa as pendentes, usando os mesmos procedimentos de navegação aprovados. Juntada já concluída nesta sessão não é repetida. Se houve uma tentativa de juntada sem conclusão confirmada, mantém a confirmação de revisão no SAJ antes de repetir, para evitar PDF duplicado. Corrija a causa do erro e feche caixas pendentes no SAJ antes de retomar.
+
+Todas as quatro colunas (**Processo, Status, Código e Resultado**) podem ser editadas por dois cliques na célula ou F2 na última coluna clicada. Enter/Tab salva e Esc cancela. Processo exige 20 dígitos e não aceita duplicados; Código mantém sua validação e pode ser editado também sem Juntar PDF. Ao mudar Processo, o PDF correspondente é procurado novamente e checkpoints daquela linha são descartados. As edições valem nesta sessão e são reaplicados ao Conferir a mesma planilha; não alteram o Excel original. Resultado é uma anotação: escrevê-lo manualmente não registra sucesso, não muda os contadores e não faz o robô pular o processo na retomada.
+
+A seleção múltipla usa **Ctrl+clique**, **Shift+clique** para intervalos e **Ctrl+A** com foco na tabela. Remover da lista ou Delete exclui todas as selecionadas, preservando a exclusão apenas da lista do robô. Edição, exclusão e retomada ficam bloqueadas enquanto o motor executa.
+
+32 testes locais passaram, incluindo checkpoints, tempo acumulado sem pausa, retomada com PDF já concluído, proteção de tentativa incerta e assinatura divergente. A interface real em Windows emulado passou com motor simulado: falha na segunda linha → retomada inclusiva sem repetir a primeira → sucesso nas restantes, contadores e relógio preservados, edição de quatro colunas, validação de entrada e exclusão múltipla. Também passou a regressão da interface de ações. Os procedimentos de automação aprovados foram preservados por comparação AST; foi acrescentado um adaptador de checkpoints/ações já concluídas. Falta validar a retomada no SAJ real. **A 1.3.21 permanece a última versão aprovada pelo usuário.**
+
+Atualize somente `robosisbajud_integrado_5func_v1.PY`. Imagens, calibrações e módulos de base foram preservados.
 
 ## Referência estável e última versão aprovada: 1.3.21
 
