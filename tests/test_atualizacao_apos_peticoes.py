@@ -11,6 +11,8 @@ from PIL import Image,ImageDraw
 base=Path(__file__).resolve().parents[1]
 loader=importlib.machinery.SourceFileLoader('integrado_f5_teste',str(base/'robosisbajud_integrado_5func_v1.PY'))
 spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m)
+m.MotorIntegrado.ha_pecas_sigilosas=Mock(return_value=True) # Pré-condição presente; filtro exercitado em teste próprio.
+
 Box=namedtuple('Box','left top width height')
 registro={'processo':'0000001-00.0000.8.26.0000'}
 

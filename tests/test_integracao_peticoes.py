@@ -12,6 +12,8 @@ base=Path(__file__).resolve().parents[1]
 loader=importlib.machinery.SourceFileLoader('integrado_peticoes_teste',str(base/'robosisbajud_integrado_5func_v1.PY'))
 spec=importlib.util.spec_from_loader(loader.name,loader)
 m=importlib.util.module_from_spec(spec);loader.exec_module(m)
+m.MotorIntegrado.ha_pecas_sigilosas=Mock(return_value=True) # Pré-condição presente; filtro exercitado em teste próprio.
+
 CNJ='0000001-00.0000.8.26.0000'
 registro={'processo':CNJ,'status':'PARCIAL','observacao':'PARCIAL','codigo':'939','linha':2,'erro':''}
 

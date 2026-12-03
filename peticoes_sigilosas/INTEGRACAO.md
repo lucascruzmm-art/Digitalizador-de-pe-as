@@ -1,3 +1,7 @@
+## Integrado 1.3.9 — mudança pendente de validação
+
+A etapa de sigilo agora tem como pré-condição o grupo Peças sigilosas existir ao fim da árvore. Ausência confirmada dispensa Cadastro/cadeado e segue outras ações; presença mantém a sequência aprovada de 1.3.8. Durante o Cadastro, o adaptador integrado fecha somente a janela identificada como Pendências e Prazos do Processo do mesmo SAJ, enviando Enter, sem marcar pendências. O motor avulso não foi alterado. A aprovação de 1.3.8 abaixo permanece como referência; não se estende automaticamente à 1.3.9.
+
 # Aprovação vigente — Integrado 1.3.8
 
 Em 03/12/2026, o usuário aprovou no SAJ a execução conjunta de **Retirar sigilo/Petição + Retirar sigilo/Decisão**, e definiu 1.3.8 como a versão mais recente aprovada. Código: `0eb13f9902f13225c1ccb324f69b81c1ceb37a9f`. Cadastro → conferência/retirada das petições → fechar → autos/F5 → decisão pelo cadeado → Remover sigilo. A cor azul não é condição obrigatória; a versão 1.3.8 identifica o alvo e confirma o cadeado ativo.

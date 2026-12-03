@@ -1,4 +1,12 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.8
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.9
+
+## Atualização 1.3.9 — em validação
+
+Antes de Retirar sigilo/Petição ou Decisão, leva a árvore de documentos ao fim e verifica a presença do grupo Peças sigilosas. Se o grupo não existir, dispensa Cadastro e cadeado e segue as demais ações selecionadas. Uma falha ao chegar ao fim da árvore continua sendo erro, sem presumir ausência. Se o grupo existir, preserva Cadastro/petições → fechar → autos/F5 → decisão pelo cadeado. Não classifica os documentos por OCR.
+
+Durante o Cadastro de Petições, identifica a janela Pendências e Prazos do Processo pelo título e pelo processo Windows dos autos confirmados. Envia um Enter para fechar, sem selecionar ou encerrar pendências. Não envia Enter em outros diálogos e não repete enquanto a mesma janela está fechando. Esta mudança está no adaptador integrado; o motor avulso aprovado e as imagens/calibrações permanecem intactos.
+
+Nove testes passaram, incluindo grupo presente/ausente, outras ações após ausência, falha de rolagem, popup de pendências, outro programa e outros títulos. Validação no SAJ pendente. **A versão 1.3.8 continua sendo a mais recente aprovada**, especificamente para Petição + Decisão.
 
 ## Versão mais recente aprovada: 1.3.8
 

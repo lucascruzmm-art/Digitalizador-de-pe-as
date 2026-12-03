@@ -8,6 +8,8 @@ from PIL import Image
 b=Path(__file__).resolve().parents[1]
 loader=importlib.machinery.SourceFileLoader('teste_disponibilidade',str(b/'robosisbajud_integrado_5func_v1.PY'))
 spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m)
+m.MotorIntegrado.ha_pecas_sigilosas=Mock(return_value=True) # Pré-condição presente; filtro exercitado em teste próprio.
+
 Box=namedtuple('Box','left top width height')
 x=object.__new__(m.MotorIntegrado)
 x.fase='teste';x.autos_hwnd=3;x.autos_iniciados=True;x.tela_atual='autos'

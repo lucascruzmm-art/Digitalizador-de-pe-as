@@ -9,7 +9,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.8'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.9'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -463,6 +463,65 @@ class PeticoesIntegradas(peticoes.Motor):
                          entrada=EntradaPeticoes(integrador.pg))
         self.integrador = integrador
         self.registro = registro
+
+    def verificar(self):
+        super().verificar()
+        if getattr(self, '_fechando_pendencias', False):
+            return
+        agora = time.monotonic()
+        if agora-getattr(self, '_ultima_busca_pendencias', -1) < .15:
+            return
+        self._ultima_busca_pendencias = agora
+        self.fechar_pendencias_cadastro()
+
+    def fechar_pendencias_cadastro(self):
+        import win32gui
+        import win32process
+        ativo = win32gui.GetForegroundWindow()
+        pagina = getattr(self.integrador, 'autos_hwnd', None)
+        pid = getattr(self, 'pid', None)
+        if pid is None and pagina and win32gui.IsWindow(pagina):
+            pid = win32process.GetWindowThreadProcessId(pagina)[1]
+        if (pid is None or not ativo or win32process.GetWindowThreadProcessId(ativo)[1] != pid):
+            return False
+        candidatos = []
+        def examinar(hwnd, extra):
+            if (win32gui.IsWindowVisible(hwnd) and win32process.GetWindowThreadProcessId(hwnd)[1] == pid
+                    and re.fullmatch(r'PENDENCIAS E PRAZOS(?: DO PROCESSO)?', principal.normalizar(win32gui.GetWindowText(hwnd)))):
+                atual = hwnd
+                for _ in range(4):
+                    e,t,d,b = win32gui.GetWindowRect(atual)
+                    if d-e>=200 and b-t>=100:
+                        if win32gui.IsWindowEnabled(atual):
+                            candidatos.append(atual)
+                        break
+                    pai = win32gui.GetParent(atual)
+                    if not pai or pai==ativo:
+                        break
+                    atual = pai
+        examinar(ativo,None)
+        win32gui.EnumChildWindows(ativo,examinar,None)
+        candidatos = list(set(candidatos))
+        if len(candidatos)!=1:
+            self._pendencia_enter_enviado = None
+            return False
+        dialogo = candidatos[0]
+        if getattr(self, '_pendencia_enter_enviado', None)==dialogo:
+            return False
+        e,t,d,b = win32gui.GetWindowRect(dialogo)
+        sobre = win32gui.WindowFromPoint((int((e+d)//2),int((t+b)//2)))
+        if (win32gui.GetForegroundWindow()!=ativo or not sobre
+                or (sobre!=dialogo and not win32gui.IsChild(dialogo,sobre))):
+            return False
+        self._fechando_pendencias = True
+        try:
+            self.log('Pendências e Prazos no Cadastro: enviar Enter para fechar, sem marcar pendências.')
+            self._pendencia_enter_enviado = dialogo
+            self.pg.press('enter')
+            self.aguardar(.25)
+            return True
+        finally:
+            self._fechando_pendencias = False
 
     def tecla(self, tecla, vezes=1):
         if tecla.lower() == 'f5':
@@ -1404,6 +1463,19 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.aguardar(min(.25, max(0, limite - time.monotonic())))
         raise RuntimeError('A árvore não ficou disponível após F5. A etapa da decisão não foi iniciada; retiradas salvas foram mantidas.')
 
+    def ha_pecas_sigilosas(self):
+        self.etapa('conferir se o grupo Peças sigilosas existe no processo')
+        painel = self.arrastar_documentos_ate_fim()
+        regiao = (painel[0],painel[1],painel[2]-painel[0],painel[3]-painel[1])
+        grupo = self.localizar_grupo_sigilo(regiao,tempo=0,opcional=True)
+        if grupo is None:
+            self.log('Grupo Peças sigilosas ausente no fim da árvore. Dispensar Cadastro e cadeado; seguir para a próxima ação.')
+            return False
+        if not self.saj_disponivel(grupo):
+            raise RuntimeError('Peças sigilosas foi localizado, mas os autos não estão disponíveis; não foi declarada ausência de sigilo.')
+        self.log('Grupo Peças sigilosas presente. Manter sequência aprovada Cadastro → F5 → decisão.')
+        return True
+
     def retirar_sigilo_peticoes(self, registro):
         self.log('Conferir sempre as petições no Cadastro do mesmo processo; decisão será tratada depois do F5 pelo cadeado.')
         motor = PeticoesIntegradas(self, registro)
@@ -1465,11 +1537,14 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 self.fechar_digitalizacao()
         if precisa_autos:
             self.preparar_autos_do_processo(registro)
+        tem_sigilo = self.ha_pecas_sigilosas() if any(a in acoes for a in ('peticoes','sigilo')) else True
         if 'peticoes' in acoes:
-            self.executar_acao(registro, acoes, 'peticoes', lambda: self.retirar_sigilo_peticoes(registro))
+            self.executar_acao(registro, acoes, 'peticoes', lambda: self.retirar_sigilo_peticoes(registro) if tem_sigilo else 'Sem peças sigilosas; Cadastro dispensado')
         if 'sigilo' in acoes:
 
             def sigilo():
+                if not tem_sigilo:
+                    return 'sem decisão sigilosa'
                 return 'Sigilo da Decisão removido' if self.tratar_sigilo() else 'sem decisão sigilosa'
             self.executar_acao(registro, acoes, 'sigilo', sigilo)
         if 'liberacao' in acoes:
@@ -1785,7 +1860,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.8', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.9', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')

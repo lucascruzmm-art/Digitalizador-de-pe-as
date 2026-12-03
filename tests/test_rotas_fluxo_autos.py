@@ -7,6 +7,8 @@ from collections import namedtuple
 b=Path(__file__).resolve().parents[1]
 loader=importlib.machinery.SourceFileLoader('integrado_rotas_teste',str(b/'robosisbajud_integrado_5func_v1.PY'))
 spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m)
+m.MotorIntegrado.ha_pecas_sigilosas=Mock(return_value=True) # Pré-condição presente; filtro exercitado em teste próprio.
+
 Box=namedtuple('Box','left top width height')
 r1=dict(processo='0000001-00.0000.8.26.0000',linha=2,erro='',status='PARCIAL',codigo='939')
 r2=dict(r1,processo='0000002-00.0000.8.26.0000',linha=3)

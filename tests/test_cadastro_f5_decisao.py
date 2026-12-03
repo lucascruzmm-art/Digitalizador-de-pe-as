@@ -5,6 +5,8 @@ from unittest.mock import Mock,patch
 b=Path(__file__).resolve().parents[1]
 loader=importlib.machinery.SourceFileLoader('teste_sequencia_cadastro',str(b/'robosisbajud_integrado_5func_v1.PY'))
 spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m)
+m.MotorIntegrado.ha_pecas_sigilosas=Mock(return_value=True) # Pré-condição presente; filtro exercitado em teste próprio.
+
 registro={'processo':'0000001-00.0000.8.26.0000'}
 for acoes in (('peticoes','sigilo'),('peticoes',),('sigilo',)):
     for grupo in ([],['Decbão'],['Carta'],['Decisão']):
