@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.23",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.24",
   "data": "2026-12-03",
-  "revisao": "espera_autos_e_arvore_prontos_apos_tab_e_pendencias",
-  "situacao": "1_3_23_33_testes_locais_e_controles_windows_emulado_passaram_pendente_usuario",
+  "revisao": "restaura_1_3_22_e_aguarda_apenas_arvore_indisponivel",
+  "situacao": "1_3_24_33_testes_locais_e_controles_windows_emulado_passaram_pendente_usuario",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -132,13 +132,16 @@
     "confirmacao_usuario": "1.3.22 Aprovado",
     "escopo": "Versão atual aprovada pelo usuário e definida como referência estável, incluindo retomada do lote com tempo acumulado, edição das quatro colunas e exclusão múltipla. Combinações ainda não testadas continuam sujeitas à validação específica."
   },
-  "prontidao_autos_apos_consulta": {
-    "prazo_maximo_segundos": 30,
-    "estabilidade_minima_segundos": 0.75,
-    "confirma_cnj_completo": true,
-    "exige_pagina_habilitada": true,
-    "exige_arvore_com_itens_visiveis": true,
-    "nao_repete_tab_f12_ou_pesquisa": true,
-    "timeout_preserva_processo_e_tela": true
-  }
+  "versoes_rejeitadas": {
+    "1.3.23": {
+      "motivo": "Barreira obrigatória relia o cabeçalho já confirmado e bloqueou processo válido; removida na 1.3.24."
+    }
+  },
+  "espera_transitoria_arvore": {
+    "prazo_maximo_segundos": 15,
+    "somente_quando_indisponivel": true,
+    "arvore_pronta_sem_espera_minima": true,
+    "nao_exige_nova_leitura_cnj_ocr_ou_pixels": true
+  },
+  "sem_trabalho_e_sucesso": true
 }

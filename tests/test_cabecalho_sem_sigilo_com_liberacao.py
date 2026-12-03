@@ -7,8 +7,6 @@ from unittest.mock import Mock,patch
 b=Path(__file__).resolve().parents[1]
 loader=importlib.machinery.SourceFileLoader('teste_cabecalho_liberacao',str(b/'robosisbajud_integrado_5func_v1.PY'))
 spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m)
-m.MotorIntegrado.aguardar_autos_prontos=Mock() # Prontidão exercitada em test_espera_autos_apos_pendencias.py.
-
 Box=namedtuple('Box','left top width height');numero='1540352-20.2018.8.26.0090'
 x=object.__new__(m.MotorIntegrado);x.fase='teste';x.acoes_integradas=('peticoes','sigilo','liberacao');x.tela_atual='fluxo';x.autos_iniciados=False;x.autos_hwnd=None
 x.verificar=x.log=x.etapa=x.preparar_tela=x.garantir_fluxo=x.aguardar=Mock()

@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.23'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.24'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -1083,6 +1083,57 @@ class MotorIntegrado(MotorPrincipalAprovado):
         return candidatos[0] if candidatos else None
 
     def identificar_arvore_superior(self):
+        """Mantém o detector aprovado; só aguarda uma indisponibilidade transitória."""
+        import win32gui
+        import win32process
+        pagina = getattr(self, 'autos_hwnd', None)
+        if not pagina or not win32gui.IsWindow(pagina):
+            return None
+        pid = win32process.GetWindowThreadProcessId(pagina)[1]
+        limite = time.monotonic() + 15
+        anunciou = False
+        pendente_anterior = getattr(self, '_arvore_pendente', False)
+        motivo = 'árvore ainda indisponível'
+        while True:
+            self.verificar()
+            try:
+                if not win32gui.IsWindow(pagina):
+                    raise RuntimeError('A página dos autos foi fechada durante o carregamento; lote mantido neste processo.')
+                ativo = win32gui.GetForegroundWindow()
+                if ativo and win32process.GetWindowThreadProcessId(ativo)[1] != pid:
+                    raise RuntimeError('Outro programa está ativo. Nenhum clique na árvore foi enviado.')
+                raiz = win32gui.GetAncestor(pagina, 2)
+                if (ativo and win32gui.GetAncestor(ativo, 2) == raiz
+                        and win32gui.IsWindowVisible(pagina) and win32gui.IsWindowEnabled(pagina)
+                        and win32gui.IsWindowEnabled(raiz)):
+                    try:
+                        achado = self.identificar_arvore_superior_agora()
+                    except principal.ParadaSolicitada:
+                        raise
+                    except RuntimeError as exc:
+                        if not str(exc).startswith('Os autos não estão no SAJ ativo;'):
+                            raise
+                        # O foco pode mudar entre as duas leituras enquanto o modal fecha.
+                        achado = None
+                    if achado is not None:
+                        if anunciou:
+                            self.log('Árvore superior disponível após o carregamento/fechamento das pendências. Seguir normalmente.')
+                            self._arvore_pendente = pendente_anterior
+                        return achado
+                    motivo = 'árvore superior ainda carregando'
+                else:
+                    motivo = 'autos desabilitados ou janela do mesmo SAJ terminando de fechar'
+            except (OSError, getattr(win32gui, 'error', OSError)):
+                motivo = 'controle do Windows sendo recriado'
+            self._arvore_pendente = True
+            if time.monotonic() >= limite:
+                raise RuntimeError(f'A árvore dos autos não ficou disponível em 15 segundos ({motivo}). Lote mantido neste processo; ausência de peças não foi presumida.')
+            if not anunciou:
+                self.log('Autos temporariamente indisponíveis; aguardar até 15 segundos pela árvore, sem repetir consulta nem ações concluídas.')
+                anunciou = True
+            self.aguardar(min(.2, max(0, limite-time.monotonic())))
+
+    def identificar_arvore_superior_agora(self):
         import win32gui
         import win32process
         self.verificar()
@@ -1303,9 +1354,6 @@ class MotorIntegrado(MotorPrincipalAprovado):
         import win32gui
         esquerda, topo, direita, baixo = win32gui.GetWindowRect(hwnd)
         self.autos_hwnd = int(hwnd)
-        import win32process
-        self.autos_pid_saj = win32process.GetWindowThreadProcessId(hwnd)[1]
-        self.autos_raiz_saj = win32gui.GetAncestor(hwnd, 2)
         self.autos_rotulo_relativo = (int(rotulo.left - esquerda), int(rotulo.top - topo), int(rotulo.width), int(rotulo.height))
         self.autos_iniciados = True
         self.tela_atual = 'autos'
@@ -1358,7 +1406,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     continue
             self.aguardar(min(.1,restante))
 
-    def reconhecer_autos_pelo_cabecalho(self, registro, silencioso=False):
+    def reconhecer_autos_pelo_cabecalho(self, registro):
         """Confere título e os dois campos nativos do CNJ, sem depender da raiz rolada."""
         import win32gui
         import win32process
@@ -1427,8 +1475,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         if achados:
             if win32gui.GetForegroundWindow()!=ativo:
                 return None
-            if not silencioso:
-                self.log('Autos confirmados pelo título e pelas duas caixas do número completo no cabeçalho do Windows, sem depender da raiz da árvore.')
+            self.log('Autos confirmados pelo título e pelas duas caixas do número completo no cabeçalho do Windows, sem depender da raiz da árvore.')
             return achados[0]
         return None
 
@@ -1596,100 +1643,6 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 self.executar_acao(registro, self.acoes_integradas, 'transicao', lambda: 'sem janela de Pendências e Prazos')
         self.log('Primeira consulta concluída. Manter esta página dos autos; próximos processos usarão Limpar e o campo Processo.')
 
-    def aguardar_autos_prontos(self, registro, tempo=30):
-        """Só lê durante o carregamento; nunca repete Tab/F12 ou clica para forçar foco."""
-        import win32gui
-        import win32process
-        self._arvore_pendente = True
-        self.etapa('aguardar os autos e a árvore terminarem de carregar após a consulta/pendências')
-        inicio = time.monotonic()
-        limite = inicio + tempo
-        esperado = getattr(self, 'autos_pid_saj', None) or getattr(self.observador, 'pid_saj', None)
-        raiz_esperada = getattr(self, 'autos_raiz_saj', None)
-        if esperado is None:
-            raise RuntimeError('Não foi possível confirmar o processo Windows do SAJ para aguardar os autos; nenhum clique foi enviado.')
-        assinatura_anterior = None
-        estavel_desde = None
-        ultima_leitura_visual = -float('inf')
-        motivo = 'página ainda indisponível'
-        self.log(f'Aguardar até {tempo:g} segundos pelo mesmo processo nos autos, página habilitada e árvore estável; sem repetir consulta.')
-        while True:
-            self.verificar()
-            agora = time.monotonic()
-            if agora >= limite:
-                raise RuntimeError(f'Os autos do processo {registro["processo"]} não ficaram prontos em {tempo:g} segundos ({motivo}). Lote mantido neste processo; nenhuma nova ação nos autos foi iniciada.')
-            assinatura = None
-            try:
-                ativo = win32gui.GetForegroundWindow()
-                cabecalho = None
-                if ativo:
-                    if win32process.GetWindowThreadProcessId(ativo)[1] != esperado:
-                        raise RuntimeError('Outro programa está em primeiro plano durante o carregamento dos autos. Nenhum clique ou comando foi enviado.')
-                    # Uma janela de pendência pode continuar em primeiro plano enquanto fecha.
-                    if raiz_esperada is None or win32gui.GetAncestor(ativo, 2) == raiz_esperada:
-                        cabecalho = self.reconhecer_autos_pelo_cabecalho(registro, silencioso=True)
-                        if cabecalho is None and agora - ultima_leitura_visual >= 1:
-                            ultima_leitura_visual = agora
-                            cabecalho = self.reconhecer_autos_na_tela(registro)
-                assinatura = None
-                if cabecalho is not None:
-                    pagina, rotulo = cabecalho
-                    if (win32gui.IsWindow(pagina) and win32gui.IsWindowVisible(pagina)
-                            and win32gui.IsWindowEnabled(pagina)
-                            and win32gui.IsWindowEnabled(win32gui.GetAncestor(pagina, 2))
-                            and win32process.GetWindowThreadProcessId(pagina)[1] == esperado
-                            and (raiz_esperada is None or win32gui.GetAncestor(pagina, 2) == raiz_esperada)):
-                        self.memorizar_autos(pagina, rotulo)
-                        try:
-                            arvore = self.identificar_arvore_superior()
-                        except principal.ParadaSolicitada:
-                            raise
-                        except RuntimeError as exc:
-                            motivo = str(exc)
-                            arvore = None
-                        if arvore is not None:
-                            hwnd, (e, t, d, b) = arvore
-                            ponto = (int(e + min(80, (d-e)//2)), int(t+10))
-                            if self.ponto_foco_arvore_disponivel(hwnd, ponto, 'número do processo na primeira linha'):
-                                # Inclui os pixels: controles podem já existir enquanto os itens mudam.
-                                regiao = tuple(map(int, (e, t, d-e, b-t)))
-                                imagem = self.pg.screenshot(region=regiao)
-                                # Uma árvore já criada pode continuar vazia durante a carga.
-                                # Ignora bordas/barra e exige traços de itens no interior,
-                                # sem depender de texto, seleção azul ou imagem calibrada.
-                                largura, altura = imagem.size
-                                interior = imagem.crop((3, 3, max(4, largura-20), max(4, altura-3))).convert('L')
-                                histograma = interior.histogram()
-                                fundo = max(range(256), key=lambda i: histograma[i])
-                                tracos = sum(n for i, n in enumerate(histograma) if abs(i-fundo) >= 40)
-                                if tracos >= 12:
-                                    assinatura = (int(pagina), int(hwnd), regiao, imagem.tobytes())
-                                    motivo = 'árvore ainda atualizando'
-                                else:
-                                    motivo = 'árvore ainda vazia ou sem itens visíveis'
-                            else:
-                                motivo = 'árvore ainda encoberta ou desabilitada'
-                        else:
-                            motivo = 'árvore superior ainda indisponível'
-                    else:
-                        motivo = 'página ainda desabilitada ou em reconstrução'
-                else:
-                    motivo = 'número completo do processo/página ainda não confirmado ou janela de pendências fechando'
-            except (OSError, getattr(win32gui, 'error', OSError)):
-                # Um HWND pode desaparecer entre IsWindow e a próxima leitura.
-                # Relê os controles dentro do mesmo prazo, sem usar coordenadas antigas.
-                assinatura = None
-                motivo = 'controles do Windows sendo recriados durante o carregamento'
-            if assinatura is not None and assinatura == assinatura_anterior:
-                if estavel_desde is not None and agora - estavel_desde >= .75:
-                    self._arvore_pendente = False
-                    self.log(f'Autos do processo e árvore disponíveis e estáveis após {agora-inicio:.1f} s. Seguir para as ações selecionadas.')
-                    return
-            else:
-                assinatura_anterior = assinatura
-                estavel_desde = agora if assinatura is not None else None
-            self.aguardar(min(.25, max(0, limite-time.monotonic())))
-
     def preparar_autos_do_processo(self, registro):
         if not getattr(self, 'autos_iniciados', False):
             self.consultar_fluxo_e_abrir_autos(registro)
@@ -1698,7 +1651,6 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 self.ativar_autos()
                 self.tela_atual = 'autos'
             self.carregar_processo(registro)
-        self.aguardar_autos_prontos(registro)
 
     def preparar_tela(self, acoes):
         primeira = self.primeiro_processo
@@ -2575,7 +2527,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.23', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.24', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')

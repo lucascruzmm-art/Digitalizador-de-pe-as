@@ -1,4 +1,4 @@
-"""Win32 real em interface local: modal fecha, CNJ muda e árvore fica habilitada."""
+"""Página já confirmada: só aguarda modal/árvore nativos; não relê cabeçalho nem pixels."""
 import sys,time,threading,ctypes,importlib.machinery,importlib.util
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -18,7 +18,7 @@ pronto=threading.Event();parar=threading.Event();h={}
 def interface():
  root=win32gui.CreateWindowEx(0,'STATIC','Sistema de Automacao da Justica - teste local',0x12CF0000,10,10,1000,760,0,0,0,None)
  page=win32gui.CreateWindowEx(0,'STATIC','Visualizacao de Autos',0x52000000,0,0,980,700,root,0,0,None)
- campo=win32gui.CreateWindowEx(0,'EDIT','1560220-03.2017',0x50800000,5,60,93,22,page,0,0,None)
+ campo=win32gui.CreateWindowEx(0,'EDIT','1560221-03.2017',0x50800000,5,60,93,22,page,0,0,None)
  foro=win32gui.CreateWindowEx(0,'EDIT','8.26.0090',0x50800000,100,60,55,22,page,0,0,None)
  tree=win32gui.CreateWindowEx(0,'SysTreeView32','',0x50010007,5,190,228,213,page,0,0,None)
  buf=ctypes.create_unicode_buffer('Processo em carregamento');item=ITEM();item.mask=1;item.pszText=ctypes.cast(buf,w.LPWSTR);item.cchTextMax=len(buf)
@@ -42,12 +42,17 @@ t=threading.Thread(target=interface);t.start();assert pronto.wait(10)
 try:
  x=object.__new__(m.MotorIntegrado);x.autos_hwnd=h['page'];x.autos_pid_saj=win32process.GetWindowThreadProcessId(h['page'])[1];x.autos_raiz_saj=h['root'];x.observador=NS(pid_saj=x.autos_pid_saj)
  x.verificar=x.etapa=Mock();x.log=lambda s:print(s,flush=True);x.aguardar=time.sleep
- x.pg=NS(screenshot=pg.screenshot,click=Mock(),press=Mock(),hotkey=Mock())
+ x.pg=NS(screenshot=Mock(side_effect=AssertionError('Não exigir pixels/OCR')),click=Mock(),press=Mock(),hotkey=Mock())
  # O cabeçalho nativo é real; não precisa executar OCR no número antigo.
  x.reconhecer_autos_na_tela=Mock(return_value=None)
- x.aguardar_autos_prontos({'processo':'1560221-03.2017.8.26.0090'},tempo=8)
- assert time.monotonic()-h['inicio']>=3.25
- assert x.autos_hwnd==h['page'] and not x._arvore_pendente
+ x.reconhecer_autos_pelo_cabecalho=Mock(side_effect=AssertionError('Cabeçalho já confirmado não deve ser exigido novamente'))
+ achado=x.identificar_arvore_superior()
+ assert achado[0]==h['tree'] and time.monotonic()-h['inicio']>=2.5
+ assert not x._arvore_pendente
+ x.reconhecer_autos_pelo_cabecalho.assert_not_called()
+ x.reconhecer_autos_na_tela.assert_not_called()
+ x.aguardar=Mock(side_effect=AssertionError('Árvore já disponível não deve impor espera'))
+ assert x.identificar_arvore_superior()==achado
  x.pg.click.assert_not_called();x.pg.press.assert_not_called();x.pg.hotkey.assert_not_called()
- print('PASSOU: modal Win32, CNJ nativo anterior recusado, árvore desabilitada aguardada e pixels reais estáveis; nenhum clique/tecla durante a espera.',flush=True)
+ print('PASSOU: modal Win32 e árvore desabilitada aguardados, árvore pronta sem espera; sem releitura de cabeçalho/pixels, cliques ou teclas.',flush=True)
 finally:parar.set();t.join(5)

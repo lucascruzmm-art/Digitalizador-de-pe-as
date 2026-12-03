@@ -1,6 +1,18 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.23
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.24
 
-## Correção 1.3.23 — aguardar o carregamento dos autos após consulta e pendências
+## Correção 1.3.24 — restaura o fluxo aprovado para processos sem trabalho
+
+**A 1.3.23 foi rejeitada pelo usuário.** Sua barreira obrigatória exigia reler o CNJ completo depois de a consulta já ter sido confirmada e podia bloquear uma página aberta corretamente. Ela foi removida integralmente, junto com a exigência adicional de estabilidade/pixels. O código desta correção parte da **1.3.22 aprovada**, preservando consulta, petições, decisão, liberação, Limpar, retomada, métricas e edição/exclusão.
+
+Ausências são resultados normais: sem janela de Pendências e Prazos registra a ausência; sem Peças sigilosas dispensa Cadastro e cadeado; sem peças aguardando liberação dispensa o comando de liberar. Quando não há nenhuma tarefa aplicável, mantém o resumo **Concluído** com os motivos, contabiliza sucesso, limpa e segue ao próximo processo. Não exige que nenhuma dessas janelas ou peças exista.
+
+O detector de árvore aprovado foi preservado. Ao redor dele foi acrescentada somente uma espera de até **15 segundos quando a árvore/página estiver efetivamente indisponível** no mesmo SAJ (por exemplo, janela de pendências terminando de fechar ou árvore desabilitada). Se já estiver disponível, retorna imediatamente, sem espera mínima nem nova leitura de cabeçalho, OCR ou pixels. Não repete consulta, Tab, F12 nem ações concluídas. Outro programa ativo, ambiguidade de árvore ou página fechada continuam sendo erro. Esgotado o prazo de indisponibilidade, mantém o processo e a tela, sem presumir ausência de peças.
+
+33 testes locais passaram. O teste novo percorre duas linhas com as quatro opções Transição/Petição/Decisão/Liberação marcadas e sem trabalho: ambas concluem com sucesso, limpam e avançam, sem abrir Cadastro/cadeado nem acionar liberação. Também cobre retorno imediato com árvore disponível, fechamento de modal, árvore tardia, timeout e parada. O teste com controles Win32 reais em Windows emulado passou sem nova leitura do cabeçalho/pixels ou cliques/teclas na espera; a regressão da interface de retomada/edição/exclusão também passou. São testes locais e emulados; a correção aguarda validação no SAJ do usuário.
+
+Atualize somente `robosisbajud_integrado_5func_v1.PY`, sem recalibrar. A **1.3.22 continua como última referência aprovada**. As notas abaixo da 1.3.23 descrevem a estratégia rejeitada e substituída.
+
+## Histórico rejeitado: 1.3.23 — aguardar o carregamento dos autos após consulta e pendências
 
 Depois da primeira abertura e de cada consulta seguinte por Tab, antes de conferir Peças sigilosas ou iniciar ações nos autos, aguarda até **30 segundos** pela prontidão do processo. Sai assim que confirmar o CNJ completo solicitado, a página do mesmo SAJ visível/habilitada, a árvore superior acessível com itens visíveis e sua identidade/geometria/aparência estáveis por pelo menos **0,75 segundo**. Não impõe 30 segundos fixos a cada processo.
 
