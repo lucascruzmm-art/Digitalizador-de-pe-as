@@ -9,7 +9,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.6'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.7'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -723,6 +723,71 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.observador.clicar('obs_fluxo')
         self.observador.garantir_pesquisar()
         self.tela_atual = 'fluxo'
+
+    def conferir_azul_decisao(self, caixa):
+        # A seleção precisa existir no próprio rótulo da decisão, mas seu tom
+        # não precisa ser idêntico ao tema da máquina usada na calibração.
+        import numpy as np
+        self.verificar()
+        if not self.saj_disponivel(caixa):
+            return False
+        regiao = principal.normalizar_regiao(
+            (caixa.left, caixa.top, caixa.width, caixa.height), self.pg.size())
+        rgb = np.asarray(self.pg.screenshot(region=regiao).convert('RGB'), dtype=np.int16)
+        if rgb.size == 0:
+            return False
+        r,g,b = rgb[:,:,0],rgb[:,:,1],rgb[:,:,2]
+        azul = (b-r >= 15) & (g-r >= 5) & (b >= 75)
+        return bool(azul.mean() >= .30 and (azul.mean(axis=1) >= .25).mean() >= .50)
+
+    def localizar_decisao_por_forma(self, captura, regiao):
+        import cv2
+        import numpy as np
+        from pyscreeze import Box
+        referencia = principal.carregar_referencia('sigilo_decisao_texto').convert('RGB')
+        referencia = referencia.crop((2,2,referencia.width-2,referencia.height-2))
+        ref = np.asarray(referencia)
+        molde = (ref.max(axis=2) < 160).astype(np.uint8)*255
+        tela = np.asarray(captura.convert('RGB'))
+        if (molde.shape[0] > tela.shape[0] or molde.shape[1] > tela.shape[1]
+                or np.count_nonzero(molde) < 15):
+            return None
+        candidatos = []
+        # Letras pretas sobre azul claro ou brancas sobre azul escuro.
+        for mascara in (tela.max(axis=2)<160, tela.min(axis=2)>225):
+            notas = cv2.matchTemplate(mascara.astype(np.uint8)*255, molde, cv2.TM_CCOEFF_NORMED)
+            for _ in range(2):
+                _,nota,_,(x,y) = cv2.minMaxLoc(notas)
+                if nota < .90:
+                    break
+                caixa = Box(regiao[0]+x,regiao[1]+y,referencia.width,referencia.height)
+                if self.conferir_azul_decisao(caixa):
+                    if not any(abs(c.left-caixa.left)<5 and abs(c.top-caixa.top)<5 for c in candidatos):
+                        candidatos.append(caixa)
+                notas[max(0,y-4):y+5,max(0,x-6):x+7] = -1
+        if len(candidatos)>1:
+            raise RuntimeError('Mais de uma Decisão selecionada na faixa; o cadeado não será acionado.')
+        return candidatos[0] if candidatos else None
+
+    def localizar_unico(self, chave, regiao=None, tempo=8, opcional=False, confianca=.94):
+        if chave != 'sigilo_decisao_azul' or regiao is None:
+            return super().localizar_unico(chave, regiao=regiao, tempo=tempo,
+                                          opcional=opcional, confianca=confianca)
+        caixa = super().localizar_unico(chave, regiao=regiao, tempo=tempo,
+                                       opcional=True, confianca=confianca)
+        if caixa is not None and self.conferir_azul_decisao(caixa):
+            return caixa
+        # A faixa é fornecida pela rotina aprovada: apenas a primeira linha
+        # abaixo de Peças sigilosas. Contornos reconhecem a palavra sem exigir
+        # a mesma cor de fundo; a seleção azul continua obrigatória.
+        captura = self.pg.screenshot(region=principal.normalizar_regiao(regiao, self.pg.size()))
+        candidata = self.localizar_decisao_por_forma(captura, regiao)
+        if candidata is not None:
+            self.log('Decisão selecionada confirmada pela forma da palavra e pelo fundo azul do tema atual.')
+            return candidata
+        if opcional:
+            return None
+        raise RuntimeError('A palavra Decisão e sua seleção azul não foram confirmadas na linha abaixo de Peças sigilosas.')
 
     def saj_disponivel(self, caixa):
         """Confirma a página real de autos, sem exigir foco na legenda/controle filho."""
@@ -1640,7 +1705,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.6', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.7', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')

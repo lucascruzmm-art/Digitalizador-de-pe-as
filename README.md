@@ -1,4 +1,10 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.6
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.7
+
+## Correção 1.3.7 — confirmação da decisão selecionada
+
+A seleção azul não exige mais o mesmo tom da máquina usada na calibração. Na primeira linha abaixo de Peças sigilosas, procura a palavra pela imagem calibrada e, como alternativa, pela forma das letras em máscara de texto. Confirma separadamente que o fundo do próprio rótulo está azul e pertence aos autos ativos. A rotina aprovada continua então para cadeado → Remover sigilo. Não aceita texto sem seleção, fundo cinza nem um retângulo azul sem a palavra. Não altera o motor de petições, as imagens ou as calibrações.
+
+Regressão simulada com a rotina real de decisão e três tons de seleção passou até os cliques em cadeado e Remover sigilo. Falta validar no SAJ. A sequência Cadastro/petições → fechar → autos/F5 → decisão da 1.3.6 permanece.
 
 ## Sequência vigente — 1.3.6
 

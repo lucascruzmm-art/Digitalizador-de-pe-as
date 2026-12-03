@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.6",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.7",
   "data": "2026-12-02",
-  "revisao": "cadastro_sempre_f5_e_decisao_visual_sem_veto_ocr",
-  "situacao": "sequencia_cadastro_f5_cadeado_testada_em_simulacao_pendente_no_SAJ",
+  "revisao": "decisao_selecionada_por_forma_e_azul_independente_do_tema",
+  "situacao": "selecionar_cadeado_remover_testados_em_simulacao_pendente_no_SAJ",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 55,
   "peticoes_avulso_integrado": true,
