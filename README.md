@@ -1,19 +1,4 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.11
-
-## Atualização 1.3.11 — cadeado escondido no menu
-
-Primeiro procura o cadeado ativo na barra da árvore superior, como na rotina aprovada. Somente se não encontrá-lo, procura a setinha de expansão nessa mesma barra. Abre o menu e localiza o cadeado ativo horizontal próximo da setinha. Confirma que o menu pertence ao SAJ e clica na seta à direita do cadeado; depois executa Remover sigilo como antes. A setinha do painel inferior não participa da busca. Falhas interrompem neste processo, sem seguir com um menu aberto.
-
-### Duas calibrações opcionais
-
-Em **Calibrar imagens → Demais funções**, capture:
-
-- `sigilo_menu_oculto.png`: somente o pequeno botão com setinha para baixo no fim da barra lateral da árvore superior.
-- `sigilo_cadeado_menu.png`: selecione primeiro a decisão; abra a setinha e capture somente o botão horizontal do cadeado ATIVO com sua pequena seta à direita. Não inclua outros botões nem a linha Adicionar ou Remover Botões.
-
-As capturas anteriores permanecem. As duas novas não são exigidas quando o cadeado normal está visível. Os PNGs novos devem ser capturados na máquina do usuário; não foram gerados ou substituídos por imagens de exemplo. Se o cadeado estiver oculto e faltarem as novas capturas, o histórico orientará a calibração e não haverá clique por coordenada presumida.
-
-Oito testes simulados passaram: caminho direto, menu alternativo, ausência de captura, seta encoberta, cadeado ausente e menu de outro programa, além das regressões de Cadastro/F5/decisão e abertura dos autos. Validação no SAJ pendente. A versão 1.3.8 permanece a última aprovada para Petição + Decisão.
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.10
 
 ## Correção 1.3.10 — abertura inicial dos autos
 
