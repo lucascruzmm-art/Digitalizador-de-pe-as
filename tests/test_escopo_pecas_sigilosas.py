@@ -74,7 +74,7 @@ assert clock[0]>=.3 and 4 not in consultados,'Somente leitura do campo não inva
 
 # Metadados por palavra preservam as posições após ampliação do OCR.
 dados=[linha('Q Decisão',170,440,[palavra('Q',170,440,20,28),palavra('Decisão',190,444,90,22)])]
-proc=NS(returncode=0,poll=lambda:0,communicate=lambda:(json.dumps(dados).encode(),b''),kill=Mock())
+proc=NS(returncode=0,poll=lambda:0,communicate=lambda **kwargs:(json.dumps(dados).encode(),b''),kill=Mock())
 with patch.object(m.sys,'platform','win32'),patch('subprocess.Popen',return_value=proc):
     l=m.ler_arvore_com_ocr_windows(Image.new('RGB',(250,500),'white'),Mock())[0]
 assert l['words'][1]['left']==95 and l['words'][1]['top']==222

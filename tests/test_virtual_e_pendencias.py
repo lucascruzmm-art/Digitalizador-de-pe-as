@@ -81,7 +81,7 @@ except RuntimeError as exc:assert 'Lote interrompido' in str(exc)
 else:raise AssertionError('Falha da verificação deve interromper o lote neste processo')
 
 # Executável de OCR recebe apenas a captura local temporária; coordenadas voltam à escala original.
-proc=NS(returncode=0,poll=lambda:0,communicate=lambda:(json.dumps([linha('Decisão',180,480)]).encode(),b''),kill=Mock())
+proc=NS(returncode=0,poll=lambda:0,communicate=lambda **kwargs:(json.dumps([linha('Decisão',180,480)]).encode(),b''),kill=Mock())
 with patch.object(m.sys,'platform','win32'),patch('subprocess.Popen',return_value=proc) as abrir:
     saida=m.ler_arvore_com_ocr_windows(Image.new('RGB',(250,500),'white'),Mock())
     assert saida[0]['left']==90 and saida[0]['top']==240

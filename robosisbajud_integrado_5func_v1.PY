@@ -9,7 +9,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.2'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.3'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -302,12 +302,18 @@ try {
                                    env=ambiente, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         limite = time.monotonic() + tempo
         try:
-            while processo.poll() is None:
+            # communicate drena stdout e stderr enquanto o PowerShell produz JSON.
+            # Esperar poll() antes da leitura bloqueia quando a saída enche o pipe.
+            while True:
                 verificar()
-                if time.monotonic() >= limite:
-                    raise RuntimeError('O reconhecimento de texto da lista virtual excedeu o prazo. Nenhum cadastro foi aberto.')
-                time.sleep(.05)
-            saida, erro = processo.communicate()
+                restante = limite - time.monotonic()
+                if restante <= 0:
+                    raise RuntimeError('O reconhecimento de texto local excedeu o prazo; nenhuma ação adicional foi enviada ao SAJ.')
+                try:
+                    saida, erro = processo.communicate(timeout=min(.05, restante))
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
             if processo.returncode:
                 detalhe = erro.decode('utf-8-sig', errors='replace').strip()
                 raise RuntimeError('Falha no reconhecimento local da lista virtual: ' + detalhe[:700])
@@ -1590,7 +1596,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.2', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.3', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')

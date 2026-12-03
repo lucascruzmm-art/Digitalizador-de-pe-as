@@ -1,4 +1,4 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.2
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.3
 
 Código completo do robô integrado, com os módulos auxiliares, 55 imagens gerais e a calibração aprovada de petições.
 
@@ -190,3 +190,7 @@ Os testes simulam as interações; não abrem nem alteram processos no SAJ. O te
 ## Robô avulso de sigilo de petições
 
 A [pasta `peticoes_sigilosas`](peticoes_sigilosas/) contém a Beta 14 avulsa aprovada e suas calibrações. O integrado reutiliza seu motor, sem a janela avulsa e sem alterar globalmente as pausas das outras funções. [Contrato e validação da integração](peticoes_sigilosas/INTEGRACAO.md).
+
+### Correção 1.3.3 — leitura local sem bloqueio
+
+A saída JSON do reconhecimento local é recolhida enquanto o PowerShell executa. Isso evita bloquear a confirmação dos autos ou a leitura da árvore quando a resposta com coordenadas por palavra ultrapassa o buffer do canal. Preserva a interrupção pelo usuário e o prazo de leitura. Não exige recalibração. Testes com processos reais e saídas acima de 256 KiB em stdout e stderr passaram; validação no SAJ pendente.
