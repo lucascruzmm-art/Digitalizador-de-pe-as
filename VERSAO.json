@@ -4,7 +4,7 @@
   "revisao": "cronometro_contadores_e_media_por_processo_bem_sucedido",
   "situacao": "1_3_21_31_testes_locais_e_interface_windows_emulado_passaram_pendente_validacao_usuario",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
-  "imagens": 55,
+  "imagens": 57,
   "peticoes_avulso_integrado": true,
   "juntada_validada_pelo_usuario": true,
   "selecao_observacao_validada_pelo_usuario": true,
@@ -88,5 +88,14 @@
     "interrupcao_manual_conta_como_erro": false,
     "reinicia_a_cada_execucao": true,
     "congela_no_encerramento": true
+  },
+  "imagens_cadeado_oculto_incluidas": {
+    "origem": "Capturas originais calibradas e enviadas pelo usuário",
+    "data": "2026-12-03",
+    "arquivos": [
+      "imagens_saj/sigilo_menu_oculto.png",
+      "imagens_saj/sigilo_cadeado_menu.png"
+    ],
+    "preservadas_byte_a_byte": true
   }
 }

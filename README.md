@@ -1,5 +1,11 @@
 # Robô Sisbajud TJSP — Integrado — Versão 1.3.21
 
+## Imagens calibradas do menu lateral incluídas
+
+As capturas originais enviadas pelo usuário em 03/12/2026 estão em `imagens_saj/sigilo_menu_oculto.png` (10 × 10 pixels) e `imagens_saj/sigilo_cadeado_menu.png` (34 × 22 pixels). Foram preservadas byte a byte, sem redimensionamento ou mudança de cores, e acompanham o download completo do repositório. A busca alternativa pelo menu pode usá-las diretamente. Em outra máquina, o reaproveitamento depende de escala e aparência compatíveis com a captura; não substitua esses arquivos por imagens ampliadas.
+
+Este acréscimo não altera o código da 1.3.21 nem a referência aprovada 1.3.20. As notas históricas abaixo que indicam ausência desses PNGs são anteriores ao recebimento das capturas.
+
 ## Atualização 1.3.21 — tempo e resultados da execução
 
 O rodapé mantém o andamento atual/total e mostra **Concluídos com sucesso**, **Erros**, **Tempo decorrido** e **Tempo médio por processo**. O cronômetro inicia automaticamente ao começar uma execução válida (lote ou selecionado), incluindo a espera inicial de 5 segundos. Usa relógio monotônico, sem depender de ajustes do relógio do computador, e atualiza a apresentação a cada 250 ms.
