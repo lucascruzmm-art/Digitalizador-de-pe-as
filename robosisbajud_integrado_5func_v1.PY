@@ -9,7 +9,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.9'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.12'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -1036,9 +1036,13 @@ class MotorIntegrado(MotorPrincipalAprovado):
         ponto = (int(rotulo.left + rotulo.width//2), int(rotulo.top+rotulo.height+max(8,round(rotulo.height*.65))))
         campo = win32gui.WindowFromPoint(ponto)
         ativo = win32gui.GetForegroundWindow()
+        esperado = getattr(getattr(self,'observador',None),'pid_saj',None)
+        if ativo and esperado is not None and win32process.GetWindowThreadProcessId(ativo)[1] != esperado:
+            raise RuntimeError('Outro programa está ativo após F12. Nenhuma ação nos documentos foi iniciada.')
         if (not campo or not ativo or win32process.GetWindowThreadProcessId(campo)[1] != win32process.GetWindowThreadProcessId(ativo)[1]
                 or win32gui.GetAncestor(campo,2) != win32gui.GetAncestor(ativo,2)):
-            raise RuntimeError('O campo lido na tela não pertence ao SAJ ativo. Nenhuma ação nos documentos foi iniciada.')
+            self.log('Autos ainda abrindo: campo encoberto ou posição ainda não confirmada. Aguardar e reler a tela, sem repetir F12.')
+            return None
         # Procurar o contêiner MDI a partir do campo real, não de um rótulo de título.
         raiz = win32gui.GetAncestor(campo,2)
         hwnd, vistos = campo, set()
@@ -1140,6 +1144,14 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.tecla('f12', pausa=0)
         self.tela_atual = 'abrindo_autos'
         limite = time.monotonic() + 20
+        self.log('Aguardar pelo menos 2 segundos após F12 para os autos terminarem de abrir antes da conferência.')
+        for _ in range(10):
+            self.verificar()
+            if 'transicao' not in self.acoes_integradas and time.monotonic() < limite_pendencias:
+                if self.localizar('pendencias',tempo=0,opcional=True):
+                    self.tecla('enter',pausa=.25)
+            self.aguardar(.2)
+
         while time.monotonic() < limite:
             self.verificar()
             if 'transicao' not in self.acoes_integradas and time.monotonic() < limite_pendencias:
@@ -1860,7 +1872,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.9', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.12', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')

@@ -1,4 +1,12 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.9
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.12
+
+## Atualização 1.3.12 — base 1.3.9, espera após o primeiro F12
+
+Aguarda pelo menos 2 segundos depois do F12, mantendo a verificação de pendências nesse intervalo, antes de procurar o campo nos autos. Se o ponto do campo ainda estiver encoberto ou associado a outra janela enquanto o SAJ continua ativo, descarta essa leitura e tenta novamente dentro do prazo de abertura, sem repetir F12 ou a consulta. Outro programa em primeiro plano continua bloqueando a confirmação. A espera só pertence à primeira abertura; processos seguintes continuam por Limpar e preencher Processo nos mesmos autos.
+
+A mudança foi aplicada diretamente sobre a 1.3.9 restaurada. No MotorIntegrado, somente os métodos reconhecer_autos_na_tela e consultar_fluxo_e_abrir_autos foram alterados. As rotinas de Cadastro, F5, decisão/cadeado, liberação e calibração permanecem iguais às da base. Não inclui o menu oculto da 1.3.11.
+
+Sete testes simulados passaram, incluindo espera mínima, leitura temporária inválida, F12 único, outro programa e prazo, além das regressões da sequência de sigilo. Validação no SAJ pendente. A 1.3.8 continua a última aprovada para Petição + Decisão.
 
 ## Atualização 1.3.9 — em validação
 
