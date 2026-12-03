@@ -1,4 +1,23 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.13
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.14
+
+## Atualização 1.3.14 — alternativa pela pequena seta lateral
+
+Mantém a base 1.3.13, incluindo a confirmação do processo pelo cabeçalho. Ao retirar sigilo da decisão, procura primeiro o cadeado ativo na barra da árvore superior. Somente se não aparecer, abre a pequena seta lateral, procura o cadeado ativo horizontal no menu próximo à seta e clica na seta à direita do cadeado para acessar Remover sigilo. Confere que o menu pertence ao mesmo SAJ. Falhas mantêm o lote neste processo. O caminho direto não consulta nem exige imagens novas.
+
+### Calibração opcional para o menu
+
+Em **Calibrar imagens → Demais funções**, capture apenas se ainda não tiver:
+
+- `sigilo_menu_oculto.png`: o pequeno botão de seta para baixo no fim da barra lateral da árvore superior; não capturar a seta do painel inferior de peças aguardando liberação.
+- `sigilo_cadeado_menu.png`: primeiro selecione a decisão, depois abra a pequena seta e capture somente o botão horizontal do cadeado ATIVO com a seta à direita, sem os outros botões nem a linha Adicionar ou Remover Botões.
+
+As capturas opcionais feitas na 1.3.11 podem ser reaproveitadas. As imagens antigas foram preservadas. Os PNGs novos dependem de captura na máquina do usuário; não foram adicionados modelos artificiais. Se faltarem as capturas e o cadeado estiver oculto, o histórico orienta a calibração, sem clique em posição presumida.
+
+### Verificação
+
+28 testes passaram: 26 automatizados locais e 2 em Windows emulado/Wine (interface e árvore nativa). Incluem caminho direto, menu alternativo, ausência de calibração, seta encoberta, cadeado ausente, menu de outro processo, cabeçalho sem raiz visível, liberação sem sigilo, Cadastro e F5. Comparação por AST confirmou que apenas tratar_sigilo e o novo localizar_cadeado_da_decisao mudaram no MotorIntegrado. Os demais métodos do motor da 1.3.13 foram preservados.
+
+Validação no SAJ real pendente. A 1.3.8 permanece a última versão aprovada pelo usuário para Petição + Decisão. O relatório VALIDACAO_1_3_13.md é o registro histórico da base anterior.
 
 ## Correção 1.3.13 — cabeçalho dos autos e liberação sem sigilo
 
