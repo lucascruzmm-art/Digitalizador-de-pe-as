@@ -48,9 +48,9 @@ for busy in (0,4.2):
         x.atualizar_processo_apos_peticoes(registro)
     assert passos[:4]==['ativar_autos',('clique',(110,212)),'home',('clique',(110,212))]
     assert passos.count('f5')==1
-    assert passos[-1]=='reconferir_grupo'
+    x.ler_grupo_sigiloso_nativo.assert_not_called()
     assert clock[0]-f5[0]>=max(3,busy)
-    assert x.grupo_apos_peticoes==['Decisão']
+    assert 'reconferir_grupo' not in passos
 
 x,clock,f5,passos,mods=motor(busy=100)
 with patch.dict(sys.modules,mods),patch.object(m.time,'monotonic',side_effect=lambda:clock[0]),patch.object(m.observacao,'janela_saj_no_ponto'):
@@ -75,7 +75,7 @@ p.tecla('f5')
 i.atualizar_processo_apos_peticoes.assert_called_once_with(registro)
 
 # A decisão é conferida no grupo posterior ao F5; ausência não é erro.
-for grupo in ([],['Carta'],['Decisão']):
+for grupo in ([],['Carta'],['Decbão'],['Decisão']):
     x=object.__new__(m.MotorIntegrado)
     x.fase='teste'
     x.autos_iniciados=True;x.tela_atual='autos';x.ativar_autos=Mock()
@@ -87,6 +87,6 @@ for grupo in ([],['Carta'],['Decisão']):
     x.retirar_sigilo_peticoes=pet
     with patch.object(m.principal,'gravar_historico'):
         resultado=x.processo_integrado(registro,('peticoes','sigilo'))
-    assert x.tratar_sigilo.call_count==(1 if grupo==['Decisão'] else 0)
-    if grupo!=['Decisão']:assert 'sem decisão sigilosa' in resultado
-print('PASSOU: clique no processo antes do F5 único, espera de árvore estável/janela ocupada, timeout e foco alheio bloqueiam, reconferência posterior e decisão ausente/presente.')
+    x.tratar_sigilo.assert_called_once()
+    assert 'Sigilo da Decisão removido' in resultado
+print('PASSOU: clique no processo antes do F5 único, espera de árvore estável/janela ocupada, timeout e foco alheio bloqueiam, sem veto por OCR/cache; decisão conferida visualmente.')

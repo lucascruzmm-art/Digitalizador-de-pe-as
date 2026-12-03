@@ -42,7 +42,12 @@ mods={'win32gui':gui,'win32process':NS(GetWindowThreadProcessId=lambda h:(1,99 i
       'pywinauto':NS(Desktop=lambda **kw:NS(from_point=lambda *p:ctl))}
 def ocr(imagem,verificar):
     return [dict(text='Peças sigilosas',left=73,top=2,width=80,height=14),dict(text='Decisão',left=90,top=22,width=45,height=14),dict(text='Página: 1',left=110,top=40,width=50,height=14)]
-with patch.dict(sys.modules,mods),patch.object(m,'ler_arvore_com_ocr_windows',side_effect=ocr),patch.object(m.principal,'ler_barra_vertical',return_value=None),patch.object(m.principal,'gravar_historico'),patch.object(m.principal,'regiao_cadeado_sigilo',return_value=(220,260,30,300)),patch.object(m.principal,'carregar_referencia',return_value=NS(width=18,height=18)),patch.object(m,'PeticoesIntegradas',side_effect=AssertionError('Só decisão: não abrir Cadastro')):
+class Cadastro:
+    def __init__(self,integrador,registro):self.ativar_saj=Mock()
+    def executar_no_processo_atual(self):pass
+    def resumo(self):return 'Cadastro conferido; F5 enviado'
+x.localizar_rotulo_processo=Mock()
+with patch.dict(sys.modules,mods),patch.object(m,'ler_arvore_com_ocr_windows',side_effect=ocr),patch.object(m.principal,'ler_barra_vertical',return_value=None),patch.object(m.principal,'gravar_historico'),patch.object(m.principal,'regiao_cadeado_sigilo',return_value=(220,260,30,300)),patch.object(m.principal,'carregar_referencia',return_value=NS(width=18,height=18)),patch.object(m,'PeticoesIntegradas',Cadastro):
     # Reproduz a diferença MDI: top_level_parent do controle é 3; foreground é 1.
     assert not super(m.MotorIntegrado,x).saj_disponivel(cab)
     assert x.saj_disponivel(cab),'Legenda desabilitada não invalida os autos ativos'
@@ -57,4 +62,4 @@ with patch.dict(sys.modules,mods),patch.object(m,'ler_arvore_com_ocr_windows',si
         original=dict(estado);estado.update(mudanca)
         assert not x.saj_disponivel(Box(90,300,40,14)),mudanca
         estado.clear();estado.update(original)
-print('PASSOU: autos MDI/legenda desabilitada, leitura de só decisão, cadastro dispensado, rotina real da decisão clica cadeado e Remover; janela alheia, sobreposição e árvore desabilitada bloqueadas.')
+print('PASSOU: autos MDI/legenda desabilitada, Cadastro concluído e sequência para decisão, rotina real da decisão clica cadeado e Remover; janela alheia, sobreposição e árvore desabilitada bloqueadas.')

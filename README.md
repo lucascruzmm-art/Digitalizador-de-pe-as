@@ -1,4 +1,10 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.5
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.6
+
+## Sequência vigente — 1.3.6
+
+Com **Petição** marcada: abrir sempre Cadastro → Petições, conferir cada petição, retirar o sigilo quando habilitado/marcado e salvar cada alteração. Fechar o cadastro, reativar os autos, enviar F5 uma vez e aguardar atualização. Com **Decisão** marcada: conferir visualmente a decisão dentro de Peças sigilosas e executar seleção azul → cadeado → Remover sigilo. Só então seguir às demais ações e ao próximo processo. As duas opções continuam independentes.
+
+O OCR da árvore não decide mais abrir o Cadastro nem pular a decisão. Corrige o caso em que “Decisão” foi lida como “Decbão” e a rotina do cadeado não foi chamada. Preserva o motor de petições aprovado, as imagens e a calibração. Testes simulados passaram; validação desta sequência no SAJ pendente. As notas históricas de pré-filtro abaixo foram substituídas por esta regra.
 
 Código completo do robô integrado, com os módulos auxiliares, 55 imagens gerais e a calibração aprovada de petições.
 

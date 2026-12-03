@@ -9,7 +9,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.5'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.6'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -1253,8 +1253,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
                         estavel = estavel + 1 if assinatura == anterior else 1
                         anterior = assinatura
                         if estavel >= 2:
-                            self.log('Árvore do processo disponível e estável após F5. Reconferir Peças sigilosas antes da decisão.')
-                            self.grupo_apos_peticoes = self.ler_grupo_sigiloso_nativo(registro)
+                            self.log('Árvore do processo disponível e estável após F5. Seguir para conferir a decisão pelo cadeado, sem classificação por OCR.')
                             return
                     else:
                         anterior, estavel = None, 0
@@ -1266,17 +1265,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         raise RuntimeError('A árvore não ficou disponível após F5. A etapa da decisão não foi iniciada; retiradas salvas foram mantidas.')
 
     def retirar_sigilo_peticoes(self, registro):
-        self.tela_atual = 'verificando_peticoes'
-        nomes = [n for n in (limpar_rotulo_sigilo(t) for t in self.ler_grupo_sigiloso_nativo(registro)) if n is not None]
-        outras = [nome for nome in nomes if not re.match(r'^DECISAO(?:\b|$)', principal.normalizar(nome))]
-        if not outras:
-            detalhe = ('Somente decisão em Peças sigilosas; cadastro de petições dispensado'
-                       if nomes else 'Sem outras peças sigilosas; cadastro de petições dispensado')
-            self.log(detalhe)
-            self.grupo_apos_peticoes = list(nomes)
-            self.tela_atual = 'autos'
-            return detalhe
-        self.log(f'{len(outras)} outra(s) peça(s) sigilosa(s) além de decisão. Abrir cadastro de petições do mesmo processo.')
+        self.log('Conferir sempre as petições no Cadastro do mesmo processo; decisão será tratada depois do F5 pelo cadeado.')
         motor = PeticoesIntegradas(self, registro)
         self.peticoes_correntes = motor
         anterior = self.monitorar_pendencias
@@ -1340,10 +1329,6 @@ class MotorIntegrado(MotorPrincipalAprovado):
         if 'sigilo' in acoes:
 
             def sigilo():
-                grupo = getattr(self, 'grupo_apos_peticoes', None)
-                if grupo is not None and not any(re.match(r'^DECISAO(?:\b|$)', principal.normalizar(nome)) for nome in grupo):
-                    self.log('Grupo reconferido após F5: sem decisão sigilosa. Seguir para a próxima ação.')
-                    return 'sem decisão sigilosa'
                 return 'Sigilo da Decisão removido' if self.tratar_sigilo() else 'sem decisão sigilosa'
             self.executar_acao(registro, acoes, 'sigilo', sigilo)
         if 'liberacao' in acoes:
@@ -1655,7 +1640,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.5', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.6', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')

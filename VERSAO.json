@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.5",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.6",
   "data": "2026-12-02",
-  "revisao": "disponibilidade_autos_por_pagina_e_origem_do_ponto",
-  "situacao": "fluxo_ate_remover_sigilo_testado_em_simulacao_pendente_no_SAJ",
+  "revisao": "cadastro_sempre_f5_e_decisao_visual_sem_veto_ocr",
+  "situacao": "sequencia_cadastro_f5_cadeado_testada_em_simulacao_pendente_no_SAJ",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 55,
   "peticoes_avulso_integrado": true,
@@ -29,5 +29,7 @@
   "navegacao_1_3_validada_pelo_usuario": false,
   "pesquisa_fluxo_e_f12_validados_pelo_usuario": true,
   "reconhecimento_autos_1_3_1_validado_pelo_usuario": false,
-  "filtro_somente_decisao_validado_pelo_usuario": false
+  "filtro_somente_decisao_validado_pelo_usuario": false,
+  "prefiltro_ocr_para_peticoes": false,
+  "ocr_pode_pular_decisao": false
 }

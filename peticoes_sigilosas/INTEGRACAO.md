@@ -1,3 +1,7 @@
+## Sequência vigente a partir do Integrado 1.3.6
+
+Com Petição marcada, conferir sempre o Cadastro, sem pré-filtro por OCR da árvore. Fechar o cadastro, reativar os autos, enviar F5 uma vez e aguardar a árvore ficar pronta. Com Decisão marcada, executar a rotina visual aprovada: decisão dentro de Peças sigilosas, seleção azul, cadeado, Remover sigilo. Nenhuma leitura OCR negativa pode pular essa rotina. As opções Petição e Decisão continuam independentes. As descrições históricas de pré-filtro abaixo foram substituídas por esta sequência.
+
 # Integração de Retirar sigilo/Petição — versão 1.3.2
 
 A Beta 14 avulsa foi aprovada pelo usuário. A adaptação ao integrado está implementada e aguarda validação no SAJ.

@@ -121,8 +121,9 @@ for nomes in ([],['Decisão'],['Decisão - SISBAJUD','Decisão']):
     x,passos,fake=motor(nomes);x.acoes_integradas=('peticoes',)
     with patch.object(m,'PeticoesIntegradas',fake),patch.object(m.principal,'gravar_historico'):
         resultado=x.processo(registro,('peticoes',))
-    assert 'cadastro de petições dispensado' in resultado
-    assert not any(p[0] in ('peticoes','decisao') for p in passos)
+    assert any(p[0]=='peticoes' for p in passos)
+    assert not any(p[0]=='decisao' for p in passos)
+    x.ler_grupo_sigiloso_nativo.assert_not_called()
 
 for acoes,esperados in [(('peticoes',),['carregar','peticoes','limpar']),
                          (('sigilo',),['carregar','decisao','limpar']),
@@ -153,4 +154,4 @@ assert [p[0] for p in passos]==['carregar','pdf','limpar','carregar','peticoes']
 assert x.concluidas==['juntada']
 assert any('2 retiradas salvas' in str(c) for c in x.evento.call_args_list)
 assert x.tela_atual=='cadastro_peticoes'
-print('PASSOU: filtro de peças sigilosas, decisão isolada não abre cadastro, escolhas independentes, ordem e mesma linha, duas linhas sem contagem extra, entrada protegida sem pausa global, histórico e falha parcial interrompem sem repetir juntada.')
+print('PASSOU: Cadastro sempre quando Petição marcada, escolhas independentes, ordem e mesma linha, duas linhas sem contagem extra, entrada protegida sem pausa global, histórico e falha parcial interrompem sem repetir juntada.')
