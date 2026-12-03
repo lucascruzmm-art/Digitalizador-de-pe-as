@@ -9,7 +9,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.3'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.4'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -369,7 +369,7 @@ def limpar_rotulo_sigilo(texto):
 
 
 def nomes_filhos_sigilosos(linhas, grupo_x, grupo_y, altura_grupo):
-    """Agrupa palavras pela linha e usa a posição do texto, não a do ícone."""
+    """Lê descendentes abaixo do grupo sem limitar a profundidade pelo tamanho da fonte."""
     palavras = []
     for linha in linhas:
         palavras.extend(linha.get('words') or [linha])
@@ -388,7 +388,9 @@ def nomes_filhos_sigilosos(linhas, grupo_x, grupo_y, altura_grupo):
         while len(tokens)>1 and texto_de_icone(tokens[0]['text']):
             tokens.pop(0)
         recuo = tokens[0]['left']-grupo_x
-        if max(7,altura_grupo*.55) <= recuo <= max(25,altura_grupo*2.2):
+        # A fonte, o DPI e os ícones mudam o recuo. Não há um recuo máximo:
+        # documentos mais profundos continuam dentro do grupo; páginas são filtradas.
+        if recuo >= 3:
             texto = limpar_rotulo_sigilo(' '.join(p['text'] for p in tokens))
             if texto is not None:
                 nomes.append(texto)
@@ -1058,6 +1060,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         altura = grupo.height
         nomes = []
         anterior = None
+        tentativas_sem_rotulos = 0
         for pagina in range(30):
             self.verificar()
             ativo = win32gui.GetForegroundWindow()
@@ -1076,7 +1079,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
             corte = max(0,int(visivel.top-painel[1]-2)) if visivel is not None else 0
             # Excluir fisicamente os documentos liberados acima do grupo antes do OCR.
             captura_ocr = captura.crop((0,corte,captura.width,captura.height)).convert('RGB')
-            captura_ocr.paste((255,255,255),(0,max(0,int(inicio+2-corte)),max(0,int(grupo_x+12)),captura_ocr.height))
+            captura_ocr.paste((255,255,255),(0,max(0,int(inicio+2-corte)),max(0,int(grupo_x-4)),captura_ocr.height))
             linhas = ler_arvore_com_ocr_windows(captura_ocr,self.verificar)
             for linha in linhas:
                 linha['top'] += corte
@@ -1115,7 +1118,15 @@ class MotorIntegrado(MotorPrincipalAprovado):
                             if miolo.size == 0 or int((miolo.mean(axis=2) < 150).sum()) < 6:
                                 return []
                         continue
-                raise RuntimeError('Nenhum filho legível após abrir Peças sigilosas; não é seguro declarar ausência de petições.')
+                tentativas_sem_rotulos += 1
+                if tentativas_sem_rotulos < 3:
+                    self.log('Rótulos ainda não confirmados; aguardar a expansão e reler a mesma faixa de Peças sigilosas.')
+                    self.aguardar(.5)
+                    continue
+                candidatos = [l for l in linhas if l['top'] >= inicio-2]
+                detalhe = ' | '.join(f"{l['text']} (recuo {l['left']-grupo_x:.0f})" for l in candidatos)[:400]
+                self.log('Leitura não classificada abaixo do grupo: ' + (detalhe or 'sem texto'))
+                raise RuntimeError('Nenhum filho legível após três leituras de Peças sigilosas; não é seguro declarar ausência de petições.')
             if dados is None:
                 raise RuntimeError('A rolagem da lista virtual não pôde ser conferida; nenhum cadastro foi aberto.')
             if anterior == dados['posicao']:
@@ -1596,7 +1607,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.3', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.4', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')

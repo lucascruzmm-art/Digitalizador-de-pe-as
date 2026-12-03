@@ -1,4 +1,4 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.3
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.4
 
 Código completo do robô integrado, com os módulos auxiliares, 55 imagens gerais e a calibração aprovada de petições.
 
@@ -194,3 +194,9 @@ A [pasta `peticoes_sigilosas`](peticoes_sigilosas/) contém a Beta 14 avulsa apr
 ### Correção 1.3.3 — leitura local sem bloqueio
 
 A saída JSON do reconhecimento local é recolhida enquanto o PowerShell executa. Isso evita bloquear a confirmação dos autos ou a leitura da árvore quando a resposta com coordenadas por palavra ultrapassa o buffer do canal. Preserva a interrupção pelo usuário e o prazo de leitura. Não exige recalibração. Testes com processos reais e saídas acima de 256 KiB em stdout e stderr passaram; validação no SAJ pendente.
+
+### Correção 1.3.4 — leitura dos descendentes e continuidade até a decisão
+
+Remove o limite máximo de recuo calculado pela altura da imagem de Peças sigilosas. Variações de fonte, DPI e profundidade da árvore não devem descartar a decisão. O OCR continua restrito à faixa do grupo, excluindo documentos liberados acima; páginas são ignoradas. Se houver conteúdo mas nenhum rótulo classificado, aguarda e relê a mesma faixa até três vezes. Se a leitura continuar inconclusiva, registra os rótulos lidos e interrompe sem presumir ausência. A máscara dos ícones fica à esquerda do texto do grupo, evitando cortar letras dos filhos.
+
+Regressão simulada: decisão com duas páginas, recuos de 4 a 52 pixels, expansão tardia e continuidade para a rotina da decisão sem Cadastro. Uma petição interna continua acionando o Cadastro. Não exige novas imagens nem recalibração. Validação no SAJ pendente.
