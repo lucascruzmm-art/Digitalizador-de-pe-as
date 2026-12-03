@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.19",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.20",
   "data": "2026-12-03",
-  "revisao": "clique_nativo_na_barra_ou_primeira_linha_antes_da_rolagem",
-  "situacao": "1_3_19_testes_locais_e_cliques_windows_emulado_passaram_pendente_no_SAJ",
+  "revisao": "aceita_barra_irma_validada_e_rele_arvore_em_carregamento",
+  "situacao": "1_3_20_testes_locais_e_scrollbar_irma_windows_emulado_passaram_pendente_no_SAJ",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 55,
   "peticoes_avulso_integrado": true,
@@ -48,7 +48,7 @@
   },
   "prefiltro_presenca_grupo_sigilo": true,
   "fechar_pendencias_no_cadastro_com_enter": true,
-  "base_da_correcao": "1.3.17",
+  "base_da_correcao": "1.3.19",
   "espera_minima_primeiro_f12_segundos": 2,
   "confirmacao_cnj_pelos_campos_nativos": true,
   "calibracoes_opcionais_cadeado_oculto": [

@@ -9,7 +9,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.19'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.20'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -1109,6 +1109,13 @@ class MotorIntegrado(MotorPrincipalAprovado):
         superiores = [(h,r) for h,r in candidatos if abs(r[1]-topo)<=3]
         # Controles internos podem repetir o mesmo retângulo: usar a árvore mais interna.
         superiores = [(h,r) for h,r in superiores if not any(h!=k and win32gui.IsChild(h,k) for k,_ in superiores)]
+        if len(superiores)>1:
+            visiveis = []
+            for h,r in superiores:
+                sobre = win32gui.WindowFromPoint((int(r[0]+min(80,(r[2]-r[0])//2)),int(r[1]+10)))
+                if sobre==h or win32gui.IsChild(h,sobre):
+                    visiveis.append((h,r))
+            superiores = visiveis
         if len(superiores)!=1:
             raise RuntimeError('A árvore superior não foi identificada de forma única; nenhum clique foi enviado.')
         return superiores[0]
@@ -1124,10 +1131,39 @@ class MotorIntegrado(MotorPrincipalAprovado):
         # abaixo dela fica na primeira linha da árvore, sem ler a cor do ComboBox.
         return Box(int(e+3),int(t-12-altura),int(min(188,d-e-20)),altura)
 
-    def preparar_foco_arvore(self):
+    def ponto_foco_arvore_disponivel(self, hwnd, ponto, tipo):
+        import win32gui
+        import win32process
+        ativo = win32gui.GetForegroundWindow()
+        sobre = win32gui.WindowFromPoint(ponto)
+        if not ativo or not sobre or not win32gui.IsWindowVisible(hwnd) or not win32gui.IsWindowEnabled(hwnd):
+            return False
+        pid = win32process.GetWindowThreadProcessId(hwnd)[1]
+        raiz = win32gui.GetAncestor(hwnd,2)
+        if (win32process.GetWindowThreadProcessId(ativo)[1]!=pid or win32gui.GetAncestor(ativo,2)!=raiz
+                or win32process.GetWindowThreadProcessId(sobre)[1]!=pid or win32gui.GetAncestor(sobre,2)!=raiz
+                or not win32gui.IsWindowVisible(sobre) or not win32gui.IsWindowEnabled(sobre)):
+            return False
+        if sobre==hwnd or win32gui.IsChild(hwnd,sobre):
+            return True
+        if tipo!='barra de rolagem':
+            return False
+        pagina = getattr(self,'autos_hwnd',None)
+        if not pagina or (sobre!=pagina and not win32gui.IsChild(pagina,sobre)):
+            return False
+        # VCL pode expor a barra como um controle irmão da árvore, ou atribuir
+        # o hit-test não cliente ao painel pai. Ambos são do mesmo SAJ/página.
+        classe = win32gui.GetClassName(sobre).upper()
+        if 'SCROLL' not in classe and not win32gui.IsChild(sobre,hwnd):
+            return False
+        e,t,d,b = tuple(map(int,win32gui.GetWindowRect(sobre)))
+        return e<=ponto[0]<d and t<=ponto[1]<b
+
+    def preparar_foco_arvore(self, _limite=None):
         import win32gui
         import win32process
         self._arvore_pendente = True
+        limite = time.monotonic()+2 if _limite is None else _limite
         achado = self.identificar_arvore_superior()
         if achado is None:
             raise RuntimeError('A árvore superior não foi localizada pela estrutura do Windows; lote mantido neste processo, sem dispensar funções.')
@@ -1153,12 +1189,25 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 ponto = (int(e+min(110,max(60,d-e-24))),int(t+10));tipo='número do processo na primeira linha'
         else:
             ponto = (int(e+min(110,max(60,d-e-24))),int(t+10));tipo='número do processo na primeira linha'
-        self.verificar()
-        ativo = win32gui.GetForegroundWindow();sobre = win32gui.WindowFromPoint(ponto)
-        if (not ativo or win32process.GetWindowThreadProcessId(ativo)[1]!=win32process.GetWindowThreadProcessId(hwnd)[1]
-                or win32gui.GetAncestor(ativo,2)!=win32gui.GetAncestor(hwnd,2)
-                or not sobre or (sobre!=hwnd and not win32gui.IsChild(hwnd,sobre))):
-            raise RuntimeError('O ponto da árvore está encoberto; nenhum clique foi enviado.')
+        while True:
+            self.verificar()
+            if not win32gui.IsWindow(hwnd) or tuple(map(int,win32gui.GetWindowRect(hwnd)))!=(e,t,d,b):
+                if time.monotonic()>=limite:
+                    raise RuntimeError('A árvore mudou durante a preparação; nenhum clique em coordenadas antigas foi enviado.')
+                self.aguardar(.1)
+                return self.preparar_foco_arvore(_limite=limite)
+            if self.ponto_foco_arvore_disponivel(hwnd,ponto,tipo):
+                break
+            if time.monotonic()>=limite:
+                sobre = win32gui.WindowFromPoint(ponto)
+                classe = win32gui.GetClassName(sobre) if sobre else 'nenhum controle'
+                self.log(f'Ponto não liberado: {ponto}; árvore {(e,t,d,b)}; controle sob o ponto: {classe}, HWND {sobre}.')
+                raise RuntimeError('O ponto da árvore continua encoberto ou indisponível após 2 segundos; nenhum clique foi enviado.')
+            self.aguardar(.1)
+            atual = self.identificar_arvore_superior()
+            if atual is not None and atual!=achado:
+                self.log('A árvore foi recriada ou reposicionada pelo SAJ; reler barra e ponto antes de clicar.')
+                return self.preparar_foco_arvore(_limite=limite)
         self.pg.click(*ponto)
         self.aguardar(.15)
         self.log('Clique na '+tipo+' da árvore superior antes de conferir a rolagem; ordenação preservada.')
@@ -2233,7 +2282,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.19', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.20', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')

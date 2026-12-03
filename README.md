@@ -1,4 +1,14 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.19
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.20
+
+## Correção 1.3.20 — barra separada não significa árvore encoberta
+
+A verificação do clique da 1.3.19 exigia que WindowFromPoint devolvesse a árvore ou um filho dela. Barras VCL podem ser controles irmãos da árvore, ou o hit-test não cliente pode ser atribuído ao painel pai. A validação agora aceita essas estruturas para o clique na barra, exigindo mesma página/raiz do SAJ, mesmo processo Windows, controle visível e habilitado e ponto dentro do retângulo confirmado. Não estende essa exceção ao clique no texto da primeira linha.
+
+Continua rejeitando toolbar, popup de outra página, outro programa, barra inferior e pontos efetivamente encobertos. Aguarda até 2 segundos quando o ponto ainda não está disponível. Se a árvore for recriada ou reposicionada nesse intervalo, relê a identidade e as coordenadas antes de clicar. Havendo árvores sobrepostas durante a troca de controles, usa o hit-test para confirmar a que está efetivamente visível. Se não conseguir, interrompe neste processo, preservando a tela e as ações anteriores. O histórico passa a registrar ponto, retângulo e classe/HWND encontrados quando a espera falha.
+
+30 testes automatizados locais passaram, incluindo ScrollBar irmã, painel pai, carregamento, reconstrução da árvore e bloqueios de controles alheios. O teste Windows/Wine também confirmou o clique físico com um ScrollBar real criado como irmão da árvore, reproduzindo a estrutura que a validação anterior recusava, além do caso sem barra. São testes de uma interface local, não do SAJ real. No cenário com barra, validam a preparação e o clique; o fluxo completo de arraste/liberação foi verificado nos testes simulados.
+
+Nenhuma imagem ou calibração foi alterada. A 1.3.17 permanece a referência estável aprovada; falta validar a correção no SAJ.
 
 ## Correção 1.3.19 — clique físico antes de conferir a rolagem
 
