@@ -3,6 +3,7 @@ import base64
 import importlib.machinery
 import importlib.util
 import json
+import copy
 import sys
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -15,6 +16,11 @@ spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module
 registro={'processo':'0000001-00.0000.8.26.0000'}
 
 def linha(texto,x=90,y=240):return dict(text=texto,left=x,top=y,width=120,height=12)
+def ocr_local(linhas):
+    linhas=copy.deepcopy(linhas)
+    for l in linhas:l['top']-=198
+    return linhas
+
 def motor_virtual(linhas,grupo=True):
     x=object.__new__(m.MotorIntegrado)
     x.verificar=x.log=x.etapa=x.aguardar=Mock()
@@ -35,7 +41,7 @@ for linhas,esperado in (([linha('Decisão')],['Decisão']),
                         ([linha('Decisão'),linha('Pedido de Penhora On-Line',90,270)],['Decisão','Pedido de Penhora On-Line']),
                         ([linha('Peças sigilosas',70,200)],[])):
     x,mods,gui=motor_virtual(linhas)
-    with patch.dict(sys.modules,mods),patch.object(m,'ler_arvore_com_ocr_windows',return_value=linhas),patch.object(m.principal,'ler_barra_vertical',return_value=None):
+    with patch.dict(sys.modules,mods),patch.object(m,'ler_arvore_com_ocr_windows',return_value=ocr_local(linhas)),patch.object(m.principal,'ler_barra_vertical',return_value=None):
         assert x.ler_grupo_sigiloso_nativo(registro)==esperado
     x.pg.click.assert_called_once_with(110,407)
     x.tecla.assert_called_once_with('right',pausa=.25)
@@ -55,7 +61,7 @@ with patch.dict(sys.modules,mods),patch.object(m,'ler_arvore_com_ocr_windows') a
 # Uma segunda área visível pode conter a petição depois das decisões.
 x,mods,gui=motor_virtual([])
 ctl=mods['pywinauto'].Desktop().from_point(0,0);ctl.has_style=lambda s:True
-with patch.dict(sys.modules,mods),patch.object(m,'ler_arvore_com_ocr_windows',side_effect=[[linha('Decisão')],[linha('Pedido de Penhora On-Line')]]),patch.object(m.principal,'ler_barra_vertical',return_value={'posicao':0,'limite':3,'sem_rolagem':False}):
+with patch.dict(sys.modules,mods),patch.object(m,'ler_arvore_com_ocr_windows',side_effect=[ocr_local([linha('Decisão')]),ocr_local([linha('Pedido de Penhora On-Line')])]),patch.object(m.principal,'ler_barra_vertical',side_effect=[{'posicao':0,'limite':3,'sem_rolagem':False},{'posicao':3,'limite':3,'sem_rolagem':False}]):
     assert 'Pedido de Penhora On-Line' in x.ler_grupo_sigiloso_nativo(registro)
 x.pg.scroll.assert_called_once_with(-1)
 
@@ -64,7 +70,7 @@ x,mods,gui=motor_virtual([])
 branca=Image.new('RGB',(250,500),'white');preenchida=branca.copy()
 ImageDraw.Draw(preenchida).rectangle((90,240,160,252),fill='black')
 x.pg.screenshot.side_effect=[branca,preenchida,preenchida]
-with patch.dict(sys.modules,mods),patch.object(m,'ler_arvore_com_ocr_windows',side_effect=[[linha('Peças sigilosas',70,200)],[linha('Pedido de Penhora On-Line')]]),patch.object(m.principal,'ler_barra_vertical',return_value=None):
+with patch.dict(sys.modules,mods),patch.object(m,'ler_arvore_com_ocr_windows',side_effect=[ocr_local([linha('Peças sigilosas',70,200)]),ocr_local([linha('Pedido de Penhora On-Line')])]),patch.object(m.principal,'ler_barra_vertical',return_value=None):
     assert x.ler_grupo_sigiloso_nativo(registro)==['Pedido de Penhora On-Line']
 assert x.pg.screenshot.call_count==3
 

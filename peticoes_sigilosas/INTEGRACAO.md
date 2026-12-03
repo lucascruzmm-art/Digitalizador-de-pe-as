@@ -1,6 +1,10 @@
-# Integração de Retirar sigilo/Petição — versão 1.3.1
+# Integração de Retirar sigilo/Petição — versão 1.3.2
 
 A Beta 14 avulsa foi aprovada pelo usuário. A adaptação ao integrado está implementada e aguarda validação no SAJ.
+
+## Escopo do grupo 1.3.2
+
+A captura visual começa no grupo Peças sigilosas, excluindo documentos liberados acima dele. Usa posições por palavra e recuo para distinguir filhos de páginas descendentes; descarta prefixos de ícones reconhecidos como letras. Somente decisão e páginas dispensam o cadastro e continuam para a decisão. A presença de outra peça filha continua acionando a rotina aprovada. O campo Processo pode estar somente leitura com um processo aberto; sua localização confirma a página de origem e aguarda o prazo após F5. A revisão ainda está em validação no SAJ.
 
 ## Confirmação dos autos 1.3.1
 

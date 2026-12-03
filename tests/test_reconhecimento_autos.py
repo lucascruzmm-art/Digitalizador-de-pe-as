@@ -42,7 +42,7 @@ for mdi in (True,False):
             if p==c:return True
         return False
     def ret(h):return (18,92,163,103) if h==6 else (0,90,1360,720)
-    gui=NS(GetForegroundWindow=lambda:1,IsWindowVisible=lambda h:True,IsWindow=lambda h:True,
+    gui=NS(GetForegroundWindow=lambda:1,IsWindowVisible=lambda h:True,IsWindow=lambda h:True,IsWindowEnabled=lambda h:True,
            GetWindowText=lambda h:'Visualização de Autos' if h==6 else 'Sistema de Automação da Justiça' if h==1 else '',
            EnumWindows=lambda cb,e:cb(1,e),EnumChildWindows=lambda h,cb,e:[cb(v,e) for v in (2,3,6,4)],
            GetWindowRect=ret,GetAncestor=lambda h,f:1,WindowFromPoint=lambda p:6 if p[1]<120 else 4,

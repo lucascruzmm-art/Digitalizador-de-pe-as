@@ -1,6 +1,18 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.1
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.2
 
 Código completo do robô integrado, com os módulos auxiliares, 55 imagens gerais e a calibração aprovada de petições.
+
+## Correção 1.3.2 — somente filhos de Peças sigilosas
+
+Pedidos já liberados, acima do grupo, não devem acionar Cadastro. Decisão e suas páginas também não são outra petição. A revisão recorta a captura a partir de Peças sigilosas antes de enviá-la ao OCR e usa as posições individuais das palavras para separar rótulos e ícones. Agrupa palavras pela mesma altura, exclui páginas descendentes e ignora símbolos/letras curtas de ícones que o OCR possa colocar antes de Decisão ou Página.
+
+**Somente Decisão + páginas:** dispensa Cadastro e segue à ação da decisão. **Outra peça como filha do grupo:** abre Cadastro e usa a Beta 14 aprovada. Rótulos acima do grupo ficam fora da captura. Ao rolar, confirma avanço para baixo antes de classificar a faixa seguinte. O histórico informa os rótulos reconhecidos dentro do grupo, para tornar a decisão do filtro verificável.
+
+Também foi ajustada a confirmação do campo Processo depois do F5: um rótulo/campo somente leitura não significa que a página perdeu o foco. O robô confere a página e a origem do ponto, respeita o prazo de espera e pode reaprender a posição pelo mesmo CNJ se necessário, sem repetir F5 ou Salvar. Outro aplicativo em primeiro plano continua bloqueando as teclas.
+
+As rotas da 1.3 foram mantidas: primeiro processo por Fluxo/Alt+C/F12, próximos por Limpar nos mesmos autos e Digitalização somente para PDF. Substitua apenas `robosisbajud_integrado_5func_v1.PY`; imagens, calibrações e módulos aprovados foram preservados.
+
+O teste reproduz pedidos liberados acima, só decisão com duas páginas dentro, ícones lidos como O/Q/□, continuação para a decisão sem instanciar o cadastro e uma petição realmente dentro do grupo. A revisão ainda precisa ser validada no SAJ.
 
 ## Correção 1.3.1 — confirmar os autos já abertos pelo F12
 
@@ -170,6 +182,7 @@ py -3.15 tests/test_virtual_e_pendencias.py
 py -3.15 tests/test_atualizacao_apos_peticoes.py
 py -3.15 tests/test_rotas_fluxo_autos.py
 py -3.15 tests/test_reconhecimento_autos.py
+py -3.15 tests/test_escopo_pecas_sigilosas.py
 ```
 
 Os testes simulam as interações; não abrem nem alteram processos no SAJ. O teste do texto cobre leitura direta sem Ctrl+C, STATUS completo com acentos/múltiplas linhas, alternativa Ctrl+Insert, avanço para Salvar/Fechar/Nova pesquisa e bloqueio de texto truncado.

@@ -9,7 +9,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.1'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.2'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -278,10 +278,14 @@ try {
             $top = ($words | ForEach-Object {$_.BoundingRect.Y} | Measure-Object -Minimum).Minimum
             $right = ($words | ForEach-Object {$_.BoundingRect.X + $_.BoundingRect.Width} | Measure-Object -Maximum).Maximum
             $bottom = ($words | ForEach-Object {$_.BoundingRect.Y + $_.BoundingRect.Height} | Measure-Object -Maximum).Maximum
-            [PSCustomObject]@{text=$_.Text; left=$left; top=$top; width=($right-$left); height=($bottom-$top)}
+            $lineText = $_.Text
+            $wordBoxes = @($words | ForEach-Object {
+                [PSCustomObject]@{text=$_.Text; left=$_.BoundingRect.X; top=$_.BoundingRect.Y; width=$_.BoundingRect.Width; height=$_.BoundingRect.Height}
+            })
+            [PSCustomObject]@{text=$lineText; left=$left; top=$top; width=($right-$left); height=($bottom-$top); words=$wordBoxes}
         }
     })
-    ConvertTo-Json -InputObject $lines -Compress -Depth 4
+    ConvertTo-Json -InputObject $lines -Compress -Depth 6
 } finally { $bitmap.Dispose(); $stream.Dispose() }
 '''
     if sys.platform != 'win32':
@@ -310,24 +314,77 @@ try {
             linhas = json.loads(saida.decode('utf-8-sig'))
             if not isinstance(linhas, list):
                 raise RuntimeError('O reconhecimento da lista virtual não retornou linhas válidas.')
-            return [dict(text=str(linha['text']), **{k: float(linha[k]) / escala
-                         for k in ('left', 'top', 'width', 'height')}) for linha in linhas]
+            resultado = []
+            for linha in linhas:
+                item = dict(text=str(linha['text']), **{k:float(linha[k])/escala for k in ('left','top','width','height')})
+                if linha.get('words'):
+                    item['words'] = [dict(text=str(p['text']), **{k:float(p[k])/escala for k in ('left','top','width','height')}) for p in linha['words']]
+                resultado.append(item)
+            return resultado
         finally:
             if processo.poll() is None:
                 processo.kill()
                 processo.communicate()
 
 
+def distancia_um(a, b):
+    if abs(len(a)-len(b)) > 1:
+        return False
+    if len(a) == len(b):
+        return sum(x != y for x,y in zip(a,b)) <= 1
+    maior, menor = (a,b) if len(a)>len(b) else (b,a)
+    for i,(x,y) in enumerate(zip(maior,menor)):
+        if x != y:
+            return maior[i+1:] == menor[i:]
+    return True
+
+
+def texto_de_icone(texto):
+    texto = re.sub(r'[^A-Z0-9]', '', principal.normalizar(texto))
+    return len(texto)<=2 or (len(texto)<=3 and len(set(texto))<=1)
+
+
+def limpar_rotulo_sigilo(texto):
+    texto = re.sub(r'^[^\wÀ-ÿ]+', '', str(texto).strip())
+    partes = texto.split()
+    while len(partes)>1 and texto_de_icone(partes[0]):
+        partes.pop(0)  # O OCR pode interpretar o ícone de folha como O, Q, D, □ etc.
+    if not partes:
+        return None
+    primeira = re.sub(r'[^A-Z]', '', principal.normalizar(partes[0]))
+    if distancia_um(primeira, 'DECISAO'):
+        return ' '.join(['Decisão']+partes[1:])
+    if distancia_um(primeira, 'PAGINA'):
+        return None
+    texto = ' '.join(partes)
+    if principal.normalizar(texto).startswith('PECAS SIGILOSAS'):
+        return None
+    return texto if len(re.sub(r'[^A-Z]', '', principal.normalizar(texto))) >= 3 else None
+
+
 def nomes_filhos_sigilosos(linhas, grupo_x, grupo_y, altura_grupo):
-    """Classifica somente rótulos no recuo dos filhos, sem páginas descendentes."""
-    nomes = []
+    """Agrupa palavras pela linha e usa a posição do texto, não a do ícone."""
+    palavras = []
     for linha in linhas:
-        if linha['top'] < grupo_y - 2:
-            continue
-        recuo = linha['left'] - grupo_x
-        if max(7, altura_grupo * .55) <= recuo <= max(25, altura_grupo * 2.2):
-            texto = re.sub(r'^[^\wÀ-ÿ]+', '', str(linha['text']).strip())
-            if texto and not re.match(r'^PAGINA(?:\b|:)', principal.normalizar(texto)):
+        palavras.extend(linha.get('words') or [linha])
+    palavras = [p for p in palavras if p['top'] >= grupo_y-2]
+    faixas = []
+    for palavra in sorted(palavras, key=lambda p:(p['top']+p['height']/2, p['left'])):
+        centro = palavra['top']+palavra['height']/2
+        faixa = next((f for f in faixas if abs(f[0]-centro) <= max(3,min(6,altura_grupo*.4))), None)
+        if faixa is None:
+            faixas.append([centro,[palavra]])
+        else:
+            faixa[1].append(palavra)
+    nomes = []
+    for centro, tokens in sorted(faixas):
+        tokens.sort(key=lambda p:p['left'])
+        while len(tokens)>1 and texto_de_icone(tokens[0]['text']):
+            tokens.pop(0)
+        recuo = tokens[0]['left']-grupo_x
+        if max(7,altura_grupo*.55) <= recuo <= max(25,altura_grupo*2.2):
+            texto = limpar_rotulo_sigilo(' '.join(p['text'] for p in tokens))
+            if texto is not None:
                 nomes.append(texto)
     return nomes
 
@@ -669,24 +726,51 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def localizar_rotulo_processo(self, tempo=20, opcional=False):
         import win32gui
+        import win32process
         from pyscreeze import Box
         relativo = getattr(self, 'autos_rotulo_relativo', None)
         hwnd = getattr(self, 'autos_hwnd', None)
-        if (getattr(self, 'tela_atual', '') in ('autos', 'abrindo_autos', 'cadastro_peticoes', 'verificando_peticoes')
-                and relativo is not None):
+        contextos = ('autos','abrindo_autos','cadastro_peticoes','verificando_peticoes')
+        if getattr(self, 'tela_atual', '') not in contextos or relativo is None:
+            return super().localizar_rotulo_processo(tempo=tempo,opcional=opcional)
+        limite = time.monotonic()+tempo
+        reaprendido = False
+        while True:
+            self.verificar()
             if not hwnd or not win32gui.IsWindow(hwnd):
                 raise RuntimeError('A página de autos confirmada foi fechada. Nenhum número foi digitado em outra tela.')
-            esquerda, topo, direita, baixo = win32gui.GetWindowRect(hwnd)
+            ativo = win32gui.GetForegroundWindow()
+            pid = win32process.GetWindowThreadProcessId(hwnd)[1]
+            if not ativo or win32process.GetWindowThreadProcessId(ativo)[1] != pid:
+                raise RuntimeError('Outro programa está em primeiro plano. Nenhum número foi digitado em outra tela.')
+            esquerda,topo,direita,baixo = win32gui.GetWindowRect(hwnd)
             x,y,w,h = relativo
-            caixa = Box(int(esquerda+x), int(topo+y), w,h)
-            ponto = (int(caixa.left+caixa.width//2), int(caixa.top+caixa.height//2))
+            caixa = Box(int(esquerda+x),int(topo+y),w,h)
+            ponto = (int(caixa.left+caixa.width//2),int(caixa.top+caixa.height//2))
             sobre = win32gui.WindowFromPoint(ponto)
-            if (sobre == hwnd or win32gui.IsChild(hwnd,sobre)) and self.saj_disponivel(caixa):
+            pagina_ativa = (win32gui.IsWindowVisible(hwnd) and win32gui.IsWindowEnabled(hwnd)
+                            and win32gui.GetAncestor(ativo,2) == win32gui.GetAncestor(hwnd,2))
+            if (pagina_ativa and sobre and (sobre == hwnd or win32gui.IsChild(hwnd,sobre))
+                    and win32process.GetWindowThreadProcessId(sobre)[1] == pid):
+                # O rótulo/campo pode estar desabilitado ou somente leitura com um processo aberto.
+                # Para localizá-lo, confirmar a página e a origem do ponto é suficiente.
                 return caixa
-            if opcional:
-                return None
-            raise RuntimeError('A página de autos confirmada não está disponível em primeiro plano. Nenhum número foi digitado em outra tela.')
-        return super().localizar_rotulo_processo(tempo=tempo, opcional=opcional)
+            restante = limite-time.monotonic()
+            if restante <= 0:
+                if opcional:
+                    return None
+                raise RuntimeError('A página de autos não ficou disponível após a espera; nenhuma tecla foi enviada a outra tela.')
+            registro = getattr(self,'registro_corrente',None)
+            if pagina_ativa and not reaprendido and registro is not None and tempo>=3:
+                reaprendido = True
+                visual = self.reconhecer_autos_na_tela(registro)
+                if visual is not None:
+                    anterior = self.tela_atual
+                    self.memorizar_autos(*visual)
+                    self.tela_atual = anterior
+                    hwnd=self.autos_hwnd;relativo=self.autos_rotulo_relativo
+                    continue
+            self.aguardar(min(.1,restante))
 
     def reconhecer_autos_na_tela(self, registro):
         import win32gui
@@ -974,19 +1058,28 @@ class MotorIntegrado(MotorPrincipalAprovado):
             if (win32process.GetWindowThreadProcessId(controle.handle)[1] != win32process.GetWindowThreadProcessId(ativo)[1]
                     or win32gui.GetAncestor(controle.handle, 2) != win32gui.GetAncestor(ativo, 2)):
                 raise RuntimeError('A janela mudou durante a leitura das peças sigilosas.')
+            if pagina > 0 and anterior is not None:
+                posicao = principal.ler_barra_vertical(controle.handle)
+                if posicao is None or posicao['posicao'] <= anterior:
+                    raise RuntimeError('A rolagem não avançou para baixo; documentos fora do grupo não serão classificados como sigilosos.')
             visivel = self.localizar_grupo_sigilo(regiao, tempo=0, opcional=True)
             if pagina == 0 and visivel is None:
                 raise RuntimeError('O grupo não permaneceu visível após abrir; não é seguro classificar seus itens.')
             inicio = 0 if visivel is None else visivel.top + visivel.height - painel[1]
             captura = self.pg.screenshot(region=regiao)
-            captura_ocr = captura.convert('RGB').copy()
-            # Retirar conectores/ícones à esquerda dos rótulos dos filhos.
-            captura_ocr.paste((255, 255, 255), (0, max(0, int(inicio + 2)),
-                              max(0, int(grupo_x + 12)), captura_ocr.height))
-            linhas = ler_arvore_com_ocr_windows(captura_ocr, self.verificar)
+            corte = max(0,int(visivel.top-painel[1]-2)) if visivel is not None else 0
+            # Excluir fisicamente os documentos liberados acima do grupo antes do OCR.
+            captura_ocr = captura.crop((0,corte,captura.width,captura.height)).convert('RGB')
+            captura_ocr.paste((255,255,255),(0,max(0,int(inicio+2-corte)),max(0,int(grupo_x+12)),captura_ocr.height))
+            linhas = ler_arvore_com_ocr_windows(captura_ocr,self.verificar)
+            for linha in linhas:
+                linha['top'] += corte
+                for palavra in linha.get('words',[]):
+                    palavra['top'] += corte
             if not linhas:
                 raise RuntimeError('O Windows não leu os rótulos de Peças sigilosas. Nenhum cadastro foi aberto.')
             atuais = nomes_filhos_sigilosos(linhas, grupo_x, inicio, altura)
+            self.log('Filhos de Peças sigilosas lidos nesta faixa: ' + (' | '.join(atuais) if atuais else 'nenhum rótulo de documento nesta faixa'))
             nomes.extend(atuais)
             if any(not re.match(r'^DECISAO(?:\b|$)', principal.normalizar(nome)) for nome in atuais):
                 return nomes  # Evidência de outra peça: o cadastro confere todas as petições.
@@ -1109,12 +1202,13 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def retirar_sigilo_peticoes(self, registro):
         self.tela_atual = 'verificando_peticoes'
-        nomes = self.ler_grupo_sigiloso_nativo(registro)
+        nomes = [n for n in (limpar_rotulo_sigilo(t) for t in self.ler_grupo_sigiloso_nativo(registro)) if n is not None]
         outras = [nome for nome in nomes if not re.match(r'^DECISAO(?:\b|$)', principal.normalizar(nome))]
         if not outras:
             detalhe = ('Somente decisão em Peças sigilosas; cadastro de petições dispensado'
                        if nomes else 'Sem outras peças sigilosas; cadastro de petições dispensado')
             self.log(detalhe)
+            self.grupo_apos_peticoes = list(nomes)
             self.tela_atual = 'autos'
             return detalhe
         self.log(f'{len(outras)} outra(s) peça(s) sigilosa(s) além de decisão. Abrir cadastro de petições do mesmo processo.')
@@ -1496,7 +1590,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.1', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.2', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
