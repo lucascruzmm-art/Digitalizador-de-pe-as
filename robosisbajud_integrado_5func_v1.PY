@@ -9,7 +9,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.18'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.19'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -951,6 +951,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         return cadeado
 
     def liberar_pecas(self):
+        self.preparar_foco_arvore()
         regiao = self.selecionar_todas()
 
         if regiao is None:
@@ -1079,153 +1080,111 @@ class MotorIntegrado(MotorPrincipalAprovado):
             raise RuntimeError('Mais de uma Decisão selecionada na faixa; o cadeado não será acionado.')
         return candidatos[0] if candidatos else None
 
-    def localizar_barra_cronologica_nativa(self, regiao, referencia):
+    def identificar_arvore_superior(self):
         import win32gui
         import win32process
-        from pyscreeze import Box
-        ativo = win32gui.GetForegroundWindow()
-        esperado = getattr(getattr(self,'observador',None),'pid_saj',None)
-        if not ativo or esperado is None or win32process.GetWindowThreadProcessId(ativo)[1]!=esperado:
-            return None
+        self.verificar()
         pagina = getattr(self,'autos_hwnd',None)
-        raiz = win32gui.GetAncestor(ativo,2)
-        if pagina and win32gui.GetAncestor(pagina,2)!=raiz:
+        ativo = win32gui.GetForegroundWindow()
+        if not pagina or not win32gui.IsWindow(pagina) or not ativo:
             return None
+        pid = win32process.GetWindowThreadProcessId(pagina)[1]
+        if (win32process.GetWindowThreadProcessId(ativo)[1]!=pid
+                or win32gui.GetAncestor(ativo,2)!=win32gui.GetAncestor(pagina,2)):
+            raise RuntimeError('Os autos não estão no SAJ ativo; nenhum clique na árvore foi enviado.')
+        p = tuple(map(int,win32gui.GetWindowRect(pagina)))
         candidatos = []
         def examinar(hwnd,extra):
-            if (not win32gui.IsWindowVisible(hwnd) or not win32gui.IsWindowEnabled(hwnd)
-                    or win32process.GetWindowThreadProcessId(hwnd)[1]!=esperado):
+            if ('TREE' not in win32gui.GetClassName(hwnd).upper() or not win32gui.IsWindowVisible(hwnd)
+                    or not win32gui.IsWindowEnabled(hwnd) or win32process.GetWindowThreadProcessId(hwnd)[1]!=pid):
                 return
-            if pagina and hwnd!=pagina and not win32gui.IsChild(pagina,hwnd):
-                return
-            texto = ' '.join(principal.normalizar(win32gui.GetWindowText(hwnd)).split())
-            if texto!='EXIBIR EM ORDEM CRONOLOGICA':
-                return
-            e,t,d,b = win32gui.GetWindowRect(hwnd)
-            if not (regiao[0]<=e<d<=regiao[0]+regiao[2] and regiao[1]<=t<b<=regiao[1]+regiao[3]):
-                return
-            if not (70<=d-e<=500 and 8<=b-t<=55):
-                return
-            h = min(referencia.height,max(8,b-t-4))
-            w = min(referencia.width,max(30,d-e-20))
-            # Devolver a faixa do texto, não a altura total do ComboBox:
-            # os métodos aprovados usam a posição abaixo dela para localizar a árvore.
-            candidatos.append((hwnd,Box(e+3,t+(b-t-h)//2,w,h)))
-        win32gui.EnumChildWindows(raiz,examinar,None)
-        if len(candidatos)>1:
-            raise RuntimeError('Mais de uma barra de ordem cronológica nos autos; árvore não selecionada.')
-        if candidatos:
-            self._cronologica_controle_hwnd = candidatos[0][0]
-            return candidatos[0][1]
-        return None
+            e,t,d,b = tuple(map(int,win32gui.GetWindowRect(hwnd)))
+            if (p[0]<=e<=p[0]+100 and p[1]+60<=t<=p[1]+350
+                    and 90<=d-e<=min(500,(p[2]-p[0])//2) and b-t>60 and b<=p[3]):
+                candidatos.append((hwnd,(e,t,d,b)))
+        win32gui.EnumChildWindows(pagina,examinar,None)
+        if not candidatos:
+            return None
+        topo = min(r[1] for _,r in candidatos)
+        superiores = [(h,r) for h,r in candidatos if abs(r[1]-topo)<=3]
+        # Controles internos podem repetir o mesmo retângulo: usar a árvore mais interna.
+        superiores = [(h,r) for h,r in superiores if not any(h!=k and win32gui.IsChild(h,k) for k,_ in superiores)]
+        if len(superiores)!=1:
+            raise RuntimeError('A árvore superior não foi identificada de forma única; nenhum clique foi enviado.')
+        return superiores[0]
 
-    def focar_arvore_apos_cronologica(self, caixa):
-        if not self.saj_disponivel(caixa):
-            return
-        import win32gui
-        from pywinauto import Desktop
-        import numpy as np
-        combo = getattr(self,'_cronologica_controle_hwnd',None)
-        info = getattr(win32gui,'GetGUIThreadInfo',None)
-        try:
-            foco = info(0).get('hwndFocus',0) if info else 0
-        except Exception:
-            info=None;foco=0
-        if combo and foco:
-            if foco!=combo and not win32gui.IsChild(combo,foco):
-                return
-        else:
-            rgb = np.asarray(self.pg.screenshot(region=(caixa.left,caixa.top,caixa.width,caixa.height)).convert('RGB'),dtype=np.int16)
-            if np.mean((rgb[:,:,2]-rgb[:,:,0]>15)&(rgb[:,:,1]-rgb[:,:,0]>5))<.30:
-                return
-        self.verificar()
-        ctl = Desktop(backend='win32').from_point(int(caixa.left+caixa.width//2),int(caixa.top+caixa.height+12))
-        for _ in range(8):
-            if ctl is None:
-                return
-            if 'tree' in ctl.class_name().lower():
-                break
-            ctl = ctl.parent()
-        else:
-            return
-        r = ctl.rectangle()
-        if (not ctl.is_visible() or not ctl.is_enabled() or abs(r.top-(caixa.top+caixa.height))>20
-                or not r.left<=caixa.left+caixa.width//2<r.right):
-            return
-        try:
-            ctl.set_keyboard_focus()
-            if info:
-                atual = info(0).get('hwndFocus',0)
-                if atual==ctl.handle or win32gui.IsChild(ctl.handle,atual):
-                    self.log('Foco transferido do menu de ordenação para a árvore; opção cronológica preservada.')
-                    return
-            else:
-                self.log('Foco enviado à árvore sem alterar a ordenação.')
-                return
-        except principal.ParadaSolicitada:
-            raise
-        except Exception:
-            pass
-        # Se a transferência nativa não bastar, clicar no polegar da barra,
-        # identificado pelo Windows; não escolher uma linha/documento ao acaso.
-        dados = principal.ler_barra_vertical(ctl.handle) if ctl.has_style(0x00200000) else None
-        if dados and not dados['sem_rolagem'] and 'rect' in dados:
-            e,t,d,b = dados['rect']
-            if r.left+60<=e<d<=r.right+5 and r.top-5<=t<b<=r.bottom+5:
-                ponto,_ = principal.pontos_arraste(dados)
-                if e<=ponto[0]<d and t<=ponto[1]<b and self.saj_disponivel(caixa):
-                    self.verificar();self.pg.click(*ponto)
-                    self.log('Clique na barra de rolagem da árvore para retirar o foco da ordenação.')
-
-    def localizar_barra_cronologica(self, regiao=None, tempo=8, opcional=False, confianca=.94):
-        import cv2
-        import numpy as np
+    def cabecalho_pela_arvore(self):
         from pyscreeze import Box
-        largura,altura = self.pg.size()
-        regiao = principal.normalizar_regiao(regiao or (0,90,min(500,largura),altura-90),(largura,altura))
-        referencia = principal.carregar_referencia('sigilo_lista').convert('RGB')
-        molde = (np.asarray(referencia).max(axis=2)<190).astype(np.uint8)*255
-        limite = time.monotonic()+tempo
-        while True:
-            self.verificar();self._cronologica_controle_hwnd=None
-            caixa = self.localizar_barra_cronologica_nativa(regiao,referencia)
-            if caixa is None:
-                caixa = super().localizar_unico('sigilo_lista',regiao=regiao,tempo=0,opcional=True,confianca=confianca)
-            if caixa is None:
-                tela = np.asarray(self.pg.screenshot(region=regiao).convert('RGB'))
-                encontrados = []
-                if molde.shape[0]<=tela.shape[0] and molde.shape[1]<=tela.shape[1]:
-                    for mascara in (tela.max(axis=2)<190,tela.min(axis=2)>225):
-                        notas = cv2.matchTemplate(mascara.astype(np.uint8)*255,molde,cv2.TM_CCOEFF_NORMED)
-                        for _ in range(2):
-                            _,nota,_,(x,y)=cv2.minMaxLoc(notas)
-                            if nota<.86:
-                                break
-                            c=Box(regiao[0]+x,regiao[1]+y,referencia.width,referencia.height)
-                            if not any(abs(v.left-c.left)<5 and abs(v.top-c.top)<5 for v in encontrados):
-                                encontrados.append(c)
-                            dx,dy=max(8,referencia.width//2),max(4,referencia.height//2)
-                            notas[max(0,y-dy):y+dy+1,max(0,x-dx):x+dx+1]=-1
-                if len(encontrados)>1:
-                    raise RuntimeError('Mais de uma barra de ordem cronológica foi reconhecida; rolagem não iniciada.')
-                caixa=encontrados[0] if encontrados else None
-            if caixa is not None:
-                self.focar_arvore_apos_cronologica(caixa)
-                return caixa
-            if time.monotonic()>=limite:
-                if opcional:return None
-                raise RuntimeError('A barra Exibir em ordem cronológica não foi identificada nos autos. Nenhuma função foi dispensada por causa da cor da seleção.')
-            self.aguardar(.1)
+        achado = self.identificar_arvore_superior()
+        if achado is None:
+            return None
+        _,(e,t,d,b) = achado
+        altura = int(principal.carregar_referencia('sigilo_lista').height)
+        # Âncora geométrica para os métodos aprovados. O ponto calculado 22 px
+        # abaixo dela fica na primeira linha da árvore, sem ler a cor do ComboBox.
+        return Box(int(e+3),int(t-12-altura),int(min(188,d-e-20)),altura)
+
+    def preparar_foco_arvore(self):
+        import win32gui
+        import win32process
+        self._arvore_pendente = True
+        achado = self.identificar_arvore_superior()
+        if achado is None:
+            raise RuntimeError('A árvore superior não foi localizada pela estrutura do Windows; lote mantido neste processo, sem dispensar funções.')
+        hwnd,(e,t,d,b) = achado
+        if win32gui.GetWindowLong(hwnd,-16)&0x00200000:
+            dados = principal.ler_barra_vertical(hwnd)
+            if dados is None:
+                raise RuntimeError('A barra de rolagem existe, mas sua posição não foi confirmada; nenhum clique às cegas foi enviado.')
+            if not dados['sem_rolagem']:
+                if 'rect' not in dados:
+                    raise RuntimeError('A barra superior não forneceu seu retângulo; nenhum clique foi enviado.')
+                l,s,r,i = tuple(map(int,dados['rect']))
+                if not (e+60<=l<r<=d+5 and t-5<=s<i<=b+5):
+                    raise RuntimeError('A barra de rolagem lida não pertence à árvore superior.')
+                inicio,fim = int(dados.get('thumb_top',-1)),int(dados.get('thumb_bottom',-1))
+                if not (0<=inicio<fim<=i-s) or int(dados.get('estado',0))&(32768|65536):
+                    raise RuntimeError('O polegar da barra superior não está visível; nenhum clique foi enviado.')
+                ponto = (int((l+r)//2),int(s+(inicio+fim)//2))
+                if not (l<=ponto[0]<r and s<=ponto[1]<i):
+                    raise RuntimeError('O polegar da barra de rolagem não está no retângulo confirmado.')
+                tipo = 'barra de rolagem'
+            else:
+                ponto = (int(e+min(110,max(60,d-e-24))),int(t+10));tipo='número do processo na primeira linha'
+        else:
+            ponto = (int(e+min(110,max(60,d-e-24))),int(t+10));tipo='número do processo na primeira linha'
+        self.verificar()
+        ativo = win32gui.GetForegroundWindow();sobre = win32gui.WindowFromPoint(ponto)
+        if (not ativo or win32process.GetWindowThreadProcessId(ativo)[1]!=win32process.GetWindowThreadProcessId(hwnd)[1]
+                or win32gui.GetAncestor(ativo,2)!=win32gui.GetAncestor(hwnd,2)
+                or not sobre or (sobre!=hwnd and not win32gui.IsChild(hwnd,sobre))):
+            raise RuntimeError('O ponto da árvore está encoberto; nenhum clique foi enviado.')
+        self.pg.click(*ponto)
+        self.aguardar(.15)
+        self.log('Clique na '+tipo+' da árvore superior antes de conferir a rolagem; ordenação preservada.')
+        self._arvore_pendente = False
+        return achado
+
+    def arrastar_documentos_ate_fim(self):
+        self.preparar_foco_arvore()
+        self._arvore_pendente = True
+        painel = super().arrastar_documentos_ate_fim()
+        self._arvore_pendente = False
+        return painel
 
     def localizar(self, chave, tempo=20, opcional=False, regiao=None):
         if chave=='sigilo_lista':
-            return self.localizar_barra_cronologica(regiao=regiao,tempo=tempo,opcional=opcional)
+            caixa = self.cabecalho_pela_arvore()
+            if caixa is not None:
+                return caixa
         return super().localizar(chave,tempo=tempo,opcional=opcional,regiao=regiao)
 
 
     def localizar_unico(self, chave, regiao=None, tempo=8, opcional=False, confianca=.94):
         if chave=='sigilo_lista':
-            return self.localizar_barra_cronologica(regiao=regiao,tempo=tempo,opcional=opcional,confianca=confianca)
+            caixa = self.cabecalho_pela_arvore()
+            if caixa is not None:
+                return caixa
         if chave != 'sigilo_decisao_azul' or regiao is None:
             return super().localizar_unico(chave, regiao=regiao, tempo=tempo,
                                           opcional=opcional, confianca=confianca)
@@ -1973,6 +1932,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
         return 'Concluído: ' + ' | '.join(self.resultados_acoes) + complemento
 
     def recuperar_apos_erro(self):
+        if getattr(self,'_arvore_pendente',False):
+            raise RuntimeError('Lote interrompido neste processo: árvore/rolagem não confirmada. A tela não foi limpa e nenhuma função foi dispensada.')
+
         if getattr(self, 'decisao_pendente', False):
             self.log('Lote interrompido na decisão: não limpar nem consultar o próximo processo com uma etapa ou menu pendente.')
             raise RuntimeError('Lote interrompido neste processo para conferir a retirada de sigilo da decisão; alterações anteriores mantidas.')
@@ -2271,7 +2233,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.18', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.19', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')

@@ -1,12 +1,23 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.18
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.19
 
-## Atualização 1.3.18 — ordem cronológica azul ou branca
+## Correção 1.3.19 — clique físico antes de conferir a rolagem
 
-A referência Exibir em ordem cronológica é reconhecida pelo texto nativo do controle no Windows, independentemente da cor. A alternativa visual usa a imagem sigilo_lista já calibrada e compara o desenho das letras, aceitando letras escuras sobre branco e claras sobre azul. Tanto localizar quanto localizar_unico usam essa leitura; as rotinas aprovadas que dependem dessa referência, incluindo verificar rolagem e atualizar após F5, deixam de depender do fundo branco.
+Parte da base aprovada 1.3.17 e substitui a tentativa da 1.3.18. Identifica a árvore SUPERIOR pelos controles nativos do Windows nos autos confirmados, sem depender da imagem nem da cor de Exibir em ordem cronológica. Antes de conferir a rolagem:
 
-Se o foco estiver no menu de ordenação, transfere-o para a árvore. Se essa transferência não bastar, pode clicar no polegar da barra de rolagem identificada pelo Windows e validada como pertencente à árvore superior. Não envia teclas de ordenação nem clica em uma linha ao acaso. Preserva a opção cronológica, as calibrações e as esperas de liberação de 2 segundos antes e 8 depois de Alt+L.
+- Com barra útil: clica no centro do polegar informado pelo Windows, validando que o retângulo e o ponto pertencem à árvore superior. O clique não precisa do cálculo de destino de um arraste.
+- Sem barra útil: clica no texto do número do processo na primeira linha da árvore, fora da caixa de seleção.
 
-30 testes automatizados passaram, incluindo referência real com fundo branco e azul, APIs localizar/localizar_unico, transferência nativa de foco, alternativa de clique na barra, ausência de sigilo seguida de liberação real Alt+L e regressões das demais etapas. Testes são locais/simulados; falta confirmação no SAJ real. A 1.3.17 continua a referência estável aprovada pelo usuário. Nenhuma recalibração foi exigida.
+Depois mantém o tratamento de rolagem e as ações selecionadas. A referência de posição usada pelos métodos aprovados é obtida da própria árvore, sem buscar a imagem do ComboBox. Coordenadas são convertidas para int nativo antes de entrar nas APIs de entrada. Não envia teclas ao menu de ordenação nem muda sua opção. A liberação conserva 2 segundos antes do Alt+L e 8 depois.
+
+Se árvore/rolagem não puderem ser confirmadas, interrompe o lote no processo atual, sem limpar e sem repetir o erro em várias linhas. Mantém ações anteriores já salvas. Não exige novas imagens nem recalibração.
+
+### Validação realizada
+
+29 testes automatizados locais passaram, incluindo fundo azul/branco com/sem barra, prioridade da árvore superior, clique antes da busca, rolagem, ausência de sigilo seguida da rotina real de Liberar peças/Alt+L, coordenadas int e interrupção sem avançar.
+
+O teste test_clique_arvore_windows.py também foi executado em Windows emulado/Wine com ComboBox e SysTreeView32 reais, numa interface local de teste. Confirmou clique físico na barra com 40 itens e na primeira linha com dois itens, opção cronológica preservada e árvore reconhecida sem a imagem da ordenação. A verificação do clique com barra não equivale a validar todo o arraste do SAJ nesse ambiente; o arraste e o fluxo completo foram exercitados nos testes locais simulados.
+
+Ainda falta testar a 1.3.19 no SAJ real. A 1.3.17 permanece a referência estável aprovada pelo usuário. Os testes específicos da estratégia substituída da 1.3.18 foram removidos e substituídos pelos testes do clique físico e da identificação nativa.
 
 ## Referência estável e última versão aprovada: 1.3.17
 

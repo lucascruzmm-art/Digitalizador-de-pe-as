@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.18",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.19",
   "data": "2026-12-03",
-  "revisao": "ordem_cronologica_independente_de_fundo_e_transferencia_de_foco",
-  "situacao": "1_3_18_testes_tecnicos_passaram_pendente_no_SAJ_ultima_aprovada_1_3_17",
+  "revisao": "clique_nativo_na_barra_ou_primeira_linha_antes_da_rolagem",
+  "situacao": "1_3_19_testes_locais_e_cliques_windows_emulado_passaram_pendente_no_SAJ",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 55,
   "peticoes_avulso_integrado": true,
@@ -73,5 +73,5 @@
     "versao_normalizada": "1.3.17",
     "escopo": "Versão atual aprovada pelo usuário, definida como melhor versão até agora e referência estável para próximas alterações. Não amplia automaticamente a homologação de combinações ainda não testadas."
   },
-  "ordem_cronologica_aceita_fundo_azul_e_branco": true
+  "preparacao_arvore": "clicar na barra de rolagem quando útil; sem barra, clicar no número do processo na primeira linha"
 }

@@ -18,7 +18,7 @@ x.localizar_grupo_sigilo=Mock(return_value=None)
 x.retirar_sigilo_peticoes=Mock(side_effect=AssertionError('Sem grupo não abrir Cadastro'))
 x.tratar_sigilo=Mock(side_effect=AssertionError('Sem grupo não buscar cadeado'))
 x.selecionar_todas=Mock(return_value=(0,510,250,100))
-x.clicar=Mock();x.limpar_para_proximo=Mock()
+x.clicar=Mock();x.limpar_para_proximo=Mock();x.preparar_foco_arvore=Mock() # Foco físico exercitado em teste próprio.
 estado={'foro':'8.26.0090','ativo':1,'encoberto':False,'titulo':'Visualização de Autos'}
 pais={4:7,5:7,6:7,7:3,8:3,3:2,2:1,1:0,99:0}
 ret={1:(0,0,1366,768),2:(0,90,1366,720),3:(0,90,1366,720),7:(0,115,1360,230),
