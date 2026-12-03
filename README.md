@@ -1,5 +1,11 @@
 # Robô Sisbajud TJSP — Integrado — Versão 1.3.24
 
+## Referência estável e última versão aprovada: 1.3.24
+
+**Aprovada pelo usuário em 03/12/2026:** “1.3.24 Aprovada”. Código aprovado: `c57c2c69f32ad5fe774e692aa10e4fe843c4a860`. Esta passa a ser a referência estável para próximas alterações e eventual restauração, incluindo o fluxo normal dos processos sem trabalho e a espera restrita à indisponibilidade transitória da árvore.
+
+Este registro preserva o código, as imagens e as calibrações da versão testada. Não requer novo download. Combinações de funções ainda não testadas continuam sujeitas à validação específica. A rejeição da 1.3.23 permanece registrada; as notas de aprovação anteriores abaixo são históricas.
+
 ## Correção 1.3.24 — restaura o fluxo aprovado para processos sem trabalho
 
 **A 1.3.23 foi rejeitada pelo usuário.** Sua barreira obrigatória exigia reler o CNJ completo depois de a consulta já ter sido confirmada e podia bloquear uma página aberta corretamente. Ela foi removida integralmente, junto com a exigência adicional de estabilidade/pixels. O código desta correção parte da **1.3.22 aprovada**, preservando consulta, petições, decisão, liberação, Limpar, retomada, métricas e edição/exclusão.
@@ -8,9 +14,9 @@ Ausências são resultados normais: sem janela de Pendências e Prazos registra 
 
 O detector de árvore aprovado foi preservado. Ao redor dele foi acrescentada somente uma espera de até **15 segundos quando a árvore/página estiver efetivamente indisponível** no mesmo SAJ (por exemplo, janela de pendências terminando de fechar ou árvore desabilitada). Se já estiver disponível, retorna imediatamente, sem espera mínima nem nova leitura de cabeçalho, OCR ou pixels. Não repete consulta, Tab, F12 nem ações concluídas. Outro programa ativo, ambiguidade de árvore ou página fechada continuam sendo erro. Esgotado o prazo de indisponibilidade, mantém o processo e a tela, sem presumir ausência de peças.
 
-33 testes locais passaram. O teste novo percorre duas linhas com as quatro opções Transição/Petição/Decisão/Liberação marcadas e sem trabalho: ambas concluem com sucesso, limpam e avançam, sem abrir Cadastro/cadeado nem acionar liberação. Também cobre retorno imediato com árvore disponível, fechamento de modal, árvore tardia, timeout e parada. O teste com controles Win32 reais em Windows emulado passou sem nova leitura do cabeçalho/pixels ou cliques/teclas na espera; a regressão da interface de retomada/edição/exclusão também passou. São testes locais e emulados; a correção aguarda validação no SAJ do usuário.
+33 testes locais passaram. O teste novo percorre duas linhas com as quatro opções Transição/Petição/Decisão/Liberação marcadas e sem trabalho: ambas concluem com sucesso, limpam e avançam, sem abrir Cadastro/cadeado nem acionar liberação. Também cobre retorno imediato com árvore disponível, fechamento de modal, árvore tardia, timeout e parada. O teste com controles Win32 reais em Windows emulado passou sem nova leitura do cabeçalho/pixels ou cliques/teclas na espera; a regressão da interface de retomada/edição/exclusão também passou. São testes locais e emulados; a correção foi aprovada pelo usuário no SAJ.
 
-Atualize somente `robosisbajud_integrado_5func_v1.PY`, sem recalibrar. A **1.3.22 continua como última referência aprovada**. As notas abaixo da 1.3.23 descrevem a estratégia rejeitada e substituída.
+Atualize somente `robosisbajud_integrado_5func_v1.PY`, sem recalibrar. A **1.3.24 foi aprovada e passa a ser a referência estável mais recente**. As notas abaixo da 1.3.23 descrevem a estratégia rejeitada e substituída.
 
 ## Histórico rejeitado: 1.3.23 — aguardar o carregamento dos autos após consulta e pendências
 
