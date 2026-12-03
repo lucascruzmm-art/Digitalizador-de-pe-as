@@ -1,3 +1,7 @@
+# Referência estável — Integrado 1.3.17
+
+Em 03/12/2026, o usuário aprovou a versão atual 1.3.17 e a considerou a melhor até agora. Código aprovado: `b5e9b99808a2581a9fbd7621c9af72fc8f3ffb18`. Esta passa a ser a referência estável, sem alterações no código ou nas calibrações. As aprovações anteriores abaixo são históricas. A aprovação não amplia automaticamente o escopo para combinações ainda não testadas.
+
 # Aprovação vigente — Integrado 1.3.16
 
 Em 03/12/2026, o usuário confirmou o funcionamento e aprovou a versão 1.3.16. Código de referência: `d5042d60d5b97ec3b7a48996d6ae971f92429879`. A alternativa da decisão pelo menu lateral, distinguindo cadeado ativo do cinza, integra a versão aprovada. Código e calibrações foram preservados. A aprovação cobre o fluxo testado e não homologa automaticamente combinações de funções ainda não executadas. As aprovações e pendências descritas abaixo são o histórico anterior.

@@ -1,5 +1,13 @@
 # Robô Sisbajud TJSP — Integrado — Versão 1.3.17
 
+## Referência estável e última versão aprovada: 1.3.17
+
+**Aprovada pelo usuário em 03/12/2026 como a melhor versão até agora.** A mensagem “1.13.17 aprovada” se refere à versão atual **1.3.17**. Código aprovado: `b5e9b99808a2581a9fbd7621c9af72fc8f3ffb18`. Esta é a base estável para próximas alterações e eventual restauração.
+
+Código, imagens e calibrações foram preservados. A liberação mantém 2 segundos entre o botão e Alt+L, e 8 segundos após Alt+L. Este registro de aprovação não requer novo download. Combinações ainda não testadas continuam sujeitas à validação específica.
+
+As notas abaixo são históricas: menções a 1.3.16 ou 1.3.8 como última aprovada foram superadas por este registro.
+
 ## Atualização 1.3.17 — intervalo para liberar peças
 
 Por solicitação do usuário, o integrado aguarda **2 segundos** entre clicar no botão Liberar peças e enviar **Alt+L**, em vez de 4 segundos. A espera de **8 segundos depois do Alt+L** para gravação automática permanece. Nenhuma imagem ou calibração foi alterada. O módulo de base foi preservado; basta atualizar o arquivo principal integrado.
