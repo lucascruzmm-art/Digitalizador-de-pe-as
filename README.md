@@ -1,4 +1,14 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.14
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.15
+
+## Correção 1.3.15 — localizar a setinha no rodapé
+
+A busca da pequena seta do menu agora usa o rodapé da barra superior e inclui sua borda abaixo do retângulo da árvore. A área antiga podia cortar o botão junto ao divisor de painéis. Procura primeiro pela imagem calibrada; se a cor do fundo impedir a correspondência, compara os traços escuros dessa mesma imagem. Exige uma correspondência única na lateral da árvore superior. A seta horizontal da árvore e a seta no fim da barra inferior não participam do clique. O histórico registra a área usada e as dimensões da referência para diagnóstico.
+
+Mantém o caminho: decisão selecionada → procurar cadeado direto → se ausente, abrir pequena seta lateral → cadeado ativo no menu → Remover sigilo. Nenhum clique é enviado se o alvo não estiver identificado ou disponível no SAJ. Falhas mantêm o lote neste processo.
+
+As capturas opcionais sigilo_menu_oculto e sigilo_cadeado_menu da 1.3.14 continuam sendo usadas. Não há novas imagens nem substituição de calibração. A imagem da setinha deve conter somente o pequeno botão com o desenho da seta.
+
+27 testes automatizados locais passaram, incluindo reprodução com botão abaixo do limite antigo da árvore, fundo cinza/hover azul, exclusão da seta inferior, ausência e ambiguidade, além das regressões da sequência de petições/decisão e liberação. As imagens de teste são geradas apenas em memória; não são modelos de produção. Validação no SAJ real pendente. A 1.3.8 permanece a última aprovada pelo usuário.
 
 ## Atualização 1.3.14 — alternativa pela pequena seta lateral
 

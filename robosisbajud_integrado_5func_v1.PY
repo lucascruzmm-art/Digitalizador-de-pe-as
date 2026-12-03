@@ -9,7 +9,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.14'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.15'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -806,6 +806,49 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 or not win32gui.IsWindowVisible(sobre) or not win32gui.IsWindowEnabled(sobre)):
             raise RuntimeError('O menu Remover sigilo não pertence ao SAJ ativo ou está desabilitado; nenhum clique foi enviado.')
 
+    def localizar_seta_menu_sigilo(self, painel):
+        import cv2
+        import numpy as np
+        from pyscreeze import Box
+        referencia = principal.carregar_referencia('sigilo_menu_oculto').convert('RGB')
+        largura,altura = self.pg.size()
+        # O retângulo da árvore pode terminar antes do rodapé da barra lateral.
+        # Incluir o botão completo e sua borda; manter a busca no divisor superior.
+        esquerda = max(0,int(painel[2]-max(16,referencia.width)))
+        direita = min(largura,int(painel[2]+80))
+        topo = max(int(painel[1]),int(painel[3]-max(45,referencia.height*3)))
+        baixo = min(altura,int(painel[3]+max(24,referencia.height+8)))
+        regiao = (esquerda,topo,direita-esquerda,baixo-topo)
+        self.log(f'Buscar setinha no rodapé da barra superior: área {regiao}; referência {referencia.width}x{referencia.height}.')
+        if referencia.width>regiao[2] or referencia.height>regiao[3]:
+            raise RuntimeError('A imagem sigilo_menu_oculto é maior que o rodapé. Recapture somente o pequeno botão da seta, sem a árvore nem o painel inferior.')
+        seta = self.localizar_unico('sigilo_menu_oculto',regiao=regiao,tempo=1,opcional=True)
+        if seta is not None and seta.left+seta.width//2>=painel[2]-2:
+            return seta
+        # Hover e bordas podem mudar a cor do fundo de um botão tão pequeno.
+        # Comparar os traços da imagem calibrada, sem criar posição presumida.
+        captura = self.pg.screenshot(region=regiao).convert('RGB')
+        recorte = referencia.crop((1,1,referencia.width-1,referencia.height-1))
+        molde = (np.asarray(recorte).max(axis=2)<130).astype(np.uint8)*255
+        tela = (np.asarray(captura).max(axis=2)<130).astype(np.uint8)*255
+        if molde.size==0 or np.count_nonzero(molde)<6 or molde.shape[0]>tela.shape[0] or molde.shape[1]>tela.shape[1]:
+            raise RuntimeError('A imagem da setinha não contém traços suficientes para conferência. Recapture somente o pequeno botão, mantendo o desenho da seta.')
+        notas = cv2.matchTemplate(tela,molde,cv2.TM_CCOEFF_NORMED)
+        candidatos = []
+        for _ in range(3):
+            _,nota,_,(x,y) = cv2.minMaxLoc(notas)
+            if nota<.90:
+                break
+            caixa = Box(esquerda+x-1,topo+y-1,referencia.width,referencia.height)
+            if caixa.left+caixa.width//2>=painel[2]-2:
+                candidatos.append(caixa)
+            dx,dy=max(5,referencia.width//2),max(3,referencia.height//2)
+            notas[max(0,y-dy):y+dy+1,max(0,x-dx):x+dx+1] = -1
+        if len(candidatos)!=1:
+            raise RuntimeError('A setinha da barra superior não foi identificada de forma única no rodapé; nenhum clique foi enviado.')
+        self.log('Setinha confirmada pelos traços da imagem calibrada, com tolerância à cor do fundo.')
+        return candidatos[0]
+
     def localizar_cadeado_da_decisao(self, painel):
         self.cadeado_no_menu = False
         barra = principal.regiao_cadeado_sigilo(painel,self.pg.size(),principal.carregar_referencia('sigilo_cadeado'))
@@ -816,7 +859,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         for chave in ('sigilo_menu_oculto','sigilo_cadeado_menu'):
             if not principal.referencia_valida(chave):
                 raise RuntimeError('Cadeado não visível. Calibre somente as imagens opcionais sigilo_menu_oculto e sigilo_cadeado_menu em Calibrar imagens → Demais funções. Nenhum clique às cegas foi enviado.')
-        seta = self.localizar_unico('sigilo_menu_oculto',regiao=barra,tempo=2)
+        seta = self.localizar_seta_menu_sigilo(painel)
         if not self.saj_disponivel(seta):
             raise RuntimeError('A setinha do menu não está disponível na barra da árvore superior; nenhum clique foi enviado.')
         self.pg.click(int(seta.left+seta.width//2),int(seta.top+seta.height//2))
@@ -1988,7 +2031,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.14', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.15', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')

@@ -1,5 +1,7 @@
 """Só abrir o menu de overflow se o cadeado ativo não aparecer na barra."""
-import importlib.machinery,importlib.util
+import importlib.machinery,importlib.util,sys
+import cv2
+from PIL import Image
 from pathlib import Path
 from types import SimpleNamespace as NS
 from collections import namedtuple
@@ -27,7 +29,7 @@ def motor(via_menu=False,falha=None):
         buscas.append((chave,kw.get('regiao')))
         if chave=='sigilo_cadeado':return None if via_menu else normal
         if chave=='sigilo_menu_oculto':
-            assert kw['regiao']==barra,'A setinha precisa ser procurada só na barra da árvore superior'
+            assert kw['regiao']==(208,445,100,69),'A setinha deve incluir o rodapé e a borda além da árvore'
             if falha=='seta_ausente':raise RuntimeError('Seta não localizada')
             return seta
         if chave=='sigilo_cadeado_menu':
@@ -40,7 +42,7 @@ def motor(via_menu=False,falha=None):
         raise AssertionError(chave)
     x.localizar_unico=Mock(side_effect=localizar)
     return x,buscas
-with patch.object(m.principal,'carregar_referencia',return_value=NS(width=18,height=30)),patch.object(m.principal,'regiao_cadeado_sigilo',return_value=barra):
+with patch.dict(sys.modules,{'pyscreeze':NS(Box=Box)}),patch.object(m.principal,'carregar_referencia',side_effect=lambda chave:Image.new('RGB',(20,10),'gray') if chave=='sigilo_menu_oculto' else NS(width=18,height=30)),patch.object(m.principal,'regiao_cadeado_sigilo',return_value=barra):
     # O caminho aprovado não requer nenhuma captura nova.
     with patch.object(m.principal,'referencia_valida',side_effect=AssertionError('Não consultar imagens opcionais no caminho normal')):
         x,buscas=motor()
