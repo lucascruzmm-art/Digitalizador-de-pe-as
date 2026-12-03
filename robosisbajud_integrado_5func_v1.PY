@@ -9,7 +9,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.10'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.9'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -1023,48 +1023,22 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     continue
             self.aguardar(min(.1,restante))
 
-    def reconhecer_autos_na_tela(self, registro, tempo=15):
+    def reconhecer_autos_na_tela(self, registro):
         import win32gui
         import win32process
-        import numpy as np
         self.verificar()
-        antes = win32gui.GetForegroundWindow()
-        if not antes:
-            return None
-        pid = win32process.GetWindowThreadProcessId(antes)[1]
-        esperado = getattr(getattr(self, 'observador', None), 'pid_saj', None)
-        if esperado is not None and pid != esperado:
-            raise RuntimeError('Outro programa está ativo antes da leitura dos autos. Nenhuma ação nos documentos foi iniciada.')
-        raiz_antes = win32gui.GetAncestor(antes,2)
-        ret_antes = win32gui.GetWindowRect(raiz_antes)
         largura, altura = self.pg.size()
         regiao = (0, 80, min(600, largura), min(300, altura-80))
-        captura = self.pg.screenshot(region=regiao).convert('RGB')
-        linhas = ler_arvore_com_ocr_windows(captura, self.verificar, tempo=tempo)
-        self.verificar()
-        ativo = win32gui.GetForegroundWindow()
-        if not ativo:
-            return None
-        if win32process.GetWindowThreadProcessId(ativo)[1] != pid:
-            raise RuntimeError('Outro programa ficou ativo durante a leitura dos autos. Nenhuma ação nos documentos foi iniciada.')
-        if (win32gui.GetAncestor(ativo,2) != raiz_antes
-                or win32gui.GetWindowRect(raiz_antes) != ret_antes):
-            self.log('A janela do SAJ mudou durante a leitura. Aguardar e obter nova captura dos autos, sem repetir F12.')
-            return None
+        linhas = ler_arvore_com_ocr_windows(self.pg.screenshot(region=regiao), self.verificar)
         rotulo = reconhecer_autos_visiveis(linhas, registro['processo'], regiao[:2])
         if rotulo is None:
             return None
         ponto = (int(rotulo.left + rotulo.width//2), int(rotulo.top+rotulo.height+max(8,round(rotulo.height*.65))))
         campo = win32gui.WindowFromPoint(ponto)
-        if (not campo or win32process.GetWindowThreadProcessId(campo)[1] != pid
-                or win32gui.GetAncestor(campo,2) != raiz_antes):
-            self.log('O campo mudou de posição ou está encoberto enquanto o SAJ continua ativo. Refazer a leitura sem clicar nem repetir F12.')
-            return None
-        atual = self.pg.screenshot(region=regiao).convert('RGB')
-        a,b = np.asarray(captura,dtype=np.int16),np.asarray(atual,dtype=np.int16)
-        if a.shape != b.shape or np.mean(np.max(np.abs(a-b),axis=2)>20) > .005:
-            self.log('O conteúdo dos autos mudou durante o reconhecimento. Descartar coordenadas antigas e ler a tela atual.')
-            return None
+        ativo = win32gui.GetForegroundWindow()
+        if (not campo or not ativo or win32process.GetWindowThreadProcessId(campo)[1] != win32process.GetWindowThreadProcessId(ativo)[1]
+                or win32gui.GetAncestor(campo,2) != win32gui.GetAncestor(ativo,2)):
+            raise RuntimeError('O campo lido na tela não pertence ao SAJ ativo. Nenhuma ação nos documentos foi iniciada.')
         # Procurar o contêiner MDI a partir do campo real, não de um rótulo de título.
         raiz = win32gui.GetAncestor(campo,2)
         hwnd, vistos = campo, set()
@@ -1181,7 +1155,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     if sobre == hwnd or win32gui.IsChild(hwnd, sobre):
                         self.memorizar_autos(hwnd, rotulo)
                         break
-            visual = self.reconhecer_autos_na_tela(registro,tempo=min(15,max(.1,limite-time.monotonic())))
+            visual = self.reconhecer_autos_na_tela(registro)
             if visual is not None:
                 self.memorizar_autos(*visual)
                 break
@@ -1886,7 +1860,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.10', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.9', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')

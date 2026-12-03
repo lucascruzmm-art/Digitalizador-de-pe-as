@@ -1,10 +1,4 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.10
-
-## Correção 1.3.10 — abertura inicial dos autos
-
-O reconhecimento compara a janela, sua posição e o conteúdo visível antes e depois da leitura de texto. Se uma mudança transitória do SAJ invalidar a captura, descarta as coordenadas e faz nova leitura dentro do prazo da abertura, sem repetir F12 ou a pesquisa. Campo encoberto ou pertencente a outra raiz não é aceito. Outro programa em primeiro plano continua causando interrupção; o número completo do processo deve coincidir antes de confirmar os autos. O leitor recebe o tempo restante da etapa.
-
-Sete testes passaram, incluindo campo encoberto, janela temporária do SAJ, movimento, repintura, outro programa, CNJ errado, F12 único, presença/ausência de sigilo e sequência do cadeado. São testes simulados; validação no SAJ pendente. Corrige a confirmação inicial após F12, sem alterar a rotina do cadeado ou as calibrações. A 1.3.8 permanece a última aprovada para Petição + Decisão; outras combinações continuam em teste.
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.9
 
 ## Atualização 1.3.9 — em validação
 
