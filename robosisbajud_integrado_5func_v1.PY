@@ -9,7 +9,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.10'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.11'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -141,6 +141,11 @@ principal.NOMES_ACOES = {'transicao': 'Encerrar pendência', 'juntada': 'Juntar 
 principal.ALVOS.update(observacao.ALVOS)
 principal.ALVOS.update(NAVEGACAO)
 principal.ALVOS.update(transicao.ALVOS)
+principal.ALVOS.update({
+    'sigilo_menu_oculto': 'SIGILO opcional: setinha para baixo no fim da barra lateral da árvore SUPERIOR (somente se o cadeado estiver escondido)',
+    'sigilo_cadeado_menu': 'SIGILO opcional: cadeado ATIVO e sua seta à direita dentro do menu aberto da barra lateral (botão horizontal completo)',
+})
+
 
 def normalizar_acoes(acoes):
     escolhidas = set(acoes or ())
@@ -799,6 +804,33 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 or not win32gui.IsWindowVisible(sobre) or not win32gui.IsWindowEnabled(sobre)):
             raise RuntimeError('O menu Remover sigilo não pertence ao SAJ ativo ou está desabilitado; nenhum clique foi enviado.')
 
+    def localizar_cadeado_da_decisao(self, painel):
+        self.cadeado_no_menu = False
+        barra = principal.regiao_cadeado_sigilo(painel,self.pg.size(),principal.carregar_referencia('sigilo_cadeado'))
+        cadeado = self.localizar_unico('sigilo_cadeado',regiao=barra,tempo=3,opcional=True)
+        if cadeado is not None:
+            return cadeado
+        self.etapa('cadeado não visível: procurar a setinha do menu da barra lateral superior')
+        for chave in ('sigilo_menu_oculto','sigilo_cadeado_menu'):
+            if not principal.referencia_valida(chave):
+                raise RuntimeError('Cadeado não visível. Calibre somente as imagens opcionais sigilo_menu_oculto e sigilo_cadeado_menu em Calibrar imagens → Demais funções. Nenhum clique às cegas foi enviado.')
+        seta = self.localizar_unico('sigilo_menu_oculto',regiao=barra,tempo=2)
+        if not self.saj_disponivel(seta):
+            raise RuntimeError('A setinha do menu não está disponível na barra da árvore superior; nenhum clique foi enviado.')
+        self.pg.click(int(seta.left+seta.width//2),int(seta.top+seta.height//2))
+        self.aguardar(.25)
+        largura,altura = self.pg.size()
+        esquerda = max(0,int(seta.left-300))
+        topo = max(0,int(seta.top-200))
+        direita = min(largura,int(seta.left+seta.width+350))
+        baixo = min(altura,int(seta.top+seta.height+200))
+        regiao_menu = (esquerda,topo,direita-esquerda,baixo-topo)
+        self.etapa('localizar o cadeado ativo dentro do menu da barra lateral')
+        cadeado = self.localizar_unico('sigilo_cadeado_menu',regiao=regiao_menu,tempo=3)
+        self.validar_menu_remocao_decisao(cadeado)
+        self.cadeado_no_menu = True
+        return cadeado
+
     def tratar_sigilo(self):
         self.decisao_pendente = True
         self.etapa('localizar a decisão sigilosa e confirmar o cadeado ativo')
@@ -834,12 +866,17 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.pg.click(int(decisao.left+decisao.width//2),int(decisao.top+decisao.height//2))
         self.aguardar(.25)
         self.etapa('confirmar e clicar no cadeado ativo da decisão selecionada')
-        barra = principal.regiao_cadeado_sigilo(painel,self.pg.size(),principal.carregar_referencia('sigilo_cadeado'))
-        cadeado = self.localizar_unico('sigilo_cadeado',regiao=barra,tempo=3)
-        if not self.saj_disponivel(decisao) or not self.saj_disponivel(cadeado):
-            raise RuntimeError('A decisão ou o cadeado ativo ficou indisponível; nenhum clique no cadeado foi enviado.')
+        cadeado = self.localizar_cadeado_da_decisao(painel)
+        if self.cadeado_no_menu:
+            self.validar_menu_remocao_decisao(cadeado)
+            # No menu horizontal, a seta do cadeado fica à direita do ícone.
+            ponto_cadeado = (int(cadeado.left+cadeado.width-max(3,cadeado.width//5)),int(cadeado.top+cadeado.height//2))
+        else:
+            if not self.saj_disponivel(decisao) or not self.saj_disponivel(cadeado):
+                raise RuntimeError('A decisão ou o cadeado ativo ficou indisponível; nenhum clique no cadeado foi enviado.')
+            ponto_cadeado = (int(cadeado.left+cadeado.width//2),int(cadeado.top+cadeado.height//2))
         self.log('Palavra Decisão selecionada por clique direcionado e cadeado ativo confirmado; a cor azul não bloqueia esta etapa.')
-        self.pg.click(int(cadeado.left+cadeado.width//2),int(cadeado.top+cadeado.height//2))
+        self.pg.click(*ponto_cadeado)
         self.aguardar(.25)
         self.etapa('clicar em Remover sigilo no menu do cadeado')
         remover = self.localizar_unico('sigilo_remover',tempo=3)
@@ -1671,7 +1708,7 @@ class AplicativoIntegrado(AplicativoPrincipalAprovado):
                 except tk.TclError:
                     continue
                 if texto.startswith('Clique em CAPTURAR'):
-                    widget.configure(text=texto + '\n\nMUDAR OBSERVAÇÃO:\nReaproveite as imagens obs_ da Beta 12.\nLinha: somente a caixa DESMARCADA da primeira linha, antes dos dois Espaços.\nRodapé: Mostrando 1 de 1.\nTítulo Observação: somente a barra de título; o robô clica na área branca abaixo.\nobs_titulo_digital: título Digitalização de Peças Processuais.\nobs_fechar_digital: X dessa janela, na mesma altura do título.\nNão capture o X que encerra todo o SAJ.\n\nENCERRAR TRANSIÇÃO:\nUse as imagens pend_ do robô aprovado.\nSem a pendência procurada, Enter fecha a janela.\nCom a transição marcada, Alt+C confirma.\nA barra da pesquisa continua opcional quando o campo está visível ou o Windows informa sua posição.')
+                    widget.configure(text=texto + '\n\nCADEADO OCULTO (OPCIONAL):\nsigilo_menu_oculto: somente a setinha para baixo no fim da barra da árvore superior.\nsigilo_cadeado_menu: selecione a decisão, abra essa setinha e capture o botão horizontal do cadeado ativo COM a seta à direita.\nNão inclua outros botões, linhas ou a barra de peças aguardando liberação.\nSó são usados quando o cadeado normal não aparece.\n\nMUDAR OBSERVAÇÃO:\nReaproveite as imagens obs_ da Beta 12.\nLinha: somente a caixa DESMARCADA da primeira linha, antes dos dois Espaços.\nRodapé: Mostrando 1 de 1.\nTítulo Observação: somente a barra de título; o robô clica na área branca abaixo.\nobs_titulo_digital: título Digitalização de Peças Processuais.\nobs_fechar_digital: X dessa janela, na mesma altura do título.\nNão capture o X que encerra todo o SAJ.\n\nENCERRAR TRANSIÇÃO:\nUse as imagens pend_ do robô aprovado.\nSem a pendência procurada, Enter fecha a janela.\nCom a transição marcada, Alt+C confirma.\nA barra da pesquisa continua opcional quando o campo está visível ou o Windows informa sua posição.')
 
 def aplicar_status(registro, texto, acoes, codigo_manual=None):
     copia = dict(registro)
@@ -1886,7 +1923,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.10', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.11', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')

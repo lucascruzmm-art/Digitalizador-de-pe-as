@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.10",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.11",
   "data": "2026-12-03",
-  "revisao": "releitura_dos_autos_apos_mudanca_transitoria_de_janela_ou_conteudo",
-  "situacao": "1_3_10_em_validacao_1_3_8_permanece_ultima_aprovada",
+  "revisao": "cadeado_oculto_por_menu_da_barra_lateral_com_calibracao_opcional",
+  "situacao": "1_3_11_em_validacao_1_3_8_permanece_ultima_aprovada",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 55,
   "peticoes_avulso_integrado": true,
@@ -47,5 +47,9 @@
     "demais_combinacoes_validadas": false
   },
   "prefiltro_presenca_grupo_sigilo": true,
-  "fechar_pendencias_no_cadastro_com_enter": true
+  "fechar_pendencias_no_cadastro_com_enter": true,
+  "calibracoes_opcionais_cadeado_oculto": [
+    "sigilo_menu_oculto",
+    "sigilo_cadeado_menu"
+  ]
 }
