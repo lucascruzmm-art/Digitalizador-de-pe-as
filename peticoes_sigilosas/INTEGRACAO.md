@@ -1,6 +1,12 @@
+# Aprovação vigente — Integrado 1.3.8
+
+Em 03/12/2026, o usuário aprovou no SAJ a execução conjunta de **Retirar sigilo/Petição + Retirar sigilo/Decisão**, e definiu 1.3.8 como a versão mais recente aprovada. Código: `0eb13f9902f13225c1ccb324f69b81c1ceb37a9f`. Cadastro → conferência/retirada das petições → fechar → autos/F5 → decisão pelo cadeado → Remover sigilo. A cor azul não é condição obrigatória; a versão 1.3.8 identifica o alvo e confirma o cadeado ativo.
+
+A execução de todas as funções e demais combinações entre duas ou mais funções continua pendente de teste. Esta aprovação cobre especificamente a dupla Petição + Decisão. As notas abaixo são históricas e não ampliam essa aprovação.
+
 ## Sequência vigente a partir do Integrado 1.3.6
 
-Com Petição marcada, conferir sempre o Cadastro, sem pré-filtro por OCR da árvore. Fechar o cadastro, reativar os autos, enviar F5 uma vez e aguardar a árvore ficar pronta. Com Decisão marcada, executar a rotina visual aprovada: decisão dentro de Peças sigilosas, seleção azul, cadeado, Remover sigilo. Nenhuma leitura OCR negativa pode pular essa rotina. As opções Petição e Decisão continuam independentes. As descrições históricas de pré-filtro abaixo foram substituídas por esta sequência.
+Com Petição marcada, conferir sempre o Cadastro, sem pré-filtro por OCR da árvore. Fechar o cadastro, reativar os autos, enviar F5 uma vez e aguardar a árvore ficar pronta. Com Decisão marcada, executar a rotina visual aprovada: decisão dentro de Peças sigilosas, clique direcionado, cadeado ativo, Remover sigilo. Nenhuma leitura OCR negativa pode pular essa rotina. As opções Petição e Decisão continuam independentes. As descrições históricas de pré-filtro abaixo foram substituídas por esta sequência.
 
 # Integração de Retirar sigilo/Petição — versão 1.3.2
 

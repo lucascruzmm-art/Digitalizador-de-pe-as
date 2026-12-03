@@ -1,5 +1,13 @@
 # Robô Sisbajud TJSP — Integrado — Versão 1.3.8
 
+## Versão mais recente aprovada: 1.3.8
+
+**Aprovada pelo usuário no SAJ em 03/12/2026, com somente Retirar sigilo/Petição e Retirar sigilo/Decisão marcadas, executadas juntas.** Sequência validada: Cadastro → conferir/retirar sigilo das petições → fechar → autos/F5 → decisão → cadeado → Remover sigilo → preparar o próximo processo. Código aprovado: `0eb13f9902f13225c1ccb324f69b81c1ceb37a9f`. Esta aprovação não altera o código nem as calibrações.
+
+**Pendentes:** execução de todas as funções disponíveis ao mesmo tempo e outras combinações de duas ou mais funções. A aprovação desta dupla não valida automaticamente combinações com Encerrar pendência, Juntar PDF, Liberar peças ou Mudar observação. As funções ainda em preparação continuam inativas.
+
+As notas de desenvolvimento abaixo descrevem o histórico anterior à aprovação; referências à validação pendente do par Petição + Decisão foram superadas por este registro.
+
 ## Correção 1.3.8 — decisão identificada, cadeado ativo, Remover sigilo
 
 A decisão é identificada na primeira linha abaixo de Peças sigilosas e recebe um clique direcionado nos autos ativos. Em seguida, confirma a imagem do cadeado ativo na barra dessa árvore e sua disponibilidade antes de clicar. A cor azul deixou de ser condição obrigatória nessa passagem. O menu Remover sigilo precisa pertencer ao mesmo processo Windows dos autos confirmados. Após o clique, o menu deve encerrar e os autos voltar a ficar disponíveis.
