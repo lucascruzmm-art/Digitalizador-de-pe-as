@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.17",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.18",
   "data": "2026-12-03",
-  "revisao": "liberar_pecas_espera_2s_antes_alt_l",
-  "situacao": "1_3_17_aprovada_pelo_usuario_referencia_estavel",
+  "revisao": "ordem_cronologica_independente_de_fundo_e_transferencia_de_foco",
+  "situacao": "1_3_18_testes_tecnicos_passaram_pendente_no_SAJ_ultima_aprovada_1_3_17",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 55,
   "peticoes_avulso_integrado": true,
@@ -48,7 +48,7 @@
   },
   "prefiltro_presenca_grupo_sigilo": true,
   "fechar_pendencias_no_cadastro_com_enter": true,
-  "base_da_correcao": "1.3.16",
+  "base_da_correcao": "1.3.17",
   "espera_minima_primeiro_f12_segundos": 2,
   "confirmacao_cnj_pelos_campos_nativos": true,
   "calibracoes_opcionais_cadeado_oculto": [
@@ -72,5 +72,6 @@
     "confirmacao_usuario": "1.13.17 aprovada. Melhor versão até agora.",
     "versao_normalizada": "1.3.17",
     "escopo": "Versão atual aprovada pelo usuário, definida como melhor versão até agora e referência estável para próximas alterações. Não amplia automaticamente a homologação de combinações ainda não testadas."
-  }
+  },
+  "ordem_cronologica_aceita_fundo_azul_e_branco": true
 }

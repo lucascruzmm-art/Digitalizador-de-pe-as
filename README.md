@@ -1,4 +1,12 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.17
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.18
+
+## Atualização 1.3.18 — ordem cronológica azul ou branca
+
+A referência Exibir em ordem cronológica é reconhecida pelo texto nativo do controle no Windows, independentemente da cor. A alternativa visual usa a imagem sigilo_lista já calibrada e compara o desenho das letras, aceitando letras escuras sobre branco e claras sobre azul. Tanto localizar quanto localizar_unico usam essa leitura; as rotinas aprovadas que dependem dessa referência, incluindo verificar rolagem e atualizar após F5, deixam de depender do fundo branco.
+
+Se o foco estiver no menu de ordenação, transfere-o para a árvore. Se essa transferência não bastar, pode clicar no polegar da barra de rolagem identificada pelo Windows e validada como pertencente à árvore superior. Não envia teclas de ordenação nem clica em uma linha ao acaso. Preserva a opção cronológica, as calibrações e as esperas de liberação de 2 segundos antes e 8 depois de Alt+L.
+
+30 testes automatizados passaram, incluindo referência real com fundo branco e azul, APIs localizar/localizar_unico, transferência nativa de foco, alternativa de clique na barra, ausência de sigilo seguida de liberação real Alt+L e regressões das demais etapas. Testes são locais/simulados; falta confirmação no SAJ real. A 1.3.17 continua a referência estável aprovada pelo usuário. Nenhuma recalibração foi exigida.
 
 ## Referência estável e última versão aprovada: 1.3.17
 
