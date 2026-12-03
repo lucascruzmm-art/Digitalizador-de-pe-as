@@ -9,7 +9,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.16'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.17'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -949,6 +949,26 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.validar_menu_remocao_decisao(cadeado)
         self.cadeado_no_menu = True
         return cadeado
+
+    def liberar_pecas(self):
+        regiao = self.selecionar_todas()
+
+        if regiao is None:
+            return 'sem peças ag. liberação'
+
+        self.etapa('clicar no botão de liberação')
+        self.clicar('liberar', pausa=2, regiao=regiao)
+
+        self.etapa('liberar com Alt + L')
+        self.verificar()
+        self.pg.hotkey('alt', 'l')
+
+        self.etapa(
+            'aguardar 8 segundos para o SAJ salvar automaticamente'
+        )
+        self.aguardar(principal.ESPERA_APOS_ALT_L)
+
+        return 'Peças liberadas; gravação automática aguardada'
 
     def tratar_sigilo(self):
         self.decisao_pendente = True
@@ -2105,7 +2125,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.16', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.17', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')

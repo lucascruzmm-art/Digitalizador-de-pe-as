@@ -41,8 +41,9 @@ with patch.dict(sys.modules,{'win32gui':gui,'win32process':pids,'pyscreeze':NS(B
     assert x.autos_hwnd==3 and x.autos_iniciados
     x.retirar_sigilo_peticoes.assert_not_called();x.tratar_sigilo.assert_not_called()
     x.selecionar_todas.assert_called_once()
-    x.clicar.assert_called_once_with('liberar',pausa=4,regiao=(0,510,250,100))
+    x.clicar.assert_called_once_with('liberar',pausa=2,regiao=(0,510,250,100))
     x.pg.hotkey.assert_called_once_with('alt','l')
+    assert any(c.args==(8,) for c in x.aguardar.call_args_list),'Gravação automática continua com 8 s'
     assert 'liberacao' in x.concluidas
     x.tecla.assert_called_once_with('f12',pausa=0)
     x.limpar_para_proximo.assert_called_once()

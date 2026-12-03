@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.16",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.17",
   "data": "2026-12-03",
-  "revisao": "cadeado_ativo_no_popup_com_descarte_do_icone_cinza",
-  "situacao": "1_3_16_aprovada_pelo_usuario_no_fluxo_testado",
+  "revisao": "liberar_pecas_espera_2s_antes_alt_l",
+  "situacao": "1_3_17_ajuste_de_tempo_solicitado_ultima_aprovada_1_3_16",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 55,
   "peticoes_avulso_integrado": true,
@@ -48,7 +48,7 @@
   },
   "prefiltro_presenca_grupo_sigilo": true,
   "fechar_pendencias_no_cadastro_com_enter": true,
-  "base_da_correcao": "1.3.15",
+  "base_da_correcao": "1.3.16",
   "espera_minima_primeiro_f12_segundos": 2,
   "confirmacao_cnj_pelos_campos_nativos": true,
   "calibracoes_opcionais_cadeado_oculto": [
@@ -62,5 +62,7 @@
     "escopo": "Versão 1.3.16 no fluxo testado pelo usuário, incluindo correção do cadeado ativo no menu lateral e descarte do ícone cinza",
     "todas_funcoes_em_conjunto_validadas": false,
     "observacao": "Esta aprovação não amplia automaticamente o escopo para combinações de funções ainda não testadas."
-  }
+  },
+  "espera_entre_botao_liberar_e_alt_l_segundos": 2,
+  "espera_apos_alt_l_segundos": 8
 }

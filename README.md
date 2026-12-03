@@ -1,4 +1,10 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.16
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.17
+
+## Atualização 1.3.17 — intervalo para liberar peças
+
+Por solicitação do usuário, o integrado aguarda **2 segundos** entre clicar no botão Liberar peças e enviar **Alt+L**, em vez de 4 segundos. A espera de **8 segundos depois do Alt+L** para gravação automática permanece. Nenhuma imagem ou calibração foi alterada. O módulo de base foi preservado; basta atualizar o arquivo principal integrado.
+
+Passaram os testes da rotina real de liberação (pausa=2 e gravação=8), das rotas de consulta e da ordem/integração entre ações. A 1.3.16 continua registrada como a última versão aprovada pelo usuário; esta revisão incorpora somente o novo tempo solicitado.
 
 ## Versão mais recente aprovada: 1.3.16
 
