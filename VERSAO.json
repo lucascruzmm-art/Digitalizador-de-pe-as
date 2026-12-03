@@ -2,7 +2,7 @@
   "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.21",
   "data": "2026-12-03",
   "revisao": "cronometro_contadores_e_media_por_processo_bem_sucedido",
-  "situacao": "1_3_21_31_testes_locais_e_interface_windows_emulado_passaram_pendente_validacao_usuario",
+  "situacao": "1_3_21_aprovada_pelo_usuario",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -32,7 +32,7 @@
   "filtro_somente_decisao_validado_pelo_usuario": false,
   "prefiltro_ocr_para_peticoes": false,
   "ocr_pode_pular_decisao": false,
-  "versao_mais_recente_aprovada": "1.3.20",
+  "versao_mais_recente_aprovada": "1.3.21",
   "aprovacao_1_3_8": {
     "data": "2026-12-03",
     "commit_codigo": "0eb13f9902f13225c1ccb324f69b81c1ceb37a9f",
@@ -65,7 +65,7 @@
   },
   "espera_entre_botao_liberar_e_alt_l_segundos": 2,
   "espera_apos_alt_l_segundos": 8,
-  "versao_referencia_estavel": "1.3.20",
+  "versao_referencia_estavel": "1.3.21",
   "aprovacao_1_3_17": {
     "data": "2026-12-03",
     "commit_codigo": "b5e9b99808a2581a9fbd7621c9af72fc8f3ffb18",
@@ -97,5 +97,13 @@
       "imagens_saj/sigilo_cadeado_menu.png"
     ],
     "preservadas_byte_a_byte": true
+  },
+  "aprovacao_1_3_21": {
+    "data": "2026-12-03",
+    "commit_codigo": "dd9e8aae753e629bf34d883dacc57d2700ae93c4",
+    "commit_repositorio": "a7f4558b6bba6c0c38dee0c86f163c42038f16c5",
+    "confirmacao_usuario": "1.13.21 aprovado!",
+    "versao_normalizada": "1.3.21",
+    "escopo": "Versão atual aprovada pelo usuário e definida como referência estável para próximas alterações. Inclui os indicadores de tempo e resultados da execução. Combinações ainda não testadas continuam sujeitas à validação específica."
   }
 }

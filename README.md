@@ -1,10 +1,16 @@
 # Robô Sisbajud TJSP — Integrado — Versão 1.3.21
 
+## Referência estável e última versão aprovada: 1.3.21
+
+**Aprovada pelo usuário em 03/12/2026:** “1.13.21 aprovado!”, referência à versão atual **1.3.21**. Código aprovado: `dd9e8aae753e629bf34d883dacc57d2700ae93c4`; repositório com as duas imagens originais calibradas: `a7f4558b6bba6c0c38dee0c86f163c42038f16c5`. Esta é a nova referência estável para próximas alterações e eventual restauração, incluindo cronômetro, média por processo concluído com sucesso e contadores de sucessos/erros.
+
+Este registro preserva o código, as imagens e as calibrações testadas. Não requer novo download. Combinações de funções ainda não testadas continuam pendentes de validação específica. As notas de aprovação anteriores abaixo são históricas.
+
 ## Imagens calibradas do menu lateral incluídas
 
 As capturas originais enviadas pelo usuário em 03/12/2026 estão em `imagens_saj/sigilo_menu_oculto.png` (10 × 10 pixels) e `imagens_saj/sigilo_cadeado_menu.png` (34 × 22 pixels). Foram preservadas byte a byte, sem redimensionamento ou mudança de cores, e acompanham o download completo do repositório. A busca alternativa pelo menu pode usá-las diretamente. Em outra máquina, o reaproveitamento depende de escala e aparência compatíveis com a captura; não substitua esses arquivos por imagens ampliadas.
 
-Este acréscimo não altera o código da 1.3.21 nem a referência aprovada 1.3.20. As notas históricas abaixo que indicam ausência desses PNGs são anteriores ao recebimento das capturas.
+Este acréscimo preservou o código da 1.3.21, posteriormente aprovada pelo usuário. As notas históricas abaixo que indicam ausência desses PNGs são anteriores ao recebimento das capturas.
 
 ## Atualização 1.3.21 — tempo e resultados da execução
 
@@ -14,9 +20,9 @@ A média é **todo o tempo decorrido dividido pelo número de processos concluí
 
 No fim ou na interrupção efetiva, os valores ficam congelados para consulta; o botão Parar apenas solicita a parada, e o tempo continua até o motor encerrar. Cada nova execução válida zera as métricas. Preparação recusada não inicia nem zera o cronômetro. Processos não elegíveis ou não executados não entram nos contadores.
 
-A alteração é de interface e métricas: rotinas de automação do SAJ, módulos de base, imagens, calibrações e tempos de liberação permanecem preservados. Basta substituir o arquivo principal. A **1.3.20 continua sendo a última versão aprovada pelo usuário**; a 1.3.21 aguarda sua validação.
+A alteração é de interface e métricas: rotinas de automação do SAJ, módulos de base, imagens, calibrações e tempos de liberação permanecem preservados. Basta substituir o arquivo principal. A **1.3.21 foi aprovada pelo usuário** e passa a ser a referência estável mais recente.
 
-31 testes automatizados locais passaram, incluindo métricas e regressões das funções existentes. A interface foi conferida em Windows emulado, com início, encerramento, reinício e rodapé sem sobreposição em larguras de 1366 e 1024. A comparação por AST confirmou que os motores de automação permanecem idênticos aos da 1.3.20 aprovada. Validação da nova apresentação no SAJ do usuário pendente.
+31 testes automatizados locais passaram, incluindo métricas e regressões das funções existentes. A interface foi conferida em Windows emulado, com início, encerramento, reinício e rodapé sem sobreposição em larguras de 1366 e 1024. A comparação por AST confirmou que os motores de automação permanecem idênticos aos da 1.3.20 aprovada. A nova apresentação foi aprovada pelo usuário.
 
 ## Referência estável e última versão aprovada: 1.3.20
 
