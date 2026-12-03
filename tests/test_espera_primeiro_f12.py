@@ -17,6 +17,7 @@ for caso in ('pronta','campo_carregando','janela_temporaria','outro_programa','n
         f12.append(clock[0]);clock[0]+=pausa
     x.tecla=tecla;x.acoes_integradas=('peticoes','sigilo');x.concluidas=[];x.pendencias_vistas=0
     x.autos_iniciados=False;x.autos_hwnd=None;x.autos_rotulo_relativo=None
+    x.reconhecer_autos_pelo_cabecalho=Mock(return_value=None) # Este teste exercita a alternativa OCR.
     x.localizar=Mock(return_value=None);x.localizar_janela_autos=Mock(return_value=None)
     x.observador=NS(pid_saj=42,consultar_processo=Mock(),verificar_foco_consulta=Mock())
     x.pg=NS(size=lambda:(1366,768),screenshot=lambda **kw:Image.new('RGB',(600,300),'white'),click=Mock())

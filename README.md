@@ -1,4 +1,12 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.12
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.13
+
+## Correção 1.3.13 — cabeçalho dos autos e liberação sem sigilo
+
+Após a espera inicial do F12, tenta confirmar os autos pelo título e pelas duas caixas nativas do número no cabeçalho: número/ano e foro, exigindo o CNJ completo da planilha. O sequencial da terceira caixa não participa. Confere posição, alinhamento e origem dos dois campos na janela ativa, e o contêiner comum da página. Não depende da raiz visível na árvore, que pode estar rolada. O rótulo guardado aponta para a primeira caixa real nas consultas seguintes. Se os campos não oferecerem texto nativo, mantém a alternativa por imagem.
+
+Na alternativa OCR, usa posições por palavra para juntar os trechos do CNJ, tolerando pequenas diferenças de baseline entre as caixas, sem aceitar outro número. Sem Peças sigilosas, continua dispensando Cadastro/cadeado e executando Liberar peças se selecionada. A rotina de liberação não foi alterada.
+
+Oito testes simulados passaram. O cenário de regressão percorreu a abertura com cabeçalho nativo e raiz não visível → ausência de sigilo → rotina real Liberar peças/Alt+L → limpeza. Foro divergente, outro título, campos encobertos e outro programa foram rejeitados. Validação no SAJ pendente; 1.3.8 permanece a última aprovada. Não requer novas calibrações.
 
 ## Atualização 1.3.12 — base 1.3.9, espera após o primeiro F12
 

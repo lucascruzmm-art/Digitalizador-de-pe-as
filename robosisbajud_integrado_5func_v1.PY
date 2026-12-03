@@ -9,7 +9,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.12'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.13'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -403,18 +403,20 @@ def reconhecer_autos_visiveis(linhas, processo, origem=(0, 80)):
     contexto = ' '.join(principal.normalizar(l['text']) for l in linhas)
     if not titulos and not ('DOCUMENTOS' in contexto and 'VISUALIZACAO DO PROCESSO' in contexto):
         return None
+    palavras = [p for l in linhas for p in (l.get('words') or [l])]
     esperado = principal.digitos(processo)
     if not any(esperado in principal.digitos(l['text']) for l in linhas):
-        # O OCR pode separar as três caixas do número em linhas da mesma altura.
         conferido = False
-        for linha in linhas:
-            faixa = sorted((l for l in linhas if abs(l['top'] - linha['top']) <= 4), key=lambda l:l['left'])
-            if esperado in principal.digitos(' '.join(l['text'] for l in faixa)):
+        for palavra in palavras:
+            centro = palavra['top']+palavra['height']/2
+            faixa = sorted((p for p in palavras if abs(p['top']+p['height']/2-centro)
+                            <= max(6,min(p['height'],palavra['height'])/2)),key=lambda p:p['left'])
+            if esperado in principal.digitos(' '.join(p['text'] for p in faixa)):
                 conferido = True
                 break
         if not conferido:
             return None
-    rotulos = [l for l in linhas if re.match(r'^PROCESSO(?:\b|:)', principal.normalizar(l['text']))
+    rotulos = [l for l in palavras if re.match(r'^PROCESSO(?:\b|:)', principal.normalizar(l['text']))
                and l['left'] < 160 and 20 <= l['top'] <= 130]
     if len(rotulos) != 1:
         return None
@@ -1023,6 +1025,79 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     continue
             self.aguardar(min(.1,restante))
 
+    def reconhecer_autos_pelo_cabecalho(self, registro):
+        """Confere título e os dois campos nativos do CNJ, sem depender da raiz rolada."""
+        import win32gui
+        import win32process
+        from pyscreeze import Box
+        self.verificar()
+        ativo = win32gui.GetForegroundWindow()
+        if not ativo:
+            return None
+        pid = win32process.GetWindowThreadProcessId(ativo)[1]
+        esperado_pid = getattr(getattr(self,'observador',None),'pid_saj',None)
+        if esperado_pid is None or pid != esperado_pid:
+            return None
+        raiz = win32gui.GetAncestor(ativo,2)
+        controles = []
+        def ler(hwnd, extra):
+            if win32gui.IsWindowVisible(hwnd) and win32process.GetWindowThreadProcessId(hwnd)[1] == pid:
+                texto = win32gui.GetWindowText(hwnd).strip()
+                if texto:
+                    controles.append((hwnd,texto,win32gui.GetWindowRect(hwnd)))
+        ler(raiz,None)
+        win32gui.EnumChildWindows(raiz,ler,None)
+        titulos = [c for c in controles if principal.normalizar(c[1]).startswith('VISUALIZACAO DE AUTOS')]
+        numero = principal.digitos(registro['processo'])
+        if len(numero)!=20:
+            return None
+        achados = []
+        for titulo,_,rt in titulos:
+            campos = [c for c in controles if rt[1] <= c[2][1] <= rt[1]+140
+                      and rt[0]-40 <= c[2][0] <= rt[0]+300
+                      and 0<c[2][2]-c[2][0]<=260 and 8<=c[2][3]-c[2][1]<=40]
+            for campo,txt,r in campos:
+                if principal.digitos(txt)!=numero[:13]:
+                    continue
+                for foro,txt_f,rf in campos:
+                    if (principal.digitos(txt_f)!=numero[13:] or rf[0]<r[2]
+                            or abs((rf[1]+rf[3]-r[1]-r[3])/2)>6 or rf[0]-r[2]>60):
+                        continue
+                    ponto = ((r[0]+r[2])//2,(r[1]+r[3])//2)
+                    sobre = win32gui.WindowFromPoint(ponto)
+                    if sobre!=campo and not win32gui.IsChild(campo,sobre):
+                        continue
+                    ponto_foro = ((rf[0]+rf[2])//2,(rf[1]+rf[3])//2)
+                    sobre_foro = win32gui.WindowFromPoint(ponto_foro)
+                    if sobre_foro!=foro and not win32gui.IsChild(foro,sobre_foro):
+                        continue
+                    pagina,vistos = campo,set()
+                    while pagina and pagina not in vistos:
+                        vistos.add(pagina)
+                        if ((pagina==titulo or win32gui.IsChild(pagina,titulo))
+                                and (pagina==foro or win32gui.IsChild(pagina,foro))):
+                            e,t,d,b = win32gui.GetWindowRect(pagina)
+                            if d-e>=300 and b-t>=150 and win32gui.IsWindowEnabled(pagina):
+                                # Não transformar a janela inteira do SAJ em página dos autos.
+                                if pagina!=raiz or principal.normalizar(win32gui.GetWindowText(raiz)).startswith('VISUALIZACAO DE AUTOS'):
+                                    altura = 10
+                                    y = ponto[1]-altura-max(8,round(altura*.65))
+                                    rotulo = Box(r[0],y,min(40,r[2]-r[0]),altura)
+                                    achados.append((pagina,rotulo))
+                                    break
+                        if pagina==raiz:
+                            break
+                        pagina = win32gui.GetParent(pagina)
+        achados = list(dict.fromkeys(achados))
+        if len(achados)>1:
+            raise RuntimeError('Mais de um cabeçalho dos autos corresponde ao processo. Nenhuma ação foi iniciada.')
+        if achados:
+            if win32gui.GetForegroundWindow()!=ativo:
+                return None
+            self.log('Autos confirmados pelo título e pelas duas caixas do número completo no cabeçalho do Windows, sem depender da raiz da árvore.')
+            return achados[0]
+        return None
+
     def reconhecer_autos_na_tela(self, registro):
         import win32gui
         import win32process
@@ -1157,6 +1232,10 @@ class MotorIntegrado(MotorPrincipalAprovado):
             if 'transicao' not in self.acoes_integradas and time.monotonic() < limite_pendencias:
                 if self.localizar('pendencias', tempo=0, opcional=True):
                     self.tecla('enter', pausa=.25)
+            cabecalho = self.reconhecer_autos_pelo_cabecalho(registro)
+            if cabecalho is not None:
+                self.memorizar_autos(*cabecalho)
+                break
             hwnd = self.localizar_janela_autos()
             if hwnd is not None:
                 rotulo = self.localizar_rotulo_processo(tempo=0, opcional=True)
@@ -1872,7 +1951,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.12', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.13', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
