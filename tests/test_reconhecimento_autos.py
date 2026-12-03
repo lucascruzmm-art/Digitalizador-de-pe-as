@@ -74,7 +74,5 @@ for mdi in (True,False):
         x.tratar_sigilo.assert_called_once()
         assert 'Concluído' in resultado
         mods['win32process'].GetWindowThreadProcessId=lambda h:(1,999 if h==4 else 42)
-        try:x.reconhecer_autos_na_tela(r)
-        except RuntimeError as exc:assert 'não pertence' in str(exc)
-        else:raise AssertionError('Campo de outro programa não pode ser aceito')
+        assert x.reconhecer_autos_na_tela(r) is None,'Campo encoberto não pode ser aceito; leitura deve ser refeita'
 print('PASSOU: F12 bem-sucedido sem título nativo nem PNG, legenda descartada, CNJ completo conferido, contêiner MDI/comum identificado e rótulo reutilizado sem nova consulta.')
