@@ -1,4 +1,16 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.20
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.21
+
+## Atualização 1.3.21 — tempo e resultados da execução
+
+O rodapé mantém o andamento atual/total e mostra **Concluídos com sucesso**, **Erros**, **Tempo decorrido** e **Tempo médio por processo**. O cronômetro inicia automaticamente ao começar uma execução válida (lote ou selecionado), incluindo a espera inicial de 5 segundos. Usa relógio monotônico, sem depender de ajustes do relógio do computador, e atualiza a apresentação a cada 250 ms.
+
+A média é **todo o tempo decorrido dividido pelo número de processos concluídos com sucesso**. O tempo gasto em erros e recuperação faz parte do tempo total, mas processos com erro não entram no divisor. Sem sucesso, mostra “—”. Um processo com várias ações conta uma vez. Falha na gravação do histórico substitui o sucesso provisório por erro. Interrupções manuais não contam como sucesso nem erro.
+
+No fim ou na interrupção efetiva, os valores ficam congelados para consulta; o botão Parar apenas solicita a parada, e o tempo continua até o motor encerrar. Cada nova execução válida zera as métricas. Preparação recusada não inicia nem zera o cronômetro. Processos não elegíveis ou não executados não entram nos contadores.
+
+A alteração é de interface e métricas: rotinas de automação do SAJ, módulos de base, imagens, calibrações e tempos de liberação permanecem preservados. Basta substituir o arquivo principal. A **1.3.20 continua sendo a última versão aprovada pelo usuário**; a 1.3.21 aguarda sua validação.
+
+31 testes automatizados locais passaram, incluindo métricas e regressões das funções existentes. A interface foi conferida em Windows emulado, com início, encerramento, reinício e rodapé sem sobreposição em larguras de 1366 e 1024. A comparação por AST confirmou que os motores de automação permanecem idênticos aos da 1.3.20 aprovada. Validação da nova apresentação no SAJ do usuário pendente.
 
 ## Referência estável e última versão aprovada: 1.3.20
 

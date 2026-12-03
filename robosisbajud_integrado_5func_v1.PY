@@ -3,13 +3,14 @@ import importlib.util
 import sys
 import re
 import time
+import queue
 from pathlib import Path
 import tkinter as tk
 BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.20'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.21'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -2088,9 +2089,57 @@ def aplicar_status(registro, texto, acoes, codigo_manual=None):
     copia['erro'] = erro
     return copia
 
+class MetricasExecucao:
+    """Métricas da execução atual; uma linha tem apenas um resultado final vigente."""
+
+    def __init__(self):
+        self.inicio = None
+        self.fim = None
+        self.resultados = {}
+
+    def iniciar(self, agora):
+        self.inicio = agora
+        self.fim = None
+        self.resultados.clear()
+
+    def registrar(self, tipo, dados, agora):
+        if self.inicio is None or self.fim is not None:
+            return
+        if tipo == 'linha':
+            iid, texto = dados
+            # O histórico pode corrigir um Concluído para Erro. Substituir,
+            # nunca acumular eventos da mesma linha nem contar ações isoladas.
+            if texto.startswith('Concluído'):
+                self.resultados[iid] = 'sucesso'
+            elif texto.startswith('Erro'):
+                self.resultados[iid] = 'erro'
+            else:
+                self.resultados.pop(iid, None)
+        elif tipo == 'fim':
+            self.encerrar(agora)
+
+    def encerrar(self, agora):
+        if self.inicio is not None and self.fim is None:
+            self.fim = agora
+
+    def valores(self, agora):
+        segundos = 0 if self.inicio is None else max(0, (self.fim if self.fim is not None else agora) - self.inicio)
+        sucessos = sum(v == 'sucesso' for v in self.resultados.values())
+        erros = sum(v == 'erro' for v in self.resultados.values())
+        return segundos, sucessos, erros, segundos / sucessos if sucessos else None
+
+
+def formatar_duracao(segundos):
+    horas, resto = divmod(int(max(0, segundos)), 3600)
+    minutos, segundos = divmod(resto, 60)
+    return f'{horas:02d}:{minutos:02d}:{segundos:02d}'
+
+
 class AplicativoVersao11(AplicativoIntegrado):
 
     def __init__(self, root):
+        self.metricas = MetricasExecucao()
+        self.eventos_metricas = queue.SimpleQueue()
         self.status_manuais = {}
         super().__init__(root)
         self.compactar_lateral()
@@ -2104,6 +2153,69 @@ class AplicativoVersao11(AplicativoIntegrado):
         self.evento('log', 'Proteção sem Ctrl+A carregada: ' + str(sum(mod._atalhos_substituidos for mod in (principal, observacao, transicao))) + ' chamadas substituídas nos módulos de base.')
         self.evento('log', 'STATUS: dois cliques na célula ou F2. Enter ou Tab salva; Esc cancela. A planilha original não é modificada.')
         self.modernizar_layout()
+        self.criar_painel_metricas()
+
+    def criar_painel_metricas(self):
+        ttk = principal.ttk
+        rodape = self.progresso.master
+        # Substitui só a apresentação do andamento; mantém a variável da base.
+        for widget in rodape.winfo_children():
+            if isinstance(widget, ttk.Label) and str(widget.cget('textvariable')) == str(self.atual):
+                widget.destroy()
+        painel = ttk.Frame(rodape)
+        painel.pack(fill='x', pady=2, before=self.progresso)
+        painel.columnconfigure(0, weight=1)
+        self.resumo_execucao = tk.StringVar(master=self.root)
+        self.tempos_execucao = tk.StringVar(master=self.root)
+        self.rotulo_resumo = ttk.Label(painel, textvariable=self.resumo_execucao, font=('Segoe UI', 8))
+        self.rotulo_resumo.grid(row=0, column=0, sticky='w')
+        self.rotulo_tempos = ttk.Label(painel, textvariable=self.tempos_execucao, font=('Segoe UI', 8), anchor='e')
+        self.rotulo_tempos.grid(row=0, column=1, sticky='e', padx=(12, 0))
+        def ajustar(evento):
+            self.rotulo_resumo.configure(wraplength=max(120, evento.width - self.rotulo_tempos.winfo_reqwidth() - 24))
+        painel.bind('<Configure>', ajustar)
+        self.atualizar_metricas_periodicamente()
+
+    def evento(self, tipo, dados):
+        # A thread do motor só envia dados. Todo acesso ao Tk fica na thread UI.
+        if tipo in ('linha', 'fim'):
+            self.eventos_metricas.put((tipo, dados, time.monotonic()))
+        return super().evento(tipo, dados)
+
+    def consumir_metricas(self):
+        while True:
+            try:
+                tipo, dados, instante = self.eventos_metricas.get_nowait()
+            except queue.Empty:
+                break
+            self.metricas.registrar(tipo, dados, instante)
+
+    def exibir_metricas(self):
+        if not hasattr(self, 'resumo_execucao'):
+            return
+        segundos, sucessos, erros, media = self.metricas.valores(time.monotonic())
+        self.resumo_execucao.set(f'{self.atual.get()}  |  Concluídos com sucesso: {sucessos}  |  Erros: {erros}')
+        media_texto = '—' if media is None else formatar_duracao(media)
+        self.tempos_execucao.set(f'Tempo decorrido: {formatar_duracao(segundos)}  |  Tempo médio por processo: {media_texto}')
+
+    def atualizar_metricas_periodicamente(self):
+        self.consumir_metricas()
+        self.exibir_metricas()
+        self.root.after(250, self.atualizar_metricas_periodicamente)
+
+    def definir_executando(self, ativo):
+        if ativo and not self.executando:
+            # Só inicia depois que as validações da preparação passaram.
+            self.consumir_metricas()
+            self.metricas.iniciar(time.monotonic())
+            self.atual.set('Aguardando primeiro processo')
+        elif not ativo:
+            self.consumir_metricas()
+            self.metricas.encerrar(time.monotonic())
+        super().definir_executando(ativo)
+        if hasattr(self, 'btn_exportar'):
+            self.btn_exportar.configure(state='disabled' if ativo else 'normal')
+        self.exibir_metricas()
 
     def organizar_acoes_interface(self):
         ttk = principal.ttk
@@ -2282,7 +2394,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.20', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.21', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -2512,11 +2624,6 @@ class AplicativoVersao11(AplicativoIntegrado):
         editor.select_range(0, 'end')
         editor.focus_set()
         return 'break'
-
-    def definir_executando(self, ativo):
-        super().definir_executando(ativo)
-        if hasattr(self, 'btn_exportar'):
-            self.btn_exportar.configure(state='disabled' if ativo else 'normal')
 
     def exportar_relatorio(self):
         if self.executando or not self.salvar_edicao_codigo():

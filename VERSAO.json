@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.20",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.21",
   "data": "2026-12-03",
-  "revisao": "aceita_barra_irma_validada_e_rele_arvore_em_carregamento",
-  "situacao": "1_3_20_aprovada_pelo_usuario",
+  "revisao": "cronometro_contadores_e_media_por_processo_bem_sucedido",
+  "situacao": "1_3_21_31_testes_locais_e_interface_windows_emulado_passaram_pendente_validacao_usuario",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 55,
   "peticoes_avulso_integrado": true,
@@ -48,7 +48,7 @@
   },
   "prefiltro_presenca_grupo_sigilo": true,
   "fechar_pendencias_no_cadastro_com_enter": true,
-  "base_da_correcao": "1.3.19",
+  "base_da_correcao": "1.3.20",
   "espera_minima_primeiro_f12_segundos": 2,
   "confirmacao_cnj_pelos_campos_nativos": true,
   "calibracoes_opcionais_cadeado_oculto": [
@@ -79,5 +79,14 @@
     "commit_codigo": "14cadf7b8e87c913efafffaf0cc28c85efa882d1",
     "confirmacao_usuario": "1.3.20 aprovada!",
     "escopo": "Versão 1.3.20 aprovada no fluxo testado pelo usuário e definida como a referência estável mais recente. Combinações ainda não testadas continuam pendentes de validação específica."
+  },
+  "metricas_execucao": {
+    "atualizacao_milissegundos": 250,
+    "relogio": "monotonico",
+    "media": "tempo total decorrido / processos concluídos com sucesso",
+    "sem_sucessos": "—",
+    "interrupcao_manual_conta_como_erro": false,
+    "reinicia_a_cada_execucao": true,
+    "congela_no_encerramento": true
   }
 }
