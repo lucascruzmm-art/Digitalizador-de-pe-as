@@ -1,5 +1,11 @@
 # Robô Sisbajud TJSP — Integrado — Versão 1.3.22
 
+## Referência estável e última versão aprovada: 1.3.22
+
+**Aprovada pelo usuário em 03/12/2026:** “1.3.22 Aprovado”. Código aprovado: `97fe5de65c045ac73c830a9ff110cf4afec78dcd`. Esta passa a ser a referência estável para próximas alterações e eventual restauração, incluindo retomada do lote com tempo acumulado, edição das quatro colunas e exclusão múltipla.
+
+Este registro preserva o código, as imagens e as calibrações da versão testada. Não requer novo download. Combinações de funções ainda não testadas continuam sujeitas à validação específica. As notas de aprovação anteriores abaixo são históricas.
+
 ## Atualização 1.3.22 — retomar lote, editar colunas e excluir várias linhas
 
 **Retomar lote** reativa a execução na mesma sessão do robô, incluindo o primeiro processo com erro/interrompido ou ainda pendente. Preserva a ordem e não repete processos concluídos com sucesso, mesmo que existam sucessos depois de uma falha recuperável. O andamento continua relativo ao lote original. O botão fica habilitado somente com o motor parado e processos pendentes ainda presentes na lista.
@@ -12,7 +18,7 @@ Todas as quatro colunas (**Processo, Status, Código e Resultado**) podem ser ed
 
 A seleção múltipla usa **Ctrl+clique**, **Shift+clique** para intervalos e **Ctrl+A** com foco na tabela. Remover da lista ou Delete exclui todas as selecionadas, preservando a exclusão apenas da lista do robô. Edição, exclusão e retomada ficam bloqueadas enquanto o motor executa.
 
-32 testes locais passaram, incluindo checkpoints, tempo acumulado sem pausa, retomada com PDF já concluído, proteção de tentativa incerta e assinatura divergente. A interface real em Windows emulado passou com motor simulado: falha na segunda linha → retomada inclusiva sem repetir a primeira → sucesso nas restantes, contadores e relógio preservados, edição de quatro colunas, validação de entrada e exclusão múltipla. Também passou a regressão da interface de ações. Os procedimentos de automação aprovados foram preservados por comparação AST; foi acrescentado um adaptador de checkpoints/ações já concluídas. Falta validar a retomada no SAJ real. **A 1.3.21 permanece a última versão aprovada pelo usuário.**
+32 testes locais passaram, incluindo checkpoints, tempo acumulado sem pausa, retomada com PDF já concluído, proteção de tentativa incerta e assinatura divergente. A interface real em Windows emulado passou com motor simulado: falha na segunda linha → retomada inclusiva sem repetir a primeira → sucesso nas restantes, contadores e relógio preservados, edição de quatro colunas, validação de entrada e exclusão múltipla. Também passou a regressão da interface de ações. Os procedimentos de automação aprovados foram preservados por comparação AST; foi acrescentado um adaptador de checkpoints/ações já concluídas. A versão 1.3.22 foi aprovada pelo usuário e passa a ser a referência estável mais recente.
 
 Atualize somente `robosisbajud_integrado_5func_v1.PY`. Imagens, calibrações e módulos de base foram preservados.
 
