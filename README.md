@@ -1,4 +1,16 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.22
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.23
+
+## Correção 1.3.23 — aguardar o carregamento dos autos após consulta e pendências
+
+Depois da primeira abertura e de cada consulta seguinte por Tab, antes de conferir Peças sigilosas ou iniciar ações nos autos, aguarda até **30 segundos** pela prontidão do processo. Sai assim que confirmar o CNJ completo solicitado, a página do mesmo SAJ visível/habilitada, a árvore superior acessível com itens visíveis e sua identidade/geometria/aparência estáveis por pelo menos **0,75 segundo**. Não impõe 30 segundos fixos a cada processo.
+
+O histórico do problema da 1.3.22 mostrou a tentativa de conferir a árvore imediatamente após encerrar a janela de pendências. A indisponibilidade transitória é agora aguardada nesse ponto, incluindo página/árvore desabilitada, número anterior no cabeçalho, itens ainda vazios ou mudando, janela de pendências terminando de fechar e controles nativos recriados. A leitura do CNJ usa o cabeçalho nativo aprovado, com a alternativa visual existente. A árvore não vazia é conferida pelo contraste de traços no interior, excluindo bordas e a barra, sem depender da cor da seleção nem de novas imagens.
+
+A nova conferência não repete Tab, F12, pesquisa, cliques de foco ou ações concluídas. Mantém o monitoramento de pendências existente e os checkpoints da retomada. Outro programa em primeiro plano continua interrompendo. Se o prazo terminar, mantém o lote neste processo, sem limpar a tela nem dispensar funções por presumir ausência de peças. O histórico registra o motivo e o tempo efetivo de espera.
+
+33 testes automatizados locais passaram. O novo teste reproduz janela fechando, atrasos de CNJ/página/árvore/itens, árvore vazia, troca de HWND, aparência mudando, prazo e parada. Um teste com controles Win32 reais em Windows emulado também passou: modal → cabeçalho inicialmente de outro número → árvore desabilitada → itens estáveis, sem cliques/teclas da conferência. A regressão da interface de retomada/edição/exclusão também passou nesse ambiente. São testes de uma interface local; falta validar esta correção no SAJ do usuário.
+
+A **1.3.22 permanece a referência estável aprovada**. Atualize somente `robosisbajud_integrado_5func_v1.PY`. Imagens, calibrações, tempos de liberação, interface e procedimentos das ações foram preservados.
 
 ## Referência estável e última versão aprovada: 1.3.22
 

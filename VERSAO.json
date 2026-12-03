@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.22",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.23",
   "data": "2026-12-03",
-  "revisao": "retomada_com_checkpoints_edicao_de_todas_colunas_e_selecao_multipla",
-  "situacao": "1_3_22_aprovada_pelo_usuario",
+  "revisao": "espera_autos_e_arvore_prontos_apos_tab_e_pendencias",
+  "situacao": "1_3_23_33_testes_locais_e_controles_windows_emulado_passaram_pendente_usuario",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -48,7 +48,7 @@
   },
   "prefiltro_presenca_grupo_sigilo": true,
   "fechar_pendencias_no_cadastro_com_enter": true,
-  "base_da_correcao": "1.3.21",
+  "base_da_correcao": "1.3.22",
   "espera_minima_primeiro_f12_segundos": 2,
   "confirmacao_cnj_pelos_campos_nativos": true,
   "calibracoes_opcionais_cadeado_oculto": [
@@ -131,5 +131,14 @@
     "commit_codigo": "97fe5de65c045ac73c830a9ff110cf4afec78dcd",
     "confirmacao_usuario": "1.3.22 Aprovado",
     "escopo": "Versão atual aprovada pelo usuário e definida como referência estável, incluindo retomada do lote com tempo acumulado, edição das quatro colunas e exclusão múltipla. Combinações ainda não testadas continuam sujeitas à validação específica."
+  },
+  "prontidao_autos_apos_consulta": {
+    "prazo_maximo_segundos": 30,
+    "estabilidade_minima_segundos": 0.75,
+    "confirma_cnj_completo": true,
+    "exige_pagina_habilitada": true,
+    "exige_arvore_com_itens_visiveis": true,
+    "nao_repete_tab_f12_ou_pesquisa": true,
+    "timeout_preserva_processo_e_tela": true
   }
 }
