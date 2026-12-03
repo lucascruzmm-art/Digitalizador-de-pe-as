@@ -1,5 +1,11 @@
 # Robô Sisbajud TJSP — Integrado — Versão 1.3.20
 
+## Referência estável e última versão aprovada: 1.3.20
+
+**Aprovada pelo usuário em 03/12/2026:** “1.3.20 aprovada!”. Código aprovado: `14cadf7b8e87c913efafffaf0cc28c85efa882d1`. Esta passa a ser a referência estável para próximas alterações e eventual restauração.
+
+Este registro preserva o código, as imagens e as calibrações da versão testada. Não requer novo download. Combinações de funções ainda não testadas continuam pendentes de validação específica. As notas de aprovação anteriores abaixo são históricas.
+
 ## Correção 1.3.20 — barra separada não significa árvore encoberta
 
 A verificação do clique da 1.3.19 exigia que WindowFromPoint devolvesse a árvore ou um filho dela. Barras VCL podem ser controles irmãos da árvore, ou o hit-test não cliente pode ser atribuído ao painel pai. A validação agora aceita essas estruturas para o clique na barra, exigindo mesma página/raiz do SAJ, mesmo processo Windows, controle visível e habilitado e ponto dentro do retângulo confirmado. Não estende essa exceção ao clique no texto da primeira linha.
@@ -8,7 +14,7 @@ Continua rejeitando toolbar, popup de outra página, outro programa, barra infer
 
 30 testes automatizados locais passaram, incluindo ScrollBar irmã, painel pai, carregamento, reconstrução da árvore e bloqueios de controles alheios. O teste Windows/Wine também confirmou o clique físico com um ScrollBar real criado como irmão da árvore, reproduzindo a estrutura que a validação anterior recusava, além do caso sem barra. São testes de uma interface local, não do SAJ real. No cenário com barra, validam a preparação e o clique; o fluxo completo de arraste/liberação foi verificado nos testes simulados.
 
-Nenhuma imagem ou calibração foi alterada. A 1.3.17 permanece a referência estável aprovada; falta validar a correção no SAJ.
+Nenhuma imagem ou calibração foi alterada. A correção foi aprovada pelo usuário no SAJ; a 1.3.20 passa a ser a referência estável mais recente.
 
 ## Correção 1.3.19 — clique físico antes de conferir a rolagem
 
