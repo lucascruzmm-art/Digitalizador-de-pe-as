@@ -1,5 +1,11 @@
 # Robô Sisbajud TJSP — Integrado — Versão 1.3.29
 
+## Referência estável e última versão aprovada: 1.3.29
+
+**Aprovada pelo usuário em 04/12/2026:** “Aprovada a versão 1.3.29”. Código aprovado: `128c1635ff0001fd9b40a3ad57adbe5eedf7a528`. Esta passa a ser a referência estável para próximas alterações e eventual restauração, incluindo a nova interface e os ícones ajustados à referência.
+
+Este registro preserva o código, as imagens, os ícones e as calibrações da versão testada. Não requer novo download. Combinações de funções ainda não testadas continuam sujeitas à validação específica. As notas de aprovação anteriores abaixo são históricas.
+
 ## Ajuste visual 1.3.29 — símbolos e ícones de traço da referência
 
 Substitui os desenhos simplificados por ícones de traço padronizado Lucide: robô em Rotina do processo; camadas nas ações de bloqueio/liberação; círculo com confirmação na pendência; documento na juntada e exportação; cadeado com fechadura; balão com três pontos na observação; pastas em Arquivos e Escolher; barras em Relatórios; engrenagem e ajuda; setas de atualização em Retomar lote; e gráfico circular no Status PARCIAL. Mantém as cores e os símbolos da referência enviada como direção visual.
@@ -8,7 +14,7 @@ As caixas marcadas passam a usar fundo azul com confirmação branca, preservand
 
 Os ícones estão embutidos no arquivo principal, com sua licença completa, e não precisam de download nem de um pacote novo na máquina do usuário. A atribuição também está em `LICENCA_ICONES_LUCIDE.txt`. SVGs de origem: https://github.com/lucide-icons/lucide — commit 8e3f283942b76e31d97515695d2cc250db1f2fa4. Os ícones da interface são independentes das imagens calibradas do SAJ, que foram preservadas.
 
-35 testes locais passaram. A interface real em Windows emulado passou com confirmação visual azul/branca, comandos de marcação, seleção simples/Ctrl/Shift, edição, exclusão, navegação, exportação, bloqueio de controles, métricas e layout em 1366/1280/1000 pixels. A comparação por AST confirmou que motores e regras de execução permanecem idênticos à 1.3.28. A revisão visual aguarda avaliação do usuário; a **1.3.26 permanece a referência aprovada**.
+35 testes locais passaram. A interface real em Windows emulado passou com confirmação visual azul/branca, comandos de marcação, seleção simples/Ctrl/Shift, edição, exclusão, navegação, exportação, bloqueio de controles, métricas e layout em 1366/1280/1000 pixels. A comparação por AST confirmou que motores e regras de execução permanecem idênticos à 1.3.28. A revisão visual foi aprovada pelo usuário; a **1.3.29 passa a ser a referência estável mais recente**.
 
 Atualize somente `robosisbajud_integrado_5func_v1.PY`, sem recalibrar.
 
