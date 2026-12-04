@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.24'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.25'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -232,6 +232,8 @@ class ObservadorIntegrado(observacao.Motor):
 
     def verificar(self):
         super().verificar()
+        if getattr(self.integrador, '_limite_recuperacao', None) is not None:
+            self.integrador.conferir_prazo_recuperacao()
         self.integrador.conferir_pendencia()
 
     def aguardar_consulta(self):
@@ -475,6 +477,8 @@ class PeticoesIntegradas(peticoes.Motor):
 
     def verificar(self):
         super().verificar()
+        if getattr(self.integrador, '_limite_recuperacao', None) is not None:
+            self.integrador.conferir_prazo_recuperacao()
         if getattr(self, '_fechando_pendencias', False):
             return
         agora = time.monotonic()
@@ -559,6 +563,10 @@ class CalibradorPeticoes:
         self.executando = False
         self.janelas_calibragem = []
         self.evento = aplicativo.evento
+
+
+class RecuperacaoBloqueada(principal.ParadaSolicitada):
+    """Interrompe a recuperação sem converter o erro original em parada manual."""
 
 
 class MotorIntegrado(MotorPrincipalAprovado):
@@ -679,6 +687,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def verificar(self):
         super().verificar()
+        self.conferir_prazo_recuperacao()
         self.conferir_pendencia()
 
     def conferir_pendencia(self, forcar=False):
@@ -742,7 +751,20 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.autos_iniciados = False
         self.autos_hwnd = None
         self.autos_rotulo_relativo = None
-        return super().executar(tarefas, self.acoes_integradas, False)
+        self._bloqueio_recuperacao = False
+        callback = self.evento
+        def evento_execucao(tipo, dados):
+            if self._bloqueio_recuperacao:
+                if tipo == 'fase' and str(dados).startswith('Interrompido'):
+                    dados = 'Execução interrompida: SAJ não permite seguir ao próximo processo'
+                elif tipo == 'log' and str(dados).startswith('Recuperação interrompida pelo usuário.'):
+                    dados = 'Recuperação não concluída no SAJ. O resultado com o motivo do erro foi mantido.'
+            callback(tipo, dados)
+        self.evento = evento_execucao
+        try:
+            return super().executar(tarefas, self.acoes_integradas, False)
+        finally:
+            self.evento = callback
 
     def abrir_digitalizacao(self):
         self.etapa('abrir Digitalização de Peças')
@@ -2052,7 +2074,81 @@ class MotorIntegrado(MotorPrincipalAprovado):
         complemento = ' | Pesquisa preparada' if 'observacao' in acoes else ' | Tela limpa'
         return 'Concluído: ' + ' | '.join(self.resultados_acoes) + complemento
 
+    def conferir_prazo_recuperacao(self):
+        limite = getattr(self, '_limite_recuperacao', None)
+        if limite is not None and time.monotonic() >= limite:
+            self._bloqueio_recuperacao = True
+            self.log('O SAJ não permitiu preparar o próximo processo em 20 segundos. Lote interrompido; erro original e ações salvas preservados.')
+            raise RecuperacaoBloqueada('SAJ indisponível para continuar após o erro.')
+
+    def preparar_proximo_apos_erro(self):
+        """Reutiliza Fechar/Limpar aprovados e exige confirmação da limpeza."""
+        if self.tela_atual in ('cadastro_peticoes', 'verificando_peticoes'):
+            motor = getattr(self, 'peticoes_correntes', None)
+            if motor is not None and motor.localizar('titulo', tempo=0, opcional=True):
+                # Somente Fechar no cadastro reconhecido. Nunca confirma salvar/descartar.
+                motor.clicar('fechar', pausa=.25)
+                while motor.localizar('titulo', tempo=0, opcional=True):
+                    self.verificar()
+                    self.aguardar(.2)
+                motor.ancora = None
+        if self.tela_atual == 'abrindo_digitalizacao':
+            self.abrir_digitalizacao()
+        if self.tela_atual == 'digitalizacao':
+            self.limpar_para_proximo(recuperar=True)
+        elif self.tela_atual in ('fluxo', 'abrindo_fluxo') or not getattr(self, 'autos_hwnd', None):
+            self.garantir_fluxo()
+            self.observador.recuperar()
+            self.tela_atual = 'fluxo'
+            # Falha anterior à confirmação dos autos: a próxima consulta terá
+            # sua própria abertura inicial, sem reaproveitar campo/handle ausente.
+            if not getattr(self, 'autos_hwnd', None):
+                self.autos_iniciados = False
+                self.autos_hwnd = None
+                self.autos_rotulo_relativo = None
+        else:
+            if getattr(self, 'decisao_pendente', False):
+                menu = self.localizar_unico('sigilo_remover', tempo=0, opcional=True)
+                if menu is not None:
+                    self.validar_menu_remocao_decisao(menu)
+                    self.pg.press('esc')
+                    self.aguardar(.2)
+            # A ativação exige a página conhecida do mesmo SAJ; um modal bloqueia.
+            self.ativar_autos()
+            self.tela_atual = 'autos'
+            self.limpar_para_proximo(recuperar=True)
+        # Só liberar os próximos processos depois do retorno da limpeza conferida.
+        self._arvore_pendente = False
+        self.decisao_pendente = False
+        self.grupo_apos_peticoes = None
+        self.peticoes_correntes = None
+        self.log('Ignorar erros: tela preparada e conferida. Erro mantido; seguir para o próximo processo.')
+
+    def recuperar_ignorando_erros(self):
+        self._limite_recuperacao = time.monotonic() + 20
+        self.monitorar_pendencias = False
+        self.log('Ignorar erros marcado: tentar preparar o próximo processo por até 20 segundos, preservando o resultado da falha.')
+        try:
+            while True:
+                self.verificar()
+                try:
+                    self.preparar_proximo_apos_erro()
+                    return
+                except principal.ParadaSolicitada:
+                    raise
+                except Exception as exc:
+                    if isinstance(exc, getattr(self.pg, 'FailSafeException', principal.ParadaSolicitada)):
+                        raise principal.ParadaSolicitada('Parada de emergência pelo mouse') from exc
+                    self.log('O SAJ ainda não permite seguir: ' + str(exc))
+                    self.aguardar(.5)
+        finally:
+            self._limite_recuperacao = None
+            self.monitorar_pendencias = False
+
     def recuperar_apos_erro(self):
+        if getattr(self, 'ignorar_erros', False):
+            return self.recuperar_ignorando_erros()
+
         if getattr(self,'_arvore_pendente',False):
             raise RuntimeError('Lote interrompido neste processo: árvore/rolagem não confirmada. A tela não foi limpa e nenhuma função foi dispensada.')
 
@@ -2219,16 +2315,25 @@ class LoteRetomavel:
         self.resultados = {}
         self.concluidas = {}
         self.tentadas = {}
+        self.falhas = set()
 
     def registrar(self, tipo, dados):
         if tipo == 'linha':
             iid, texto = dados
             self.resultados[iid] = 'sucesso' if texto.startswith('Concluído') else 'pendente'
+            if texto.startswith('Erro'):
+                self.falhas.add(iid)
+            elif texto.startswith('Concluído'):
+                self.falhas.discard(iid)
         elif tipo == 'checkpoint_acao':
             iid, acao, concluida = dados
             self.tentadas.setdefault(iid, set()).add(acao)
             if concluida:
                 self.concluidas.setdefault(iid, set()).add(acao)
+
+    def somente_erros(self, existentes):
+        existentes = set(existentes)
+        return [iid for iid in self.ids if iid in existentes and iid in self.falhas]
 
     def pendentes(self, existentes):
         existentes = set(existentes)
@@ -2244,6 +2349,7 @@ def formatar_duracao(segundos):
 class AplicativoVersao11(AplicativoIntegrado):
 
     def __init__(self, root):
+        self.ignorar_erros_var = tk.BooleanVar(master=root, value=False)
         self.metricas = MetricasExecucao()
         self.eventos_metricas = queue.SimpleQueue()
         self.lote_retomavel = None
@@ -2268,6 +2374,7 @@ class AplicativoVersao11(AplicativoIntegrado):
         self.btn_exportar = principal.ttk.Button(self.btn_parar.master, text='Exportar relatório', command=self.exportar_relatorio)
         self.btn_exportar.pack(side='right')
         self.btn_retomar = principal.ttk.Button(self.btn_parar.master, text='Retomar lote', command=self.retomar_lote, state='disabled')
+        self.btn_retomar_erros = principal.ttk.Button(self.btn_parar.master, text='Retomar erros', command=self.retomar_erros, state='disabled')
         self.evento('log', 'Proteção sem Ctrl+A carregada: ' + str(sum(mod._atalhos_substituidos for mod in (principal, observacao, transicao))) + ' chamadas substituídas nos módulos de base.')
         self.evento('log', 'Todas as colunas: dois cliques ou F2. Enter/Tab salva; Esc cancela. Ctrl/Shift seleciona várias linhas; Ctrl+A seleciona a tabela. Alterações valem nesta sessão, sem modificar o Excel.')
         self.modernizar_layout()
@@ -2452,6 +2559,9 @@ class AplicativoVersao11(AplicativoIntegrado):
                                        style='Small.Action.TCheckbutton')
         caixa_inicio.pack(anchor='w', pady=(2, 6))
         self.controles.append(caixa_inicio)
+        self.caixa_ignorar_erros = ttk.Checkbutton(config, text='Ignorar erros', variable=self.ignorar_erros_var, style='Small.Action.TCheckbutton')
+        self.caixa_ignorar_erros.pack(anchor='w', pady=(0, 6))
+        self.controles.append(self.caixa_ignorar_erros)
         conferir = ttk.Button(config, text='Conferir planilha e ações', command=self.conferir, style='Tonal.TButton')
         conferir.pack(fill='x', pady=(0, 5))
         calibrar = ttk.Button(config, text='Calibrar imagens', command=self.calibrar, style='Quiet.TButton')
@@ -2527,7 +2637,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.24', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.25', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -2558,6 +2668,7 @@ class AplicativoVersao11(AplicativoIntegrado):
         self.btn_lote.pack(side='left')
         self.btn_individual.pack(side='left', padx=8)
         self.btn_retomar.pack(side='left', padx=(0, 8))
+        self.btn_retomar_erros.pack(side='left', padx=(0, 8))
         self.btn_parar.pack(side='left')
         self.btn_exportar.pack(side='right')
         self.progresso.configure(style='Horizontal.TProgressbar')
@@ -2699,9 +2810,15 @@ class AplicativoVersao11(AplicativoIntegrado):
         lote = self.lote_retomavel
         disponivel = not self.executando and lote is not None and bool(lote.pendentes(self.registros))
         self.btn_retomar.configure(state='normal' if disponivel else 'disabled')
+        if hasattr(self, 'btn_retomar_erros'):
+            erros = not self.executando and lote is not None and bool(lote.somente_erros(self.registros))
+            self.btn_retomar_erros.configure(state='normal' if erros else 'disabled')
 
     def retomar_lote(self):
         return self.iniciar(True, retomar=True)
+
+    def retomar_erros(self):
+        return self.iniciar(True, retomar='erros')
 
     def preparar_tarefas_interface(self, lote, retomar, acoes):
         assinatura = self.assinatura_conferencia(acoes)
@@ -2711,7 +2828,7 @@ class AplicativoVersao11(AplicativoIntegrado):
         if retomar:
             if plano is None or plano.assinatura != assinatura or plano.acoes != tuple(acoes):
                 raise ValueError('Não há lote compatível para retomar nesta sessão. Confira a planilha e inicie um novo lote.')
-            ids = plano.pendentes(self.registros)
+            ids = plano.somente_erros(self.registros) if retomar == 'erros' else plano.pendentes(self.registros)
         else:
             ids = list(self.tabela.get_children() if lote else self.tabela.selection())
             if not lote and len(ids) != 1:
@@ -2773,12 +2890,15 @@ class AplicativoVersao11(AplicativoIntegrado):
         self.retomando = False
         self.parar.clear()
         self.progresso['value'] = (self.posicoes_execucao[0]-1) / self.total_execucao * 100
-        self.estado.set('Retomando lote' if retomar else 'Preparando execução')
+        self.estado.set('Retomando somente erros' if retomar == 'erros' else 'Retomando lote' if retomar else 'Preparando execução')
         inicio = self.inicio.get()
         self.root.iconify()
+        ignorar_erros = self.ignorar_erros_var.get()
         def trabalho():
             try:
-                MotorIntegrado(self.parar, self.evento).executar(tarefas, acoes, inicio)
+                motor = MotorIntegrado(self.parar, self.evento)
+                motor.ignorar_erros = ignorar_erros
+                motor.executar(tarefas, acoes, inicio)
             except Exception as exc:
                 self.evento('fase', 'Execução interrompida')
                 self.evento('log', str(exc))
@@ -2916,6 +3036,7 @@ class AplicativoVersao11(AplicativoIntegrado):
             if self.lote_retomavel is not None:
                 for mapa in (self.lote_retomavel.resultados, self.lote_retomavel.concluidas, self.lote_retomavel.tentadas):
                     mapa.pop(iid, None)
+                self.lote_retomavel.falhas.discard(iid)
         # Resultado é uma anotação editável, sem fabricar execução ou sucesso.
         resultado = novo['erro'] or novo.get('resultado') or 'Pronto para as ações selecionadas'
         if coluna == 'resultado':

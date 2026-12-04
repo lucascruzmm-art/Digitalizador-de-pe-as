@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.24",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.25",
   "data": "2026-12-03",
-  "revisao": "restaura_1_3_22_e_aguarda_apenas_arvore_indisponivel",
-  "situacao": "1_3_24_aprovada_pelo_usuario",
+  "revisao": "ignorar_erros_com_recuperacao_limitada_e_retomar_somente_erros",
+  "situacao": "1_3_25_34_testes_locais_e_interface_windows_emulado_passaram_pendente_usuario",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -48,7 +48,7 @@
   },
   "prefiltro_presenca_grupo_sigilo": true,
   "fechar_pendencias_no_cadastro_com_enter": true,
-  "base_da_correcao": "1.3.22",
+  "base_da_correcao": "1.3.24",
   "espera_minima_primeiro_f12_segundos": 2,
   "confirmacao_cnj_pelos_campos_nativos": true,
   "calibracoes_opcionais_cadeado_oculto": [
@@ -149,5 +149,18 @@
     "commit_codigo": "c57c2c69f32ad5fe774e692aa10e4fe843c4a860",
     "confirmacao_usuario": "1.3.24 Aprovada",
     "escopo": "Versão atual aprovada pelo usuário e definida como referência estável, incluindo o fluxo normal sem trabalho e a espera restrita à indisponibilidade transitória da árvore. Combinações ainda não testadas continuam sujeitas à validação específica."
+  },
+  "ignorar_erros": {
+    "padrao_marcado": false,
+    "prazo_recuperacao_segundos": 20,
+    "avanca_so_com_preparacao_confirmada": true,
+    "mantem_resultado_e_historico_do_erro": true,
+    "respeita_parada_manual_e_mouse": true
+  },
+  "retomar_erros": {
+    "somente_erros_reais_do_motor": true,
+    "exclui_nao_iniciados": true,
+    "preserva_tempo_e_checkpoints": true,
+    "somente_sessao_atual": true
   }
 }

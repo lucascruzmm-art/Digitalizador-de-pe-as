@@ -1,4 +1,18 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.24
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.25
+
+## Atualização 1.3.25 — Ignorar erros e Retomar erros
+
+A caixa **Ignorar erros**, abaixo de Abrir tela do SAJ ao iniciar, fica desmarcada por padrão. Sem marcá-la, preserva o comportamento aprovado. Marcada, mantém a falha em Resultado/histórico e tenta preparar o próximo processo por até **20 segundos**. Só avança depois da limpeza/preparação conferida pelas rotinas existentes. Indisponibilidade da árvore ou falha da decisão, por si só, deixam de obrigar a parada se os autos ainda permitem Limpar com confirmação.
+
+Reutiliza o Fechar do cadastro de petições reconhecido, a saída de menu conhecido, a ativação dos autos confirmados e Limpar. Se a falha ocorreu antes de confirmar os autos, tenta recuperar a pesquisa do Fluxo. Não confirma caixas desconhecidas de salvar/descartar. Se o SAJ continuar bloqueado, a limpeza não puder ser conferida ou uma caixa impedir a navegação até o prazo, interrompe com mensagem de SAJ indisponível e preserva o erro original e ações salvas. Parar e a parada de emergência pelo mouse continuam interrompendo imediatamente; não são ignorados. O limite também é verificado nas esperas dos motores integrados de observação e petições.
+
+**Retomar erros**, ao lado de Retomar lote, executa somente as linhas que receberam erro real do motor nesta sessão. Exclui sucessos, processos ainda não executados e textos de erro digitados manualmente na coluna Resultado. Uma linha sai da fila de erros quando concluir com sucesso; se a nova tentativa for interrompida, continua na fila para outra tentativa. Linhas removidas da lista não são executadas. Retomar lote mantém a função de continuar por todos os pendentes, incluindo os não iniciados.
+
+As duas retomadas preservam o tempo acumulado e os checkpoints de ações concluídas, inclusive a proteção contra repetir juntada já concluída. O intervalo parado fica fora do cronômetro. A opção é capturada no início da execução e fica bloqueada durante o trabalho. Não requer conferir a planilha novamente só para marcar/desmarcar Ignorar erros. A fila é da sessão aberta do robô; Conferir novamente ou iniciar novo lote cria outro contexto.
+
+34 testes locais passaram, incluindo erro → limpeza → próximo processo, bloqueio do SAJ com prazo, parada manual/mouse, fila somente de erros reais e recuperação do Fluxo. A interface em Windows emulado, com motor simulado, passou com opção capturada/bloqueada, seleção da única linha falha, checkpoints/tempo preservados e botões sem sobreposição nas larguras 1366/1024/850. A regressão de edição e exclusão também passou. Falta validar esta funcionalidade no SAJ do usuário.
+
+Atualize somente `robosisbajud_integrado_5func_v1.PY`, sem recalibrar. Imagens e módulos de base foram preservados. A **1.3.24 permanece a referência estável aprovada**.
 
 ## Referência estável e última versão aprovada: 1.3.24
 
