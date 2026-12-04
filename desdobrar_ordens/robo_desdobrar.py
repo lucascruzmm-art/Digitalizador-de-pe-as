@@ -12,7 +12,7 @@ from regras import carregar_excel, exportar_excel
 from motor import Motor, Interrompido, IMAGENS, REGIOES
 
 PASTA=Path(__file__).resolve().parent
-VERSAO='0.1.0 — teste separado'
+VERSAO='0.1.1 — teste separado'
 
 class Aplicativo(tk.Tk):
     def __init__(self):

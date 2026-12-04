@@ -1,4 +1,4 @@
-# Desdobrar ordens — versão 0.1.0 (teste separado)
+# Desdobrar ordens — versão 0.1.1 (teste separado)
 
 Programa independente dentro da pasta do robô integrado. Não importa, executa ou modifica o motor aprovado 1.3.29. Ainda aguarda teste do usuário no Sisbajud.
 
@@ -65,8 +65,16 @@ O OCR é local, pelo Windows, com os idiomas de reconhecimento instalados. Não 
 ## Verificação desta entrega
 
 - Compilação dos módulos Python.
-- 15 testes de regras, planilha e encadeamento do motor com substitutos, incluindo limites monetários, número quebrado em duas linhas, recusa de múltiplas ordens, cor desconhecida e falha no PDF sem falso sucesso, gravação na mesma pasta e preservação de arquivo existente.
+- 25 testes: reconhecimento visual/textual, regras, planilha e encadeamento do motor com substitutos, incluindo limites monetários, número quebrado em duas linhas, recusa de múltiplas ordens, cor desconhecida e falha no PDF sem falso sucesso, gravação na mesma pasta e preservação de arquivo existente.
 - Teste gráfico com Tk real: carregamento, seleção múltipla, eventos, erro preservando classificação, exportação, janela de calibração e três tamanhos de tela.
 - **Não foi executado na sessão real do Sisbajud do usuário.** Reconhecimento visual, OCR dos valores, abertura da aba PDF e janela nativa Salvar como precisam do primeiro teste no Windows.
 
-Testes locais: `python -m unittest discover -s tests -p test_regras_e_fluxo.py -v`. Teste gráfico: `python tests/test_interface.py`, em ambiente com display.
+Testes locais: `python -m unittest discover -s tests -p "test_re*.py" -v`. Teste gráfico: `python tests/test_interface.py`, em ambiente com display.
+
+## Correção 0.1.1 — aba Busca por filtros de pesquisa
+
+O histórico do primeiro teste apontou “Mais de um alvo encontrado: filtros” e, em uma tentativa anterior, `ordem`. O critério antigo comparava somente a diferença média de cor: recortes com muito branco podiam corresponder a regiões vazias. A nova busca exige também correlação da estrutura das letras/ícones, rejeita recortes sem contraste e mantém o bloqueio de alvos realmente duplicados.
+
+Para `filtros` e `ordem`, se a imagem for ambígua ou não aparecer após dois segundos, há uma tentativa de OCR local da frase exata. O clique só ocorre se houver uma ocorrência única com posição confirmada pelo OCR. Após clicar na aba, o motor ainda precisa encontrar o campo Número do Processo antes de digitar. Nenhum clique é feito por coordenada presumida nessa alternativa.
+
+**Atualização:** substitua os arquivos do programa pela pasta desta versão e mantenha seu `calibracao.json` e a pasta `imagens/`. Não há novas dependências nem alteração do formato da calibração. Não é preciso recalibrar tudo; um recorte que contenha somente fundo precisará ser refeito. A correção foi verificada com imagens sintéticas e substitutos do OCR; ainda aguarda confirmação na sessão real do Sisbajud.

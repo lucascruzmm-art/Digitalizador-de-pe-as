@@ -6,6 +6,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from regras import classificar, dinheiro, processos_no_texto
 from ocr_windows import ler_arvore_com_ocr_windows
+from reconhecimento import encontrar_imagem, encontrar_texto
 
 IMAGENS = {
  'menu':'Botão de três listras (menu fechado)',
@@ -104,34 +105,41 @@ class Motor:
         return '\n'.join(x['text'] for x in ler_arvore_com_ocr_windows(self.pg.screenshot(region=self.regiao(nome)),self.verificar))
 
     def alvos(self,nome,regiao=None):
-        import cv2
-        import numpy as np
         from PIL import Image
         caminho=self.pasta/'imagens'/f'{nome}.png'
         if not caminho.is_file(): return []
         self.verificar(); self.navegador_ativo()
-        tela=np.array(self.pg.screenshot(region=regiao).convert('RGB'))
-        with Image.open(caminho) as im: ref=np.array(im.convert('RGB'))
-        if ref.shape[0]>tela.shape[0] or ref.shape[1]>tela.shape[1]: return []
-        mapa=cv2.matchTemplate(tela,ref,cv2.TM_SQDIFF_NORMED)
-        alvos=[]; ox,oy=(regiao[:2] if regiao else (0,0))
-        while True:
-            minimo,_,p,_=cv2.minMaxLoc(mapa)
-            if minimo>.06: break
-            x,y=p; w,h=ref.shape[1],ref.shape[0]
-            alvos.append((ox+x+w//2,oy+y+h//2))
-            if len(alvos)>8: break
-            mapa[max(0,y-h//2):min(mapa.shape[0],y+h//2+1),max(0,x-w//2):min(mapa.shape[1],x+w//2+1)]=1
-        return alvos
+        tela=self.pg.screenshot(region=regiao)
+        with Image.open(caminho) as ref:
+            try: return encontrar_imagem(tela,ref,regiao[:2] if regiao else (0,0))
+            except ValueError as exc: raise RuntimeError(f'Referência {nome}: {exc}') from exc
+
+    def alvos_texto(self,nome):
+        frases={'filtros':'Busca por filtros de pesquisa','ordem':'Ordem judicial'}
+        self.validar_site()
+        self.log('Confirmar pelo texto local: '+frases[nome])
+        linhas=ler_arvore_com_ocr_windows(self.pg.screenshot(),self.verificar)
+        return encontrar_texto(linhas,frases[nome])
 
     def localizar(self,nome,tempo=25,regiao=None):
-        limite=time.monotonic()+tempo
+        inicio=time.monotonic(); limite=inicio+tempo; tentou_texto=False
         while time.monotonic()<limite:
             alvos=self.alvos(nome,regiao)
-            if len(alvos)>1: raise RuntimeError('Mais de um alvo encontrado: '+nome)
-            if alvos: return alvos[0]
+            if len(alvos)==1: return alvos[0]
+            if nome in ('filtros','ordem') and regiao is None:
+                if not tentou_texto and (len(alvos)>1 or time.monotonic()-inicio>=2):
+                    tentou_texto=True
+                    textos=self.alvos_texto(nome)
+                    if len(textos)==1:
+                        self.log('Alvo único confirmado pelo texto: '+nome)
+                        return textos[0]
+                    if len(textos)>1:
+                        raise RuntimeError('Mais de um texto confirmado: '+nome+'; nenhum clique foi enviado.')
+                # A página pode estar terminando de abrir. Tentar novamente pela imagem.
+            elif len(alvos)>1:
+                raise RuntimeError('Mais de um alvo encontrado: '+nome)
             self.esperar(.4)
-        raise RuntimeError('Referência não encontrada: '+nome)
+        raise RuntimeError('Referência não confirmada por imagem/texto: '+nome)
 
     def clicar(self,nome,regiao=None):
         self.log('Clicar: '+nome)
