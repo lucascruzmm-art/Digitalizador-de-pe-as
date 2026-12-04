@@ -1,5 +1,11 @@
 # Robô Sisbajud TJSP — Integrado — Versão 1.3.26
 
+## Referência estável e última versão aprovada: 1.3.26
+
+**Aprovada pelo usuário:** “1.3.26 Aprovada”. Código aprovado: `10be51c5ac1d013ac1622b011bbab9842666dab6`. Esta passa a ser a referência estável para próximas alterações e eventual restauração. A imagem apresentada mostra Petição, Decisão e Liberar peças selecionadas, com Ignorar erros marcado.
+
+Este registro preserva o código, as imagens e as calibrações da versão testada. Não requer novo download. Combinações ainda não testadas continuam sujeitas à validação específica. As notas de aprovação anteriores abaixo são históricas.
+
 ## Atualização 1.3.26 — Resultado com quantidades e textos padronizados
 
 O resumo final passa a mostrar os textos solicitados, com singular/plural e quantidades confirmadas:
@@ -18,9 +24,9 @@ Petições usam o contador de retiradas **salvas**, não o número de petições
 
 A tabela, o resumo gravado no histórico e os relatórios CSV/XLSX recebem o mesmo Resultado. As mensagens de erro e os detalhes técnicos individuais das ações permanecem preservados. A implementação acrescenta dados de resumo nos checkpoints; não muda os procedimentos de juntada, transição, petições, decisão, liberação, navegação ou recuperação de erros.
 
-35 testes locais passaram, incluindo o exemplo combinado, plurais, contagem real de salvas, ausências e retomada parcial 2+3. O teste da interface em Windows emulado também confirmou a tabela, os checkpoints e a exportação CSV/XLSX com os textos exatos. Falta validar esta revisão no SAJ do usuário.
+35 testes locais passaram, incluindo o exemplo combinado, plurais, contagem real de salvas, ausências e retomada parcial 2+3. O teste da interface em Windows emulado também confirmou a tabela, os checkpoints e a exportação CSV/XLSX com os textos exatos. A revisão foi aprovada pelo usuário no fluxo testado.
 
-Atualize somente `robosisbajud_integrado_5func_v1.PY`, sem recalibrar. A **1.3.24 permanece a última versão aprovada pelo usuário**.
+Atualize somente `robosisbajud_integrado_5func_v1.PY`, sem recalibrar. A **1.3.26 foi aprovada e passa a ser a referência estável mais recente**.
 
 ## Atualização 1.3.25 — Ignorar erros e Retomar erros
 
