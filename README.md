@@ -1,4 +1,26 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.25
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.26
+
+## Atualização 1.3.26 — Resultado com quantidades e textos padronizados
+
+O resumo final passa a mostrar os textos solicitados, com singular/plural e quantidades confirmadas:
+
+- `Concluído: 1 documento juntado`
+- `Concluído: 1 Pendência de Transição de Fila fechada`
+- `Concluído: 2 petições com sigilo removido`
+- `Concluído: 1 decisão com sigilo removido`
+- `Concluído: todas as peças liberadas`
+
+Quando combinadas, apresenta Juntada → Transição de Fila → Petições → Decisão → Liberação, separadas por ` | `, sem alterar a ordem de execução do motor. Exemplo: `Concluído: 1 documento juntado | 1 Pendência de Transição de Fila fechada | 2 petições com sigilo removido | 1 decisão com sigilo removido | Todas as peças liberadas`. A indicação de observação continua aparecendo quando selecionada. Retira do resumo final os complementos técnicos de tela limpa/pesquisa preparada; esses detalhes continuam no histórico.
+
+Ausências seguem como conclusão normal: `sem pendência de Transição de Fila`, `sem petições sigilosas`, `sem decisão sigilosa`, `sem peças aguardando liberação`. Podem aparecer juntas. A conclusão sem trabalho continua contando como sucesso, com Limpar e avanço pelo fluxo aprovado.
+
+Petições usam o contador de retiradas **salvas**, não o número de petições conferidas. Pendências usam a quantidade retornada pelo motor aprovado após encerrar as selecionadas. Na liberação, mantém o texto fixo, sem número. Ações concluídas e retiradas de petições já salvas antes de uma falha preservam suas quantidades nas retomadas: duas retiradas anteriores mais três novas resultam em cinco, sem duplicar ações mantidas. Uma alteração do número do processo descarta os resumos antigos daquela linha. Se há petições com estado não identificado, preserva esse diagnóstico e não declara falsamente que todas estavam sem sigilo.
+
+A tabela, o resumo gravado no histórico e os relatórios CSV/XLSX recebem o mesmo Resultado. As mensagens de erro e os detalhes técnicos individuais das ações permanecem preservados. A implementação acrescenta dados de resumo nos checkpoints; não muda os procedimentos de juntada, transição, petições, decisão, liberação, navegação ou recuperação de erros.
+
+35 testes locais passaram, incluindo o exemplo combinado, plurais, contagem real de salvas, ausências e retomada parcial 2+3. O teste da interface em Windows emulado também confirmou a tabela, os checkpoints e a exportação CSV/XLSX com os textos exatos. Falta validar esta revisão no SAJ do usuário.
+
+Atualize somente `robosisbajud_integrado_5func_v1.PY`, sem recalibrar. A **1.3.24 permanece a última versão aprovada pelo usuário**.
 
 ## Atualização 1.3.25 — Ignorar erros e Retomar erros
 

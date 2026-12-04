@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.25'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.26'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -563,6 +563,79 @@ class CalibradorPeticoes:
         self.executando = False
         self.janelas_calibragem = []
         self.evento = aplicativo.evento
+
+
+def resumo_da_acao(acao, detalhe, peticoes_salvas=None, nao_identificadas=0):
+    """Resumo de apresentação; o detalhe original continua no histórico da ação."""
+    normal = principal.normalizar(str(detalhe or ''))
+    if acao == 'juntada' and normal.startswith('PDF JUNTADO'):
+        return {'quantidade': 1}
+    if acao == 'transicao':
+        if normal.startswith('TRANSICAO DE FILA DE TRABALHO ENCERRADA'):
+            numero = re.search(r'(\d+)\s+PENDENCIA', normal)
+            if numero:
+                return {'quantidade': int(numero.group(1))}
+        if normal.startswith('SEM '):
+            return {'quantidade': 0}
+    if acao == 'peticoes':
+        if peticoes_salvas is not None:
+            return {'quantidade': int(peticoes_salvas), 'nao_identificadas': int(nao_identificadas)}
+        numero = re.search(r'(\d+)\s+RETIRADAS SALVAS', normal)
+        if numero:
+            desconhecidas = re.search(r'(\d+)\s+SEM ESTADO IDENTIFICADO', normal)
+            return {'quantidade': int(numero.group(1)), 'nao_identificadas': int(desconhecidas.group(1)) if desconhecidas else 0}
+        if normal.startswith('SEM PECAS SIGILOSAS'):
+            return {'quantidade': 0, 'nao_identificadas': 0}
+    if acao == 'sigilo':
+        if normal == 'SIGILO DA DECISAO REMOVIDO':
+            return {'quantidade': 1}
+        if normal == 'SEM DECISAO SIGILOSA':
+            return {'quantidade': 0}
+    if acao == 'liberacao':
+        if normal.startswith('PECAS LIBERADAS'):
+            return {'realizada': True}
+        if normal.startswith('SEM PECAS AG. LIBERACAO'):
+            return {'realizada': False}
+    if acao == 'observacao' and normal.startswith('OBSERVACAO ATUALIZADA'):
+        return {'texto': 'Observação atualizada com o Status'}
+    return {'texto': str(detalhe or '')}
+
+
+def texto_resumo_acao(acao, resumo):
+    if 'texto' in resumo:
+        return resumo['texto']
+    n = resumo.get('quantidade', 0)
+    if acao == 'juntada':
+        return f'{n} documento juntado' if n == 1 else f'{n} documentos juntados'
+    if acao == 'transicao':
+        if not n:
+            return 'sem pendência de Transição de Fila'
+        return (f'{n} Pendência de Transição de Fila fechada' if n == 1
+                else f'{n} Pendências de Transição de Fila fechadas')
+    if acao == 'peticoes':
+        desconhecidas = resumo.get('nao_identificadas', 0)
+        if not n and not desconhecidas:
+            return 'sem petições sigilosas'
+        texto = f'{n} petição com sigilo removido' if n == 1 else f'{n} petições com sigilo removido'
+        if desconhecidas:
+            texto += f' ({desconhecidas} sem estado identificado)'
+        return texto
+    if acao == 'sigilo':
+        if not n:
+            return 'sem decisão sigilosa'
+        return f'{n} decisão com sigilo removido' if n == 1 else f'{n} decisões com sigilo removido'
+    if acao == 'liberacao':
+        return 'Todas as peças liberadas' if resumo.get('realizada') else 'sem peças aguardando liberação'
+    return ''
+
+
+def resultado_concluido(acoes, resumos):
+    ordem = ('juntada', 'transicao', 'peticoes', 'sigilo', 'liberacao', 'observacao')
+    trechos = [texto_resumo_acao(acao, resumos[acao]) for acao in ordem if acao in acoes and acao in resumos]
+    trechos = [t for t in trechos if t]
+    if len(trechos) == 1 and trechos[0] == 'Todas as peças liberadas':
+        trechos[0] = 'todas as peças liberadas'
+    return 'Concluído: ' + ' | '.join(trechos)
 
 
 class RecuperacaoBloqueada(principal.ParadaSolicitada):
@@ -2002,31 +2075,63 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.tela_atual = 'fluxo'
         return 'Observação atualizada com o Status; nova pesquisa preparada'
 
+    def atualizar_resumo_acao(self, registro, acao, detalhe, anterior):
+        motor = getattr(self, 'peticoes_correntes', None)
+        salvas = desconhecidas = None
+        if acao == 'peticoes' and motor is not None and getattr(motor, 'registro', None) is registro and getattr(motor, 'salvas', None) is not None:
+            salvas = motor.salvas
+            desconhecidas = getattr(motor, 'nao_identificadas', 0)
+        resumo = resumo_da_acao(acao, detalhe, salvas, desconhecidas or 0)
+        if 'quantidade' in resumo:
+            resumo['quantidade'] += anterior.get('quantidade', 0)
+        self.resumos_acoes[acao] = resumo
+        iid = registro.get('_iid_lote')
+        if iid is not None:
+            self.evento('checkpoint_resumo', (iid, acao, dict(resumo)))
+
     def executar_acao(self, registro, acoes, acao, funcao):
+        if not hasattr(self, 'resumos_acoes'):
+            self.resumos_acoes = {}
+        anterior = dict(self.resumos_acoes.get(acao, {}))
         anteriores = registro.get('_retomada_concluidas', ())
         if acao in anteriores:
             self.verificar()
             if acao not in self.concluidas:
                 self.concluidas.append(acao)
+            preservado = registro.get('_retomada_resumos', {}).get(acao)
+            if preservado is not None:
+                self.resumos_acoes[acao] = dict(preservado)
+            elif acao not in self.resumos_acoes:
+                self.resumos_acoes[acao] = {'texto': 'Mantida ação já concluída: ' + principal.NOMES_ACOES[acao] + ' (quantidade não registrada)'}
             self.resultados_acoes.append('Mantida ação já concluída: ' + principal.NOMES_ACOES[acao])
             self.log('Retomada: preservar ' + principal.NOMES_ACOES[acao] + ' já concluída neste processo.')
             return
         iid = registro.get('_iid_lote')
         if iid is not None:
             self.evento('checkpoint_acao', (iid, acao, False))
+        def executar_com_resumo():
+            detalhe = funcao()
+            self.atualizar_resumo_acao(registro, acao, detalhe, anterior)
+            return detalhe
         try:
-            return super().executar_acao(registro, acoes, acao, funcao)
+            return super().executar_acao(registro, acoes, acao, executar_com_resumo)
         finally:
+            # Contabilizar retiradas já salvas mesmo se a etapa falhou depois.
+            motor = getattr(self, 'peticoes_correntes', None)
+            if acao == 'peticoes' and motor is not None and getattr(motor, 'registro', None) is registro and getattr(motor, 'salvas', None) is not None:
+                self.atualizar_resumo_acao(registro, acao, None, anterior)
             # A ação pode ter terminado antes de uma falha no histórico.
             if iid is not None and acao in self.concluidas:
                 self.evento('checkpoint_acao', (iid, acao, True))
 
     def processo(self, registro, acoes):
+        self.resumos_acoes = {a: dict(r) for a, r in registro.get('_retomada_resumos', {}).items()}
         self.registro_corrente = registro
         self.monitorar_pendencias = False
         self.pendencias_vistas = 0
         try:
-            return self.processo_integrado(registro, acoes)
+            self.processo_integrado(registro, acoes)
+            return resultado_concluido(acoes, self.resumos_acoes)
         finally:
             self.monitorar_pendencias = False
             self.registro_corrente = None
@@ -2316,6 +2421,7 @@ class LoteRetomavel:
         self.concluidas = {}
         self.tentadas = {}
         self.falhas = set()
+        self.resumos = {}
 
     def registrar(self, tipo, dados):
         if tipo == 'linha':
@@ -2325,6 +2431,9 @@ class LoteRetomavel:
                 self.falhas.add(iid)
             elif texto.startswith('Concluído'):
                 self.falhas.discard(iid)
+        elif tipo == 'checkpoint_resumo':
+            iid, acao, resumo = dados
+            self.resumos.setdefault(iid, {})[acao] = dict(resumo)
         elif tipo == 'checkpoint_acao':
             iid, acao, concluida = dados
             self.tentadas.setdefault(iid, set()).add(acao)
@@ -2411,7 +2520,7 @@ class AplicativoVersao11(AplicativoIntegrado):
         elif tipo == 'progresso' and getattr(self, 'posicoes_execucao', ()):
             indice = max(0, min(len(self.posicoes_execucao)-1, round(dados * len(self.posicoes_execucao) / 100)-1))
             dados = self.posicoes_execucao[indice] / self.total_execucao * 100
-        if tipo in ('linha', 'fim', 'checkpoint_acao'):
+        if tipo in ('linha', 'fim', 'checkpoint_acao', 'checkpoint_resumo'):
             self.eventos_metricas.put((tipo, dados, time.monotonic()))
         return super().evento(tipo, dados)
 
@@ -2637,7 +2746,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.25', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.26', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -2856,6 +2965,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                 principal.validar_codigo(registro['codigo'])
             copia['_iid_lote'] = iid
             copia['_retomada_concluidas'] = tuple(feitas)
+            copia['_retomada_resumos'] = {a: dict(r) for a, r in plano.resumos.get(iid, {}).items()} if retomar else {}
             tarefas.append((iid, copia))
         if not tarefas:
             raise ValueError('Não há processos pendentes elegíveis para esta execução.')
@@ -3034,7 +3144,7 @@ class AplicativoVersao11(AplicativoIntegrado):
             edits.pop('resultado', None)
             self.metricas.resultados.pop(iid, None)
             if self.lote_retomavel is not None:
-                for mapa in (self.lote_retomavel.resultados, self.lote_retomavel.concluidas, self.lote_retomavel.tentadas):
+                for mapa in (self.lote_retomavel.resultados, self.lote_retomavel.concluidas, self.lote_retomavel.tentadas, self.lote_retomavel.resumos):
                     mapa.pop(iid, None)
                 self.lote_retomavel.falhas.discard(iid)
         # Resultado é uma anotação editável, sem fabricar execução ou sucesso.

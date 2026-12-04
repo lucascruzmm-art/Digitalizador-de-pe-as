@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.25",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.26",
   "data": "2026-12-03",
-  "revisao": "ignorar_erros_com_recuperacao_limitada_e_retomar_somente_erros",
-  "situacao": "1_3_25_34_testes_locais_e_interface_windows_emulado_passaram_pendente_usuario",
+  "revisao": "resultados_padronizados_com_quantidades_reais_e_ausencias",
+  "situacao": "1_3_26_35_testes_locais_e_tabela_exportacao_windows_emulado_passaram_pendente_usuario",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -48,7 +48,7 @@
   },
   "prefiltro_presenca_grupo_sigilo": true,
   "fechar_pendencias_no_cadastro_com_enter": true,
-  "base_da_correcao": "1.3.24",
+  "base_da_correcao": "1.3.25",
   "espera_minima_primeiro_f12_segundos": 2,
   "confirmacao_cnj_pelos_campos_nativos": true,
   "calibracoes_opcionais_cadeado_oculto": [
@@ -162,5 +162,13 @@
     "exclui_nao_iniciados": true,
     "preserva_tempo_e_checkpoints": true,
     "somente_sessao_atual": true
+  },
+  "resumo_resultado": {
+    "singular_plural": true,
+    "conta_peticoes_com_retirada_salva": true,
+    "sem_trabalho_continua_sucesso": true,
+    "preserva_quantidades_nas_retomadas": true,
+    "liberacao_sem_numero": true,
+    "mesmo_texto_na_tabela_e_exportacao": true
   }
 }

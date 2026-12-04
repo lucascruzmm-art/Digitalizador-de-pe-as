@@ -59,7 +59,7 @@ with patch.object(m.principal,'gravar_historico'),patch.object(m,'validar_calibr
  x.executar(tarefas,acoes,False)
 resultados=[dados[1] for tipo,dados in eventos if tipo=='linha' and dados[1].startswith('Concluído')]
 assert len(resultados)==2,resultados
-assert all('sem janela de Pendências e Prazos' in t and 'Sem peças sigilosas; Cadastro dispensado' in t and 'sem decisão sigilosa e sem peças aguardando liberação' in t for t in resultados),resultados
+assert all(t == 'Concluído: sem pendência de Transição de Fila | sem petições sigilosas | sem decisão sigilosa | sem peças aguardando liberação' for t in resultados),resultados
 assert x.limpar_para_proximo.call_count==2
 x.clicar.assert_not_called();x.pg.hotkey.assert_not_called();x.pg.screenshot.assert_not_called()
 assert not any(tipo=='linha' and dados[1].startswith('Erro') for tipo,dados in eventos)
