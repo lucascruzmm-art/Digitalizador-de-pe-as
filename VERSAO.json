@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.28",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.29",
   "data": "2026-12-03",
-  "revisao": "interface_visual_moderna_com_navegacao_cartoes_e_selecao_por_caixas",
-  "situacao": "1_3_28_35_testes_locais_e_interface_windows_emulado_passaram_pendente_visual_usuario",
+  "revisao": "icones_lucide_da_referencia_e_caixas_com_confirmacao",
+  "situacao": "1_3_29_35_testes_locais_e_interface_windows_emulado_passaram_pendente_visual_usuario",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -48,7 +48,7 @@
   },
   "prefiltro_presenca_grupo_sigilo": true,
   "fechar_pendencias_no_cadastro_com_enter": true,
-  "base_da_correcao": "1.3.27",
+  "base_da_correcao": "1.3.28",
   "espera_minima_primeiro_f12_segundos": 2,
   "confirmacao_cnj_pelos_campos_nativos": true,
   "calibracoes_opcionais_cadeado_oculto": [
@@ -188,6 +188,9 @@
     "progresso_com_porcentagem": true,
     "largura_minima": 1000,
     "motores_preservados": true,
-    "nova_calibracao_necessaria": false
+    "nova_calibracao_necessaria": false,
+    "icones": "Lucide embutidos; símbolos conforme referência enviada",
+    "icones_fonte_commit": "8e3f283942b76e31d97515695d2cc250db1f2fa4",
+    "confirmacao_branca_em_fundo_azul": true
   }
 }

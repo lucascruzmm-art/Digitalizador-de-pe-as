@@ -1,4 +1,16 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.28
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.29
+
+## Ajuste visual 1.3.29 — símbolos e ícones de traço da referência
+
+Substitui os desenhos simplificados por ícones de traço padronizado Lucide: robô em Rotina do processo; camadas nas ações de bloqueio/liberação; círculo com confirmação na pendência; documento na juntada e exportação; cadeado com fechadura; balão com três pontos na observação; pastas em Arquivos e Escolher; barras em Relatórios; engrenagem e ajuda; setas de atualização em Retomar lote; e gráfico circular no Status PARCIAL. Mantém as cores e os símbolos da referência enviada como direção visual.
+
+As caixas marcadas passam a usar fundo azul com confirmação branca, preservando as mesmas variáveis e comandos dos Checkbuttons. As caixas da tabela e a seleção múltipla continuam funcionando. Botões Escolher e subopções foram ajustados para acomodar os ícones. A lateral exibe rolagem e aceita a roda do mouse quando necessário em janelas menores.
+
+Os ícones estão embutidos no arquivo principal, com sua licença completa, e não precisam de download nem de um pacote novo na máquina do usuário. A atribuição também está em `LICENCA_ICONES_LUCIDE.txt`. SVGs de origem: https://github.com/lucide-icons/lucide — commit 8e3f283942b76e31d97515695d2cc250db1f2fa4. Os ícones da interface são independentes das imagens calibradas do SAJ, que foram preservadas.
+
+35 testes locais passaram. A interface real em Windows emulado passou com confirmação visual azul/branca, comandos de marcação, seleção simples/Ctrl/Shift, edição, exclusão, navegação, exportação, bloqueio de controles, métricas e layout em 1366/1280/1000 pixels. A comparação por AST confirmou que motores e regras de execução permanecem idênticos à 1.3.28. A revisão visual aguarda avaliação do usuário; a **1.3.26 permanece a referência aprovada**.
+
+Atualize somente `robosisbajud_integrado_5func_v1.PY`, sem recalibrar.
 
 ## Atualização visual 1.3.28 — interface inspirada na referência enviada
 
