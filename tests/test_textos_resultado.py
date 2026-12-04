@@ -48,7 +48,7 @@ for acao,detalhe,esperado in [('transicao','sem janela de Pendências e Prazos',
  assert motor(reg,(acao,),{acao:detalhe},salvas=0)[1]=='Concluído: '+esperado
 assert motor(reg,('peticoes',),salvas=0)[1]=='Concluído: sem petições sigilosas'
 r=motor(reg,('peticoes',),salvas=0,desconhecidas=3)[1]
-assert r=='Concluído: 0 petições com sigilo removido (3 sem estado identificado)',r
+assert r=='Concluído: 0 petições com sigilo removido',r
 # Uma falha após duas retiradas salvas não perde nem duplica a quantidade.
 p=m.LoteRetomavel(['1'],('sessao',),('peticoes',))
 x,r,eventos,_=motor(reg,('peticoes',),salvas=2,falhar_peticoes=True)
@@ -67,3 +67,9 @@ assert r=='Concluído: 5 petições com sigilo removido' and not chamadas
 x,r,_,_=motor(dict(reg,_retomada_resumos={'peticoes':{'quantidade':2,'nao_identificadas':0}}),('peticoes',),{'peticoes':'Sem peças sigilosas; Cadastro dispensado'})
 assert r=='Concluído: 2 petições com sigilo removido'
 print('PASSOU: exemplo completo, singular/plural, pendências reais, petições salvas sem contar conferidas, ausências, indeterminação e 2+3 retiradas em retomadas sem duplicação.')
+
+assert motor(reg,('peticoes',),salvas=2,desconhecidas=5)[1]=='Concluído: 2 petições com sigilo removido'
+
+assert m.resultado_erro(('peticoes','sigilo','liberacao'),[])=='Erro! Ações concluídas: nenhuma | Não concluídas: Retirar sigilo: Petição, Retirar sigilo: Decisão, Liberar peças'
+assert m.resultado_erro(('peticoes','sigilo','liberacao'),['peticoes'])=='Erro! Ações concluídas: Retirar sigilo: Petição | Não concluídas: Retirar sigilo: Decisão, Liberar peças'
+assert m.resultado_erro(('liberacao',),['liberacao'])=='Erro! Ações concluídas: Liberar peças | Não concluídas: nenhuma'

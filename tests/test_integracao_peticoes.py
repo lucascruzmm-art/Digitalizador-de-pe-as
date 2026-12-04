@@ -148,12 +148,13 @@ assert x.aguardar.call_args_list[0].args==(5,)
 assert sum(c.args==(5,) for c in x.aguardar.call_args_list)==1,'Contagem inicial apenas uma vez por execução'
 
 x,passos,fake=motor(['Petição'],erro=True)
-with patch.object(m,'PeticoesIntegradas',fake),patch.object(m.principal,'gravar_historico'):
+with patch.object(m,'PeticoesIntegradas',fake),patch.object(m.principal,'gravar_historico') as historico:
     try:x.executar([('a',registro),('b',r2)],acoes,False)
     except RuntimeError as exc:assert 'Lote interrompido' in str(exc)
     else:raise AssertionError('Falha da etapa deve encerrar o lote')
 assert [p[0] for p in passos]==['carregar','pdf','limpar','carregar','peticoes']
 assert x.concluidas==['juntada']
-assert any('2 retiradas salvas' in str(c) for c in x.evento.call_args_list)
+assert any('2 retiradas salvas' in str(c) for c in historico.call_args_list)
+assert any('Erro! Ações concluídas: Juntar PDF' in str(c) for c in x.evento.call_args_list)
 assert x.tela_atual=='cadastro_peticoes'
 print('PASSOU: Cadastro sempre quando Petição marcada, escolhas independentes, ordem e mesma linha, duas linhas sem contagem extra, entrada protegida sem pausa global, histórico e falha parcial interrompem sem repetir juntada.')

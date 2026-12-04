@@ -31,6 +31,22 @@ try:
     with arquivo.open(encoding='utf-8-sig',newline='') as f:assert list(csv.reader(f,delimiter=';'))[1][4]==texto
    else:
     livro=load_workbook(arquivo);assert livro.active.cell(2,5).value==texto;livro.close()
+ # Erro resumido mantém contador/fila e o mesmo texto nas exportações.
+ erro=m.resultado_erro(('peticoes','sigilo','liberacao'),['peticoes'])
+ a.definir_executando(True)
+ a.evento('linha',('1',erro));a.evento('fim',None);a.poll()
+ assert a.tabela.set('1','resultado')==erro
+ assert a.metricas.valores(m.time.monotonic())[1:3]==(0,1)
+ assert a.lote_retomavel.somente_erros(a.registros)==['1']
+ with TemporaryDirectory() as pasta:
+  for extensao in ('csv','xlsx'):
+   arquivo=Path(pasta)/('erro.'+extensao)
+   with patch.object(m.principal.filedialog,'asksaveasfilename',return_value=str(arquivo)),patch.object(m.principal.messagebox,'showinfo'):
+    a.exportar_relatorio()
+   if extensao=='csv':
+    with arquivo.open(encoding='utf-8-sig',newline='') as f:assert list(csv.reader(f,delimiter=';'))[1][4]==erro
+   else:
+    livro=load_workbook(arquivo);assert livro.active.cell(2,5).value==erro;livro.close()
  # Ausência também permanece um sucesso na tabela/contadores.
  vazio=m.resultado_concluido(('peticoes','sigilo'),{'peticoes':{'quantidade':0},'sigilo':{'quantidade':0}})
  assert vazio=='Concluído: sem petições sigilosas | sem decisão sigilosa'

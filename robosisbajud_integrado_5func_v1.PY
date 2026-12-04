@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.26'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.27'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -617,8 +617,6 @@ def texto_resumo_acao(acao, resumo):
         if not n and not desconhecidas:
             return 'sem petições sigilosas'
         texto = f'{n} petição com sigilo removido' if n == 1 else f'{n} petições com sigilo removido'
-        if desconhecidas:
-            texto += f' ({desconhecidas} sem estado identificado)'
         return texto
     if acao == 'sigilo':
         if not n:
@@ -627,6 +625,13 @@ def texto_resumo_acao(acao, resumo):
     if acao == 'liberacao':
         return 'Todas as peças liberadas' if resumo.get('realizada') else 'sem peças aguardando liberação'
     return ''
+
+
+def resultado_erro(acoes, concluidas):
+    feitas = set(concluidas)
+    finalizadas = ', '.join(principal.NOMES_ACOES[a] for a in acoes if a in feitas) or 'nenhuma'
+    pendentes = ', '.join(principal.NOMES_ACOES[a] for a in acoes if a not in feitas) or 'nenhuma'
+    return f'Erro! Ações concluídas: {finalizadas} | Não concluídas: {pendentes}'
 
 
 def resultado_concluido(acoes, resumos):
@@ -827,6 +832,10 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self._bloqueio_recuperacao = False
         callback = self.evento
         def evento_execucao(tipo, dados):
+            if tipo == 'linha' and str(dados[1]).startswith('Erro'):
+                # Só encurta a apresentação. O motor grava a causa técnica
+                # original no histórico e mantém seus checkpoints de execução.
+                dados = (dados[0], resultado_erro(self.acoes_integradas, self.concluidas))
             if self._bloqueio_recuperacao:
                 if tipo == 'fase' and str(dados).startswith('Interrompido'):
                     dados = 'Execução interrompida: SAJ não permite seguir ao próximo processo'
@@ -2746,7 +2755,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.26', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.27', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')

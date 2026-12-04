@@ -44,9 +44,10 @@ for modo in ('continua','bloqueado','manual','mouse'):
   return 'Concluído: OK'
  x.processo=processo
  tarefas=[(str(i),dict(processo=str(i),erro='')) for i in (1,2,3)]
- with patch.object(m.time,'monotonic',side_effect=lambda:clock[0]),patch.object(m.principal,'gravar_historico'):
+ with patch.object(m.time,'monotonic',side_effect=lambda:clock[0]),patch.object(m.principal,'gravar_historico') as historico:
   x.executar(tarefas,('liberacao',),False)
- assert any(t=='linha' and d[0]=='2' and d[1].startswith('Erro na etapa') for t,d in eventos)
+ assert any('falha original na decisão' in str(c.args[2]) for c in historico.call_args_list)
+ assert any(t=='linha' and d[0]=='2' and d[1].startswith('Erro! Ações concluídas:') for t,d in eventos)
  if modo=='continua':
   assert tentados==['1','2','3'];assert not x._arvore_pendente and not x.decisao_pendente
   x.limpar_para_proximo.assert_called_once_with(recuperar=True)

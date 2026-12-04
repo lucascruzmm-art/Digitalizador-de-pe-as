@@ -1,4 +1,16 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.26
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.27
+
+## Ajuste 1.3.27 — Resultado sem complemento de estado e erro resumido
+
+Por solicitação do usuário, remove do Resultado o trecho entre parênteses que informava quantas petições estavam sem estado identificado. Exemplo: `Concluído: 1 petição com sigilo removido | 1 decisão com sigilo removido | Todas as peças liberadas`.
+
+As quantidades de retiradas salvas continuam corretas e preservadas nas retomadas. O diagnóstico de estado não identificado permanece nos logs/detalhes das ações, sem aparecer no resumo final da tabela ou dos relatórios. Se nenhuma retirada foi salva e houve estados não identificados, apresenta `0 petições com sigilo removido`; não presume ausência de sigilo. As ausências confirmadas continuam como `sem petições sigilosas` e `sem decisão sigilosa`.
+
+Os erros na tabela e nos relatórios passam a mostrar somente `Erro! Ações concluídas: ... | Não concluídas: ...`, com os nomes das ações realmente concluídas e pendentes. Quando não houver ações em um dos grupos, mostra `nenhuma`. A causa técnica e a etapa da falha continuam no histórico/log; o erro continua sendo erro nos contadores e na fila Retomar erros. Paradas manuais mantêm sua identificação própria.
+
+35 testes locais passaram. A interface em Windows emulado também confirmou os textos de sucesso/erro na tabela, nos relatórios CSV/XLSX e a manutenção da fila de erros.
+
+Nenhuma rotina de automação, recuperação, contagem, imagem ou calibração foi alterada. A **1.3.26 permanece aprovada e registrada como referência estável**. Basta substituir o arquivo principal integrado.
 
 ## Referência estável e última versão aprovada: 1.3.26
 
