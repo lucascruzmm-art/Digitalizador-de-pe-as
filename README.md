@@ -1,4 +1,16 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.27
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.28
+
+## Atualização visual 1.3.28 — interface inspirada na referência enviada
+
+Nova camada de apresentação sobre a aplicação existente: cabeçalho azul com identidade TJSP, navegação lateral para Execução/Histórico/Relatórios/Configurações, cartões de total/válidos/pendências da planilha, botões com ícones, indicadores coloridos de Status, caixas de seleção na tabela e progresso com porcentagem. O rodapé mantém processo atual, sucessos, erros, tempo decorrido e média.
+
+Os menus utilizam as funções reais existentes: Histórico abre a aba de execução; Relatórios exporta a tabela; Configurações abre a calibração; Ajuda explica os controles. A seleção por caixas permite marcar várias linhas sem Ctrl, marcar intervalos com Shift e selecionar todas pelo cabeçalho. Ctrl/Shift e as quatro colunas editáveis continuam funcionando. Um duplo clique no indicador de Status abre o mesmo editor da célula; os indicadores não alteram o valor original da planilha.
+
+A apresentação está isolada na subclasse `AplicativoVisual`, usada ao iniciar o arquivo principal. Os motores, os métodos de execução/recuperação, a fila de retomada, as quantidades dos resultados, o histórico e as exportações foram preservados. Os ícones são desenhados no próprio aplicativo com Pillow, já utilizado pelo projeto; não há serviço externo nem nova imagem de calibração. Relatórios/configurações e controles de edição são bloqueados durante a execução como antes.
+
+35 testes automatizados locais passaram. O teste da nova interface real em Windows emulado confirmou navegação/exportação, caixas individuais/cabeçalho/Ctrl/Shift, edição dos indicadores e das quatro colunas, exclusão múltipla, controles bloqueados, porcentagem e rodapé. O layout foi verificado em 1366×768, 1280×720 e 1000×680; a janela passa a ter largura mínima de 1000 pixels. Comparação por AST confirmou que os motores e as regras herdadas da 1.3.27 permanecem idênticos.
+
+A revisão visual aguarda avaliação do usuário. A **1.3.26 permanece a última versão aprovada**. Atualize somente `robosisbajud_integrado_5func_v1.PY`, sem recalibrar o SAJ.
 
 ## Ajuste 1.3.27 — Resultado sem complemento de estado e erro resumido
 

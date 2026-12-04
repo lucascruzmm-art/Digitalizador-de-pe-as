@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.27'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.28'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -2755,7 +2755,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.27', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.28', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -3231,9 +3231,335 @@ class AplicativoVersao11(AplicativoIntegrado):
             principal.messagebox.showinfo('Relatório', 'Relatório exportado com sucesso.', parent=self.root)
         except Exception as exc:
             principal.messagebox.showerror('Exportar relatório', str(exc), parent=self.root)
+class AplicativoVisual(AplicativoVersao11):
+    """Apresentação moderna sobre os mesmos controles e motores aprovados."""
+
+    def __init__(self, root):
+        self.icones_visuais = {}
+        self.badges_status = {}
+        self._selecao_ancora = None
+        self._caixas_desenhadas = {}
+        super().__init__(root)
+        self.aplicar_visual()
+
+    def icone(self, nome, cor='#12579b', tamanho=20):
+        chave = nome, cor, tamanho
+        if chave in self.icones_visuais:
+            return self.icones_visuais[chave]
+        from PIL import Image, ImageDraw, ImageTk
+        escala = 4
+        im = Image.new('RGBA', (24*escala,24*escala))
+        d = ImageDraw.Draw(im)
+        def linha(pontos, largura=1.7):
+            d.line([(int(x*escala),int(y*escala)) for x,y in pontos],fill=cor,width=max(1,int(largura*escala)),joint='curve')
+        def rect(caixa,raio=2):
+            d.rounded_rectangle(tuple(int(v*escala) for v in caixa),radius=raio*escala,outline=cor,width=2*escala)
+        def circulo(caixa):d.ellipse(tuple(int(v*escala) for v in caixa),outline=cor,width=2*escala)
+        if nome=='play':linha([(6,3),(21,12),(6,21),(6,3)])
+        elif nome=='clock':circulo((3,3,21,21));linha([(12,6),(12,12),(17,15)])
+        elif nome=='check':circulo((2,2,22,22));linha([(6,12),(10,16),(18,8)],2)
+        elif nome=='warn':linha([(12,2),(23,21),(1,21),(12,2)]);linha([(12,8),(12,14)],2);circulo((11,17,13,19))
+        elif nome=='stop':rect((4,4,20,20),1)
+        elif nome=='retry':linha([(20,8),(20,3),(15,3)]);linha([(20,4),(17,2),(9,2),(3,7),(2,15),(7,21),(15,22),(21,18)])
+        elif nome=='list':
+            for y in (5,12,19):rect((2,y-1,4,y+1),0);linha([(8,y),(22,y)])
+        elif nome=='layers':
+            for y in (7,12,17):linha([(2,y),(12,y-5),(22,y),(12,y+5),(2,y)])
+        elif nome=='folder':linha([(2,20),(2,5),(10,5),(12,8),(22,8),(22,20),(2,20)]);linha([(2,11),(22,11)])
+        elif nome=='trash':linha([(4,6),(20,6)]);rect((7,2,17,6),1);linha([(6,7),(7,22),(17,22),(18,7)]);linha([(10,10),(10,18)]);linha([(14,10),(14,18)])
+        elif nome=='file':linha([(5,2),(15,2),(21,8),(21,22),(5,22),(5,2)]);linha([(15,2),(15,8),(21,8)]);linha([(9,12),(17,12)]);linha([(9,16),(17,16)])
+        elif nome=='lock':rect((5,10,19,22),2);d.arc((8*escala,1*escala,16*escala,15*escala),180,360,fill=cor,width=2*escala);linha([(8,7),(8,11)]);linha([(16,7),(16,11)])
+        elif nome=='report':
+            linha([(3,2),(3,22),(22,22)]);rect((7,13,9,19),0);rect((13,8,15,19),0);rect((19,3,21,19),0)
+        elif nome=='gear':
+            circulo((5,5,19,19));circulo((9,9,15,15))
+            for pontos in ([(12,1),(12,5)],[(12,19),(12,23)],[(1,12),(5,12)],[(19,12),(23,12)],[(4,4),(7,7)],[(17,17),(20,20)],[(4,20),(7,17)],[(17,7),(20,4)]):linha(pontos,2)
+        elif nome=='help':circulo((2,2,22,22));linha([(8,8),(10,5),(15,5),(17,8),(16,11),(12,13),(12,15)]);circulo((11,18,13,20))
+        elif nome=='justice':
+            linha([(12,2),(12,22)]);linha([(5,22),(19,22)]);linha([(3,6),(21,6)]);linha([(6,6),(2,15),(10,15),(6,6)]);linha([(18,6),(14,15),(22,15),(18,6)])
+        elif nome in ('box','box_checked'):
+            rect((4,4,20,20),3)
+            if nome=='box_checked':linha([(7,12),(11,16),(18,8)],2)
+        else:circulo((3,3,21,21));linha([(8,12),(16,12)])
+        im=im.resize((tamanho,tamanho),Image.Resampling.LANCZOS)
+        foto=ImageTk.PhotoImage(im,master=self.root)
+        self.icones_visuais[chave]=foto
+        return foto
+
+    def tema(self):
+        super().tema()
+        s=principal.ttk.Style(self.root)
+        s.configure('.',font=('Segoe UI',9),background='#eef4fc',foreground='#13283e')
+        s.configure('TFrame',background='#eef4fc')
+        s.configure('TLabel',background='#eef4fc')
+        s.configure('Sidebar.TFrame',background='#ffffff')
+        s.configure('Group.TLabel',font=('Segoe UI',9,'bold'),foreground='#152d47')
+        s.configure('Section.TLabel',font=('Segoe UI',11,'bold'),foreground='#102d4e')
+        s.configure('Future.Action.TCheckbutton',font=('Segoe UI',8),padding=0)
+        s.configure('Treeview',font=('Segoe UI',9),rowheight=38,background='#ffffff',fieldbackground='#ffffff',bordercolor='#e0e8f3',relief='flat')
+        s.configure('Treeview.Heading',font=('Segoe UI',9,'bold'),foreground='#193753',background='#eaf1fc',padding=(8,11),relief='flat')
+        s.map('Treeview',background=[('selected','#dcecff')],foreground=[('selected','#123d66')])
+        s.configure('TNotebook',background='#eef4fc',bordercolor='#dbe5f3')
+        s.configure('TNotebook.Tab',font=('Segoe UI',10,'bold'),padding=(20,11),background='#e4edfb')
+        s.map('TNotebook.Tab',background=[('selected','#ffffff')],foreground=[('selected','#075fbb')])
+        s.configure('TButton',font=('Segoe UI',9),padding=(12,8),background='#ffffff',bordercolor='#d3deed',foreground='#183653')
+        s.map('TButton',background=[('active','#e6f0ff'),('pressed','#d4e5fc')])
+        s.configure('Primary.TButton',font=('Segoe UI',9,'bold'),background='#0867c9',bordercolor='#0867c9',padding=(14,9))
+        s.map('Primary.TButton',background=[('disabled','#dce6f2'),('pressed','#074e98'),('active','#0879e4')],foreground=[('disabled','#8c9cb2'),('!disabled','#ffffff')])
+        s.configure('Stop.TButton',background='#fff0f1',foreground='#c13246',bordercolor='#f0c8ce',padding=(13,9))
+        s.configure('Horizontal.TProgressbar',background='#0877ed',troughcolor='#cfdbec',bordercolor='#cfdbec',thickness=12)
+        s.configure('Field.TLabel',font=('Segoe UI',8),foreground='#50657f')
+        s.configure('Action.TCheckbutton',font=('Segoe UI',9),padding=(0,2))
+        s.configure('Status.TLabel',font=('Segoe UI',9,'bold'),foreground='#123d6d')
+
+    def aplicar_visual(self):
+        ttk=principal.ttk
+        self.root.configure(bg='#eef4fc')
+        self.root.minsize(1000,640)
+        cabecalho=next(w for w in self.root.winfo_children() if isinstance(w,tk.Frame) and w.winfo_manager()=='pack')
+        for filho in cabecalho.winfo_children():filho.destroy()
+        cabecalho.configure(bg='#062c60',height=76)
+        cabecalho.pack_propagate(False)
+        fundo=tk.Canvas(cabecalho,height=76,highlightthickness=0,bd=0)
+        fundo.place(x=0,y=0,relwidth=1,relheight=1)
+        def desenhar(e):
+            fundo.delete('all')
+            for x in range(0,e.width,4):
+                f=max(0,x-600)/max(1,e.width-600)
+                cor='#%02x%02x%02x'%(7,int(55+36*f),int(110+53*f))
+                fundo.create_rectangle(x,0,x+4,e.height,fill=cor,outline=cor)
+            # Geometria discreta no cabeçalho, sem imagem externa ou brasão oficial.
+            for i in range(8):fundo.create_line(e.width-360+i*35,0,e.width-440+i*35,76,fill='#17528b',width=10)
+        fundo.bind('<Configure>',desenhar)
+        marca=tk.Label(cabecalho,image=self.icone('justice','#ffffff',37),bg='#07376e')
+        marca.place(x=26,y=12)
+        tk.Label(cabecalho,text='TJSP',bg='#07376e',fg='#cde5ff',font=('Segoe UI',8,'bold')).place(x=29,y=51)
+        tk.Frame(cabecalho,bg='#91b3d7',width=1,height=43).place(x=87,y=16)
+        tk.Label(cabecalho,text='Robô Sisbajud TJSP',bg='#07376e',fg='#ffffff',font=('Segoe UI',17,'bold')).place(x=108,y=11)
+        tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
+        status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
+        status.place(relx=1,x=-345,y=26,anchor='w')
+        tk.Label(cabecalho,text='Versão 1.3.28',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
+            botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
+            botao.place(relx=1,x=x,y=26,width=24,height=24)
+            self.controles.append(botao)
+        corpo=self.abas.master
+        rodape=self.progresso.master
+        corpo.pack_configure(padx=(106,4),pady=(4,0))
+        rodape.pack_configure(padx=(106,4))
+        corpo.columnconfigure(0,minsize=286)
+        lateral=self.caixa_ignorar_erros.master
+        lateral.configure(padding=(10,10))
+        canvas=lateral.master
+        canvas.configure(width=276,bg='#ffffff',highlightbackground='#d8e3f1')
+        for numero in self.numeros_etapas.values():numero.configure(width=2)
+        for chave,widget in self.titulos_grupos.items():
+            widget.configure(image=self.icone('lock' if chave=='sigilo' else 'check',tamanho=18),compound='left',padding=(0,0,4,0))
+        for chave,nome in [('desdobrar','layers'),('juntada','file'),('liberacao','layers'),('observacao','list')]:
+            self.caixas_acoes_interface[chave].configure(image=self.icone(nome,tamanho=17),compound='left')
+        self.caixas_acoes_interface['desdobrar'].configure(text='Desdobrar ordem\nde bloqueio')
+        self.criar_navegacao_visual(cabecalho)
+        self.abas.tab(0,text='Processos',image=self.icone('list'),compound='left')
+        self.abas.tab(self.aba_historico,text='Histórico',image=self.icone('clock'),compound='left')
+        self.abas.bind('<<NotebookTabChanged>>',lambda e:self.realcar_navegacao(),add='+')
+        self.criar_resumo_visual()
+        self.tabela.configure(show='tree headings')
+        self.tabela.column('#0',width=34,minwidth=34,stretch=False,anchor='center')
+        self.tabela.heading('#0',text='',image=self.icone('box',tamanho=17),command=self.alternar_todos_visual)
+        self.tabela.column('processo',width=205,minwidth=185)
+        self.tabela.column('status',width=108,minwidth=100)
+        self.tabela.column('codigo',width=58,minwidth=50)
+        self.tabela.tag_configure('erro',foreground='#c22e42',background='#fff5f5')
+        self.tabela.tag_configure('feito',foreground='#25764f',background='#ffffff')
+        self.tabela.tag_configure('alternada',background='#f6f9ff')
+        self.tabela.bind('<Button-1>',self.clique_caixa_visual,add='+')
+        self.tabela.bind('<ButtonRelease-1>',self.registrar_ancora_visual,add='+')
+        self.tabela.bind('<<TreeviewSelect>>',lambda e:self.root.after_idle(self.atualizar_caixas_visuais),add='+')
+        for botao,nome in [(self.btn_lote,'play'),(self.btn_individual,'play'),(self.btn_retomar,'retry'),(self.btn_retomar_erros,'warn'),(self.btn_parar,'stop'),(self.btn_exportar,'report'),(self.btn_excluir,'trash')]:
+            botao.configure(image=self.icone(nome,'#ffffff' if botao==self.btn_lote else '#c13246' if botao==self.btn_parar else '#294a70',17),compound='left')
+        for botao in (self.btn_lote,self.btn_individual,self.btn_retomar,self.btn_retomar_erros,self.btn_parar):botao.pack_configure(padx=(0,7))
+        self.btn_excluir.configure(text='Remover da lista')
+        painel=self.rotulo_resumo.master
+        self.rotulo_resumo.grid_configure(row=0,column=0)
+        self.rotulo_tempos.grid_configure(row=0,column=3,padx=(12,0))
+        painel.columnconfigure(0,weight=0)
+        painel.columnconfigure(1,weight=1)
+        self.progresso.destroy()
+        self.progresso=ttk.Progressbar(painel,maximum=100,style='Horizontal.TProgressbar',length=180)
+        self.progresso.grid(row=0,column=1,sticky='ew',padx=(14,4))
+        self.percentual_visual=tk.StringVar(value='0%')
+        ttk.Label(painel,textvariable=self.percentual_visual,font=('Segoe UI',8,'bold'),foreground='#0664c4').grid(row=0,column=2,padx=(2,0))
+        painel.unbind('<Configure>')
+        def ajustar(e):
+            self.rotulo_resumo.configure(wraplength=0)
+            self.rotulo_tempos.configure(wraplength=max(200,min(395,int(e.width*.35))))
+        painel.bind('<Configure>',ajustar)
+        self.atualizar_visual_periodicamente()
+
+    def ajuda_visual(self):
+        principal.messagebox.showinfo('Como usar',
+            'Confira a planilha e marque as ações desejadas.\n\n'
+            'Dois cliques ou F2 editam uma célula. Use as caixas, Ctrl ou Shift para selecionar linhas.\n\n'
+            'Retomar lote continua os pendentes. Retomar erros executa somente os processos que falharam.\n'
+            'Ignorar erros tenta seguir após preparar a próxima consulta.\n\n'
+            'Os relatórios preservam os resultados e o histórico reúne os detalhes da execução.',parent=self.root)
+
+    def criar_navegacao_visual(self,cabecalho):
+        rail=tk.Frame(self.root,bg='#062b5b',width=106)
+        self.rail_visual=rail
+        rail.place(x=0,y=76,width=106,relheight=1,height=-76)
+        self.botoes_navegacao={}
+        for chave,texto,icone,comando in [('execucao','Execução','play',lambda:self.abas.select(0)),('historico','Histórico','clock',self.mostrar_historico),('relatorios','Relatórios','report',self.exportar_relatorio),('configuracoes','Configurações','gear',self.calibrar)]:
+            botao=tk.Button(rail,text=texto,image=self.icone(icone,'#dceaff',17),compound='left',command=comando,
+                bg='#062b5b',fg='#e4efff',activebackground='#0a66bc',activeforeground='#ffffff',bd=0,highlightthickness=0,
+                anchor='w',padx=7,pady=14,font=('Segoe UI',8),cursor='hand2',disabledforeground='#607b9e')
+            botao.pack(fill='x',pady=(4,0));self.botoes_navegacao[chave]=botao
+            if chave in ('relatorios','configuracoes'):self.controles.append(botao)
+        tk.Label(rail,text='TJSP\nAUTOMAÇÃO',bg='#062b5b',fg='#7899c2',font=('Segoe UI',7,'bold'),justify='center').pack(side='bottom',pady=20)
+        self.realcar_navegacao()
+
+    def realcar_navegacao(self):
+        ativo='historico' if self.abas.select()==str(self.aba_historico) else 'execucao'
+        for chave,botao in self.botoes_navegacao.items():botao.configure(bg='#0868bd' if chave==ativo else '#062b5b')
+
+    def criar_resumo_visual(self):
+        barra=self.btn_excluir.master
+        barra.configure(style='Sidebar.TFrame',padding=(10,9))
+        for w in barra.winfo_children():
+            if isinstance(w,principal.ttk.Label):w.pack_forget()
+        self.cartoes_resumo=[]
+        for nome,cor,icone,subtitulo in [('processos','#1675cb','layers','Total da lista'),('validos','#269852','check','Prontos para execução'),('pendencias','#d83c51','warn','Conferência da planilha')]:
+            card=tk.Frame(barra,bg='#ffffff')
+            card.pack(side='left',padx=(2,18),fill='y')
+            tk.Label(card,image=self.icone(icone,cor,27),bg='#ffffff').pack(side='left',padx=(2,8))
+            textos=tk.Frame(card,bg='#ffffff');textos.pack(side='left')
+            titulo_card=tk.Label(textos,text='',bg='#ffffff',fg='#193650',font=('Segoe UI',11,'bold'),anchor='w')
+            titulo_card.pack(anchor='w')
+            tk.Label(textos,text=subtitulo,bg='#ffffff',fg='#71839a',font=('Segoe UI',8),anchor='w').pack(anchor='w')
+            self.cartoes_resumo.append(titulo_card)
+        self.resumo.trace_add('write',lambda *args:self.atualizar_cartoes_visuais())
+        self.atualizar_cartoes_visuais()
+
+    def atualizar_cartoes_visuais(self):
+        total=len(self.registros)
+        validos=sum(not r.get('erro') for r in self.registros.values())
+        for widget,texto in zip(self.cartoes_resumo,(f'{total} processos',f'{validos} válidos',f'{total-validos} com pendência')):widget.configure(text=texto)
+
+    def alternar_todos_visual(self):
+        if self.executando:return
+        if not self.salvar_edicao_codigo():return
+        ids=self.tabela.get_children()
+        if ids and len(self.tabela.selection())==len(ids):self.tabela.selection_remove(*ids)
+        else:self.tabela.selection_set(ids)
+
+    def clique_caixa_visual(self,event):
+        if self.tabela.identify_column(event.x)!='#0':return
+        iid=self.tabela.identify_row(event.y)
+        if not iid:return
+        if not self.executando:
+            if not self.salvar_edicao_codigo():return 'break'
+            ids=list(self.tabela.get_children())
+            if getattr(event,'state',0)&1 and self._selecao_ancora in ids:
+                a,b=sorted((ids.index(self._selecao_ancora),ids.index(iid)))
+                self.tabela.selection_add(ids[a:b+1])
+            else:
+                if iid in self.tabela.selection():self.tabela.selection_remove(iid)
+                else:self.tabela.selection_add(iid)
+                self._selecao_ancora=iid
+            self.tabela.focus(iid)
+        return 'break'
+
+    def registrar_ancora_visual(self,event):
+        iid=self.tabela.identify_row(event.y)
+        if iid and not getattr(event,'state',0)&1:self._selecao_ancora=iid
+
+    def atualizar_caixas_visuais(self):
+        if not self.root.winfo_exists():return
+        selecionadas=set(self.tabela.selection())
+        ids=self.tabela.get_children()
+        ids_presentes=set(ids)
+        self._caixas_desenhadas={i:v for i,v in self._caixas_desenhadas.items() if i in ids_presentes}
+        for iid in ids:
+            marcado=iid in selecionadas
+            if self._caixas_desenhadas.get(iid) is not marcado:
+                foto=self.icone('box_checked' if marcado else 'box','#0876dc' if marcado else '#a1afc2',17)
+                self.tabela.item(iid,image=foto)
+                self._caixas_desenhadas[iid]=marcado
+        self.tabela.heading('#0',image=self.icone('box_checked' if ids and len(selecionadas)==len(ids) else 'box','#7189a4',17))
+
+    def selecionar_badge_visual(self,event,iid):
+        if self.executando:return 'break'
+        if not self.salvar_edicao_codigo():return 'break'
+        ids=list(self.tabela.get_children())
+        if event.state&4:
+            if iid in self.tabela.selection():self.tabela.selection_remove(iid)
+            else:self.tabela.selection_add(iid)
+        elif event.state&1 and self._selecao_ancora in ids:
+            a,b=sorted((ids.index(self._selecao_ancora),ids.index(iid)))
+            self.tabela.selection_set(ids[a:b+1])
+        else:self.tabela.selection_set(iid)
+        self.tabela.focus(iid);self._selecao_ancora=iid;self.ultima_coluna='status'
+        return 'break'
+
+    def editar_badge_visual(self,event,iid):
+        if not self.executando:
+            self.tabela.focus(iid);self.ultima_coluna='status';self.editar_status()
+        return 'break'
+
+    def atualizar_badges_visuais(self):
+        visiveis={self.tabela.identify_row(y) for y in range(30,max(30,self.tabela.winfo_height()),16)}-{''}
+        for iid in tuple(self.badges_status):
+            if iid not in visiveis or not self.tabela.exists(iid):self.badges_status.pop(iid).destroy()
+        for iid in visiveis:
+            status=self.tabela.set(iid,'status');normal=principal.normalizar(status)
+            caixa=self.tabela.bbox(iid,'status')
+            if not caixa:continue
+            if getattr(self,'editor_codigo_iid',None)==iid and getattr(self,'coluna_editor',None)=='status':
+                if iid in self.badges_status:self.badges_status[iid].place_forget()
+                continue
+            if normal not in ('INTEGRAL','PARCIAL','IRRISORIO'):
+                if iid in self.badges_status:self.badges_status.pop(iid).destroy()
+                continue
+            cor,fundo,icone={'INTEGRAL':('#237d42','#e0f3e5','check'),'PARCIAL':('#215aa7','#e2edff','clock'),'IRRISORIO':('#91620d','#fff1c9','warn')}[normal]
+            if iid not in self.badges_status:
+                badge=tk.Canvas(self.tabela,bd=0,highlightthickness=0,cursor='hand2')
+                badge.bind('<Button-1>',lambda e,i=iid:self.selecionar_badge_visual(e,i))
+                badge.bind('<Double-1>',lambda e,i=iid:self.editar_badge_visual(e,i))
+                self.badges_status[iid]=badge
+            badge=self.badges_status[iid]
+            x,y,w,h=caixa
+            bw,bh=min(98,w-6),23
+            tags=self.tabela.item(iid,'tags')
+            fundo_linha='#dcecff' if iid in self.tabela.selection() else '#fff5f5' if 'erro' in tags else '#f6f9ff' if 'alternada' in tags else '#ffffff'
+            aparencia=(status,cor,fundo,fundo_linha,bw,bh)
+            if getattr(badge,'_aparencia',None)!=aparencia:
+                badge.configure(width=bw,height=bh,bg=fundo_linha)
+                badge.delete('all')
+                badge.create_polygon(0,7,7,0,bw-7,0,bw,7,bw,bh-7,bw-7,bh,7,bh,0,bh-7,smooth=True,fill=fundo,outline='')
+                badge.create_image(13,bh//2,image=self.icone(icone,cor,13))
+                badge.create_text(bw//2+8,bh//2,text=status.upper(),font=('Segoe UI',8,'bold'),fill=cor)
+                badge._aparencia=aparencia
+            badge.place(x=x+(w-bw)//2,y=y+(h-bh)//2)
+            badge.tk.call('raise', badge._w)
+
+    def exibir_metricas(self):
+        super().exibir_metricas()
+        if hasattr(self,'percentual_visual'):
+            _,sucessos,erros,_=self.metricas.valores(time.monotonic())
+            self.resumo_execucao.set(f'{self.atual.get()}\nConcluídos com sucesso: {sucessos}  |  Erros: {erros}')
+
+    def atualizar_visual_periodicamente(self):
+        self.atualizar_cartoes_visuais()
+        self.atualizar_caixas_visuais()
+        self.atualizar_badges_visuais()
+        self.percentual_visual.set(f'{float(self.progresso["value"]):.0f}%')
+        self.root.after(180,self.atualizar_visual_periodicamente)
+
+
 principal.Motor = MotorIntegrado
-principal.Aplicativo = AplicativoVersao11
+principal.Aplicativo = AplicativoVisual
 if __name__ == '__main__':
     janela = tk.Tk()
-    AplicativoVersao11(janela)
+    AplicativoVisual(janela)
     janela.mainloop()
