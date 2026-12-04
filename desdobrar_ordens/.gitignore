@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+calibracao.json
+imagens/
+historicos/
+resultados/

@@ -1,0 +1,7 @@
+openpyxl>=3.1
+PyAutoGUI>=0.9.54
+Pillow>=10
+opencv-python>=4.8
+pyperclip>=1.8
+pywinauto>=0.6.8
+pywin32>=306
