@@ -1,6 +1,22 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.33
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.34
 
-## Versão aprovada e referência estável: 1.3.33
+## 1.3.34 — Verificar relacionamento integrado (aguardando validação)
+
+A opção **Rotina Sisbajud → Verificar relacionamento** agora executa o motor do avulso 0.1.0 testado pelo usuário. Ao selecioná-la, o painel exibe conexão ao navegador, escolha da aba, tabela Processo/Documento/Relacionamento/Resultado, modelo Excel e acesso aos resultados. A seleção e a lista SAJ são recuperadas ao voltar para Rotina SAJ. Os modos executam separadamente; não há encadeamento automático com juntada ou observação nesta versão.
+
+**Instalação:** baixe e extraia o repositório completo. Execute `instalar_bibliotecas.bat` uma vez para instalar Playwright e pypdf no mesmo Python do programa; abra normalmente por `iniciar.bat`. Preserve suas imagens e arquivos de calibração. Nesta versão não basta substituir apenas o arquivo principal: ele usa `integracao_relacionamento.py` e a pasta `relacionamento_bancario/`.
+
+**Uso:** marque Verificar relacionamento, escolha a planilha com **Processo** e **Documento** (CPF/CNPJ em texto, preservando zeros), selecione a **Pasta de resultados e certidões** e clique em **Conferir planilha**. Use **Abrir navegador**, faça login no Sisbajud e deixe a página **Minutas Pendentes** aberta. Clique em **Verificar conexão**, escolha a aba e inicie o lote. O perfil e a porta do robô avulso são reaproveitados; o navegador permanece aberto ao terminar. Não é necessário instalar outro navegador do Playwright ou calibrar imagens para esta rotina.
+
+**Saídas:** cada execução cria `Execucao_001`, `Execucao_002` etc. O `RESULTADO.xlsx` tem Processo, Documento e Resultado (COM RELACIONAMENTO ou SEM RELACIONAMENTO), mais a aba de detalhes. Quando não há relacionamento, a certidão validada é salva como `número-do-processo.pdf`. A entrada nunca é sobrescrita. Os CSVs técnicos e a entrada consultada ficam na mesma pasta. Clique duas vezes em uma linha para consultar os detalhes.
+
+**Controles:** Iniciar lote, Executar selecionado, Parar, Retomar lote, Retomar erros e Exportar relatório. A seleção admite Ctrl/Shift, caixas por linha e exclusão múltipla da lista. Retomar lote inclui falhas, interrupções e pendentes do lote atual; Retomar erros inclui apenas falhas reais. Sucessos anteriores são reaproveitados pelos históricos técnicos e as certidões são copiadas e validadas na nova pasta. O timer continua sem incluir a pausa. A retomada automática vale durante a sessão do programa, com os arquivos técnicos mantidos nas pastas originais.
+
+As rotinas SAJ e seus motores/calibrações foram preservados. **SEM RELACIONAMENTO → código 938** continua aceito na juntada. Minutar ordem e Desdobrar ordem permanecem em preparação no integrado; o experimental de desdobramento continua avulso. A consulta não protocola ordens e não altera processos no SAJ. Limites do site e recuperação insegura interrompem o lote.
+
+Verificação: 39 scripts de regressão local, 5 scripts de interface no Windows emulado e 17 testes do motor/planilhas/conexão passaram. As consultas de teste usam páginas locais simuladas, sem acesso a processos reais. A integração 1.3.34 ainda aguarda validação do usuário; a última referência aprovada permanece 1.3.33. Veja [docs/VALIDACAO_1_3_34.md](docs/VALIDACAO_1_3_34.md).
+
+## Histórico — versão aprovada e referência estável: 1.3.33
 
 **Aprovada pelo usuário em 09/12/2026:** “Versão aprovada.” Código aprovado: `f07dfb140edeffd397a726b2a262d857d1224c81`.
 

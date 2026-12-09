@@ -7,3 +7,5 @@ opencv-python
 pyperclip
 pywinauto
 pywin32
+playwright>=1.49
+pypdf>=5.0

@@ -38,7 +38,7 @@ try:
  assert not a.acoes_vars['transicao'].get() and not a.grupos_vars['transicao'].get()
  a.titulos_grupos['juntada'].event_generate('<Button-1>');r.update()
  assert a.acoes_vars['juntada'].get()
- for chave in a.sisbajud_vars:
+ for chave in ('minutar','desdobrar'):
   a.caixas_acoes_interface[chave].invoke()
   with patch.object(m.principal.messagebox,'showinfo') as aviso,patch.object(m,'MotorIntegrado') as motor:
    a.iniciar(True);aviso.assert_called_once();motor.assert_not_called()

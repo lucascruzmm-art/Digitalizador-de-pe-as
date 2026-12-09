@@ -5,7 +5,10 @@ import re
 from pathlib import Path
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill, Alignment
-import sisbajud_core as core
+if __package__:
+    from . import sisbajud_core as core
+else:
+    import sisbajud_core as core
 
 SUCESSOS={'COM RELACIONAMENTO','SEM RELACIONAMENTO'}
 

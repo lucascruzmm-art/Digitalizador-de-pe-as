@@ -2,9 +2,14 @@
 import copy
 import tempfile
 from pathlib import Path
-import sisbajud_core as core
-from planilhas import escrever_csv_core,exportar_excel,aplicar_snapshot
-from navegador import verificar_conexao,escolher_pagina,preparar_pagina
+if __package__:
+    from . import sisbajud_core as core
+    from .planilhas import escrever_csv_core,exportar_excel,aplicar_snapshot
+    from .navegador import verificar_conexao,escolher_pagina,preparar_pagina
+else:
+    import sisbajud_core as core
+    from planilhas import escrever_csv_core,exportar_excel,aplicar_snapshot
+    from navegador import verificar_conexao,escolher_pagina,preparar_pagina
 
 
 def executar_com_pagina(page,registros,pasta_base,*,processos=None,historicos=(),cancelar=lambda:False,evento=lambda tipo,dados:None):

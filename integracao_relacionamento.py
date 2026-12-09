@@ -1,0 +1,401 @@
+"""Interface do relacionamento; mantém os motores e a tabela SAJ independentes."""
+import copy
+import json
+import os
+import queue
+import sys
+import threading
+import time
+from pathlib import Path
+
+SUCESSOS = {'COM RELACIONAMENTO', 'SEM RELACIONAMENTO'}
+
+
+def criar_aplicativo(base, api):
+    tk, ttk = api['tk'], api['principal'].ttk
+    dialogs, messages = api['principal'].filedialog, api['principal'].messagebox
+
+    class AplicativoComRelacionamento(base):
+        def __init__(self, *args, **kwargs):
+            self._rel_pronto = False
+            self._rel_modo = False
+            self._rel_mudando = False
+            super().__init__(*args, **kwargs)
+            self.rel_dados = []
+            self.rel_fila = queue.SimpleQueue()
+            self.rel_abas = []
+            self.rel_historicos = []
+            self.rel_plano = []
+            self.rel_falhas = set()
+            self.rel_pasta_atual = ''
+            self.rel_entrada = ''
+            self.rel_destino = ''
+            self.rel_operando = False
+            self.rel_metricas = api['MetricasExecucao']()
+            self.rel_config_dir = Path(os.environ.get('LOCALAPPDATA', str(Path.home()/'.config'))) / 'RoboSisbajudRelacionamento'
+            try:
+                cfg = json.loads((self.rel_config_dir/'preferencias.json').read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                cfg = {}
+            self.rel_destino = cfg.get('pasta', '')
+            self.rel_porta = int(cfg.get('porta', 9223))
+            self.rel_conexao = tk.StringVar(master=self.root, value='Navegador desconectado')
+            self.rel_resumo = tk.StringVar(master=self.root)
+            self.rel_execucao = tk.StringVar(master=self.root, value='Execução atual: —')
+            self.rel_aba = tk.StringVar(master=self.root)
+            tab = self.abas.nametowidget(self.abas.tabs()[0])
+            self._rel_originais = list(tab.winfo_children())
+            frame = self.rel_frame = ttk.Frame(tab, padding=8)
+            frame.columnconfigure(0, weight=1)
+            frame.rowconfigure(3, weight=1)
+            toolbar = ttk.Frame(frame)
+            toolbar.grid(row=0, column=0, sticky='ew', pady=(0, 8))
+            self.rel_abrir = ttk.Button(toolbar, text='Abrir navegador', command=lambda:self.rel_navegador(True))
+            self.rel_abrir.pack(side='left')
+            self.rel_verificar = ttk.Button(toolbar, text='Verificar conexão', command=self.rel_navegador)
+            self.rel_verificar.pack(side='left', padx=6)
+            ttk.Label(toolbar, textvariable=self.rel_conexao).pack(side='right')
+            self.rel_combo = ttk.Combobox(frame, textvariable=self.rel_aba, state='readonly')
+            self.rel_combo.grid(row=1, column=0, sticky='ew', pady=(0, 8))
+            summary = ttk.Frame(frame)
+            summary.grid(row=2, column=0, sticky='ew', pady=(0, 8))
+            ttk.Label(summary, textvariable=self.rel_resumo, font=('Segoe UI', 10, 'bold')).pack(side='left')
+            ttk.Button(summary, text='Remover da lista', command=self.excluir_selecionados).pack(side='right')
+            body = ttk.Frame(frame)
+            body.grid(row=3, column=0, sticky='nsew')
+            body.rowconfigure(0, weight=1)
+            body.columnconfigure(0, weight=1)
+            tree = self.rel_tabela = ttk.Treeview(body, columns=('processo','documento','relacionamento','resultado'), selectmode='extended', show='tree headings')
+            tree.heading('#0', text='☐', command=self.rel_marcar_todos)
+            tree.column('#0', width=32, stretch=False)
+            for key, title, width in [('processo','Processo',210),('documento','Documento do executado',195),('relacionamento','Relacionamento',170),('resultado','Resultado',330)]:
+                tree.heading(key, text=title)
+                tree.column(key, width=width, minwidth=80)
+            tree.grid(row=0, column=0, sticky='nsew')
+            scroll = ttk.Scrollbar(body, orient='vertical', command=tree.yview)
+            scroll.grid(row=0, column=1, sticky='ns')
+            tree.configure(yscrollcommand=scroll.set)
+            horizontal = ttk.Scrollbar(body, orient='horizontal', command=tree.xview)
+            horizontal.grid(row=1, column=0, sticky='ew')
+            tree.configure(xscrollcommand=horizontal.set)
+            tree.tag_configure('sucesso', foreground='#008477', background='#f1faf6')
+            tree.tag_configure('erro', foreground='#c13246', background='#fff5f5')
+            tree.bind('<Button-1>', self.rel_clique)
+            tree.bind('<Control-a>', lambda e:self.rel_marcar_todos())
+            tree.bind('<Control-A>', lambda e:self.rel_marcar_todos())
+            tree.bind('<Double-1>', self.rel_detalhe)
+            bottom = ttk.Frame(frame)
+            bottom.grid(row=4, column=0, sticky='ew', pady=(8, 0))
+            ttk.Label(bottom, textvariable=self.rel_execucao).pack(side='left')
+            ttk.Button(bottom, text='Abrir resultados', command=self.rel_abrir_resultados).pack(side='right')
+            ttk.Button(bottom, text='Modelo Excel', command=self.rel_modelo).pack(side='right', padx=6)
+            config = self.caixa_ignorar_erros.master
+            self._rel_sidebar = []
+            self._rel_botoes = [(w,str(w.cget('text'))) for w in api['visitar_widgets'](config) if isinstance(w,ttk.Button) and str(w.cget('text')) in ('Calibrar imagens','Conferir planilha e ações')]
+            self._rel_pasta_label = None
+            for widget in config.winfo_children():
+                try:
+                    text = str(widget.cget('text'))
+                except tk.TclError:
+                    continue
+                if text == 'PDFs para juntada': self._rel_pasta_label = widget
+                if text in ('Abrir tela do SAJ ao iniciar','Ignorar erros'):
+                    self._rel_sidebar.append((widget, widget.pack_info()))
+            self._rel_pronto = True
+            self.rel_renderizar()
+            self.root.after(100, self.rel_poll)
+
+        def rel_backend(self):
+            caminho = str(api['BASE'])
+            if caminho not in sys.path: sys.path.insert(0, caminho)
+            try:
+                from relacionamento_bancario import navegador, planilhas, servico
+                return navegador, planilhas, servico
+            except ImportError as exc:
+                raise RuntimeError('Execute instalar_bibliotecas.bat na pasta principal para instalar as bibliotecas da consulta de relacionamento.') from exc
+
+        def atualizar_opcoes(self):
+            if not self._rel_pronto: return super().atualizar_opcoes()
+            if self._rel_mudando or self.executando or self.rel_operando: return
+            desejado = self.sisbajud_vars['relacionamento'].get()
+            # Ao marcar uma ação SAJ, volta ao conjunto anteriormente selecionado.
+            novas = {k:v.get() for k,v in self.acoes_vars.items()}
+            if self._rel_modo and any(novas.values()): desejado = False
+            if desejado != self._rel_modo:
+                self._rel_mudando = True
+                try:
+                    if desejado:
+                        if not self.salvar_edicao_codigo():
+                            self.sisbajud_vars['relacionamento'].set(False)
+                            return
+                        self._rel_saj = dict(planilha=self.planilha.get(), pasta=self.pasta.get(), conferencia=self.conferencia,
+                            metricas=self.metricas, atual=self.atual.get(), estado=self.estado.get(), progresso=self.progresso['value'],
+                            acoes=novas, sub={k:{n:v.get() for n,v in d.items()} for k,d in self.subopcoes_vars.items()})
+                        self._rel_modo = True
+                        for w,text in self._rel_botoes:w.configure(text='Conexão' if text=='Calibrar imagens' else 'Conferir planilha')
+                        for var in self.acoes_vars.values(): var.set(False)
+                        for d in self.subopcoes_vars.values():
+                            for var in d.values(): var.set(False)
+                        for var in self.grupos_vars.values(): var.set(False)
+                        self.planilha.set(self.rel_entrada); self.pasta.set(self.rel_destino)
+                        self.metricas = self.rel_metricas
+                        self.conferencia = None
+                        for widget in self._rel_originais: widget.grid_remove()
+                        self.rel_frame.grid(row=0,column=0,rowspan=2,sticky='nsew')
+                        for widget,_ in self._rel_sidebar: widget.pack_forget()
+                        if self._rel_pasta_label: self._rel_pasta_label.configure(text='Pasta de resultados e certidões')
+                        self.estado.set('Relacionamento: abra o navegador, faça login e confira a planilha.')
+                        self.atual.set('Aguardando consulta'); self.progresso['value']=0
+                    else:
+                        self.rel_entrada=self.planilha.get(); self.rel_destino=self.pasta.get()
+                        self._rel_modo=False
+                        for w,text in self._rel_botoes:w.configure(text=text)
+                        self.sisbajud_vars['relacionamento'].set(False)
+                        saved=self._rel_saj
+                        self.planilha.set(saved['planilha']); self.pasta.set(saved['pasta'])
+                        for k,v in saved['acoes'].items(): self.acoes_vars[k].set(v or novas.get(k,False))
+                        for k,d in saved['sub'].items():
+                            for n,v in d.items(): self.subopcoes_vars[k][n].set(v or self.subopcoes_vars[k][n].get())
+                        for k in self.grupos_vars: self.sincronizar_grupo(k)
+                        self.conferencia=saved['conferencia']; self.metricas=saved['metricas']
+                        self.atual.set(saved['atual']); self.estado.set(saved['estado']); self.progresso['value']=saved['progresso']
+                        self.rel_frame.grid_remove()
+                        for widget in self._rel_originais: widget.grid()
+                        anchor=self._rel_sidebar[-1][0].master.winfo_children()[-1]
+                        for widget,opts in self._rel_sidebar:
+                            opts.pop('in',None); widget.pack(before=anchor,**opts)
+                        if self._rel_pasta_label:self._rel_pasta_label.configure(text='PDFs para juntada')
+                    self.definir_executando(False)
+                    self.abas.select(0)
+                finally: self._rel_mudando=False
+                return
+            if self._rel_modo:
+                self.rel_entrada=self.planilha.get(); self.rel_destino=self.pasta.get()
+                self.rel_dados=[]; self.rel_plano=[]; self.rel_historicos=[]; self.rel_falhas.clear()
+                self.rel_renderizar(); self.definir_executando(False)
+                return
+            return super().atualizar_opcoes()
+
+        def validar_acoes_disponiveis(self):
+            if self._rel_pronto and self._rel_modo:
+                if any(self.sisbajud_vars[k].get() for k in ('minutar','desdobrar')):
+                    raise ValueError('Selecione somente Verificar relacionamento. As demais rotinas Sisbajud permanecem em preparação.')
+                return
+            return super().validar_acoes_disponiveis()
+
+        def definir_executando(self, ativo):
+            super().definir_executando(ativo)
+            if self._rel_pronto and self._rel_modo:
+                idle=not ativo and not self.rel_operando
+                if self.rel_operando:
+                    for widget in self.controles:widget.configure(state='disabled')
+                for widget in (self.entrada_pasta,self.botao_pasta,self.rel_abrir,self.rel_verificar):widget.configure(state='normal' if idle else 'disabled')
+                self.rel_combo.configure(state='readonly' if idle else 'disabled')
+                for widget in (self.btn_lote,self.btn_individual):widget.configure(state='normal' if idle and self.rel_dados else 'disabled')
+                self.atualizar_botao_retomar()
+
+        def atualizar_botao_retomar(self):
+            if not self._rel_pronto or not self._rel_modo:return super().atualizar_botao_retomar()
+            statuses={r['processo']:r['resultado'] for r in self.rel_dados}
+            idle=not self.executando and not self.rel_operando
+            self.btn_retomar.configure(state='normal' if idle and any(statuses.get(p) not in SUCESSOS for p in self.rel_plano) else 'disabled')
+            self.btn_retomar_erros.configure(state='normal' if idle and self.rel_falhas else 'disabled')
+
+        def atualizar_visual_periodicamente(self):
+            if not self._rel_pronto or not self._rel_modo:return super().atualizar_visual_periodicamente()
+            for name in ('badges_status','caixas_visuais'):
+                for widget in getattr(self,name,{}).values():
+                    if hasattr(widget,'place_forget'): widget.place_forget()
+            self.percentual_visual.set(f'{float(self.progresso["value"]):.0f}%')
+            self.root.after(180,self.atualizar_visual_periodicamente)
+
+        def conferir(self):
+            if not self._rel_pronto or not self._rel_modo:return super().conferir()
+            if self.executando or self.rel_operando:return
+            try:
+                self.validar_acoes_disponiveis()
+                _,planilhas,_=self.rel_backend()
+                self.rel_dados=planilhas.ler_planilha(self.planilha.get())
+                self.rel_entrada=self.planilha.get(); self.rel_destino=self.pasta.get()
+                self.rel_plano=[];self.rel_falhas.clear();self.rel_historicos=[]
+                self.rel_metricas=api['MetricasExecucao']();self.metricas=self.rel_metricas
+                self.rel_renderizar(); self.definir_executando(False)
+                self.estado.set('Planilha conferida. Verifique a conexão e inicie a consulta.')
+            except Exception as exc:messages.showerror('Relacionamento',str(exc),parent=self.root)
+
+        def selecionar(self, variavel, diretorio):
+            if not self._rel_pronto or not self._rel_modo:return super().selecionar(variavel,diretorio)
+            caminho=dialogs.askdirectory(parent=self.root) if diretorio else dialogs.askopenfilename(parent=self.root,filetypes=[('Excel ou CSV','*.xlsx *.csv')])
+            if caminho:variavel.set(caminho)
+
+        def rel_navegador(self, abrir=False):
+            if self.executando or self.rel_operando:return
+            self.rel_operando=True;self.definir_executando(False)
+            endpoint=f'http://127.0.0.1:{self.rel_porta}'
+            def trabalho():
+                try:
+                    nav,_,_=self.rel_backend()
+                    if abrir:
+                        info=nav.abrir_navegador(endpoint,self.rel_config_dir/'perfil_navegador')
+                        self.rel_fila.put(('mensagem',info))
+                    else:self.rel_fila.put(('abas',nav.listar_abas(endpoint)))
+                except Exception as exc:self.rel_fila.put(('mensagem',str(exc)))
+                finally:self.rel_fila.put(('livre',None))
+            threading.Thread(target=trabalho,daemon=True).start()
+
+        def iniciar(self,lote,retomar=False):
+            if not self._rel_pronto or not self._rel_modo:return super().iniciar(lote,retomar)
+            if self.executando or self.rel_operando:return
+            try:
+                self.validar_acoes_disponiveis()
+                _,_,servico=self.rel_backend()
+                if not self.rel_dados:raise ValueError('Confira a planilha antes de iniciar.')
+                if not self.pasta.get().strip():raise ValueError('Escolha a pasta de resultados e certidões.')
+                pasta=Path(self.pasta.get()).resolve();pasta.mkdir(parents=True,exist_ok=True)
+                indices=set(self.rel_tabela.selection())
+                statuses={r['processo']:r['resultado'] for r in self.rel_dados}
+                if retomar=='erros':processos=set(self.rel_falhas)
+                elif retomar:processos={p for p in self.rel_plano if statuses.get(p) not in SUCESSOS}
+                else:processos={r['processo'] for r in self.rel_dados if lote or str(r['linha']) in indices}
+                if not processos:raise ValueError('Nenhum processo nessa seleção.')
+                indice=self.rel_combo.current()
+                if not 0<=indice<len(self.rel_abas):raise ValueError('Clique em Verificar conexão e escolha a aba de Minutas Pendentes.')
+                identificador=self.rel_abas[indice]['id']
+                if not retomar:
+                    self.rel_plano=list(dict.fromkeys(r['processo'] for r in self.rel_dados if r['processo'] in processos))
+                    self.rel_falhas.clear()
+                # Reimporta os sucessos sem consultar; mantém PDFs e resultado consolidado.
+                selecionados=processos|{p for p in self.rel_plano if statuses.get(p) in SUCESSOS} if retomar else processos
+                self.rel_config_dir.mkdir(parents=True,exist_ok=True)
+                (self.rel_config_dir/'preferencias.json').write_text(json.dumps({'pasta':str(pasta),'porta':self.rel_porta},ensure_ascii=False),encoding='utf-8')
+                dados=copy.deepcopy(self.rel_dados);historicos=tuple(self.rel_historicos) if retomar else ()
+            except Exception as exc:messages.showerror('Preparação',str(exc),parent=self.root);return
+            self.parar.clear();self.retomando=bool(retomar);self.definir_executando(True);self.retomando=False
+            self.estado.set('Consultando relacionamento no Sisbajud...')
+            def trabalho():
+                retorno=None
+                try:
+                    retorno=servico.executar_sessao(f'http://127.0.0.1:{self.rel_porta}',identificador,dados,pasta,processos=selecionados,historicos=historicos,cancelar=self.parar.is_set,evento=lambda t,d:self.rel_fila.put((t,d)))
+                except Exception as exc:self.rel_fila.put(('mensagem','Erro de execução: '+str(exc)))
+                finally:self.rel_fila.put(('fim',(retorno,time.monotonic())))
+            threading.Thread(target=trabalho,daemon=True).start()
+
+        def rel_renderizar(self):
+            existentes=set(self.rel_tabela.get_children())
+            selecionados=set(self.rel_tabela.selection())
+            for r in self.rel_dados:
+                iid=str(r['linha']);status=r['resultado'];sucesso=status in SUCESSOS
+                texto=('Concluído: certidão salva' if status=='SEM RELACIONAMENTO' else f'Concluído: {r.get("quantidade", "")} relacionamento(s)' if sucesso else r.get('detalhe','') or 'Pronto para consultar')
+                values=(r['processo'],r.get('documento_original',r['documento']),status,texto)
+                opts=dict(text='☑' if iid in selecionados else '☐',values=values,tags=('sucesso' if sucesso else 'erro' if status!='PENDENTE' else 'pendente',))
+                if iid in existentes:self.rel_tabela.item(iid,**opts)
+                else:self.rel_tabela.insert('','end',iid=iid,**opts)
+            ids={str(r['linha']) for r in self.rel_dados}
+            for iid in existentes-ids:self.rel_tabela.delete(iid)
+            unicos={r['processo']:r for r in self.rel_dados}
+            com=sum(r['resultado']=='COM RELACIONAMENTO' for r in unicos.values());sem=sum(r['resultado']=='SEM RELACIONAMENTO' for r in unicos.values())
+            self.rel_resumo.set(f'{len(unicos)} processos   |   {len(unicos)} válidos   |   {com} com   |   {sem} sem relacionamento')
+            if self.rel_plano:
+                prontos=sum(unicos[p]['resultado'] in SUCESSOS for p in self.rel_plano if p in unicos)
+                self.progresso['value']=100*prontos/len(self.rel_plano)
+                self.atual.set(f'{prontos}/{len(self.rel_plano)} processos concluídos')
+
+        def rel_clique(self,event):
+            if self.executando:return 'break'
+            if self.rel_tabela.identify_column(event.x)=='#0':
+                iid=self.rel_tabela.identify_row(event.y)
+                if iid:
+                    if iid in self.rel_tabela.selection():self.rel_tabela.selection_remove(iid)
+                    else:self.rel_tabela.selection_add(iid)
+                    self.rel_renderizar();return 'break'
+            self.root.after_idle(self.rel_renderizar)
+
+        def rel_marcar_todos(self):
+            if not self.executando:
+                ids=self.rel_tabela.get_children()
+                if len(self.rel_tabela.selection())==len(ids):self.rel_tabela.selection_remove(ids)
+                else:self.rel_tabela.selection_set(ids)
+                self.rel_renderizar()
+            return 'break'
+
+        def rel_detalhe(self,event=None):
+            ids=set(self.rel_tabela.selection())
+            texto='\n\n'.join(r['processo']+': '+str(r.get('detalhe','')) for r in self.rel_dados if str(r['linha']) in ids)
+            if texto:messages.showinfo('Detalhamento',texto,parent=self.root)
+
+        def excluir_selecionados(self):
+            if not self._rel_pronto or not self._rel_modo:return super().excluir_selecionados()
+            if self.executando:return
+            ids=set(self.rel_tabela.selection())
+            self.rel_dados=[r for r in self.rel_dados if str(r['linha']) not in ids]
+            existentes={r['processo'] for r in self.rel_dados}
+            self.rel_plano=[p for p in self.rel_plano if p in existentes];self.rel_falhas.intersection_update(existentes)
+            self.rel_renderizar();self.definir_executando(False)
+
+        def rel_poll(self):
+            try:
+                while True:
+                    tipo,dados=self.rel_fila.get_nowait()
+                    if tipo=='log':self.evento('log',str(dados))
+                    elif tipo=='mensagem':self.estado.set(str(dados));self.evento('log',str(dados))
+                    elif tipo=='pasta':
+                        self.rel_pasta_atual=str(dados);self.rel_execucao.set('Execução atual: '+Path(dados).name)
+                        historico=str(Path(dados)/'RESULTADO_GERAL.csv')
+                        if historico not in self.rel_historicos:self.rel_historicos.append(historico)
+                    elif tipo=='linhas':
+                        self.rel_dados=dados
+                        for r in dados:
+                            p,status=r['processo'],r['resultado']
+                            if p not in self.rel_plano:continue
+                            if status in SUCESSOS:
+                                self.rel_falhas.discard(p);prefix='Concluído'
+                            elif status.startswith('ERRO') or status=='LIMITE DE REQUISICOES':
+                                self.rel_falhas.add(p);prefix='Erro'
+                            else:continue
+                            self.metricas.registrar('linha',(p,prefix),time.monotonic())
+                        self.rel_renderizar()
+                    elif tipo=='abas':
+                        self.rel_abas=dados;self.rel_combo['values']=[f'{v["titulo"]} — {v["url"]}' for v in dados]
+                        if len(dados)==1:self.rel_combo.current(0)
+                        else:self.rel_aba.set('')
+                        self.rel_conexao.set('Conectado' if dados else 'Faça login e abra Minutas Pendentes')
+                    elif tipo=='livre':self.rel_operando=False;self.definir_executando(False)
+                    elif tipo=='fim':
+                        retorno,instante=dados;self.metricas.encerrar(instante);self.definir_executando(False)
+                        self.estado.set('Consulta finalizada: '+str(retorno['motivo']) if retorno else 'Consulta interrompida. Consulte o Histórico e retome o lote.')
+                        self.root.deiconify()
+            except queue.Empty:pass
+            self.root.after(100,self.rel_poll)
+
+        def exportar_relatorio(self):
+            if not self._rel_pronto or not self._rel_modo:return super().exportar_relatorio()
+            if self.executando or not self.rel_dados:return
+            caminho=dialogs.asksaveasfilename(parent=self.root,defaultextension='.xlsx',initialfile='resultado_relacionamento.xlsx',filetypes=[('Excel','*.xlsx')])
+            if caminho:
+                try:
+                    if Path(caminho).resolve()==Path(self.planilha.get()).resolve():raise ValueError('Escolha outro arquivo para preservar a entrada.')
+                    self.rel_backend()[1].exportar_excel(caminho,self.rel_dados)
+                    self.estado.set('Relatório exportado.')
+                except Exception as exc:messages.showerror('Exportação',str(exc),parent=self.root)
+
+        def rel_modelo(self):
+            if self.executando:return
+            caminho=dialogs.asksaveasfilename(parent=self.root,defaultextension='.xlsx',initialfile='modelo_relacionamento.xlsx')
+            if caminho:
+                try:
+                    if self.planilha.get() and Path(caminho).resolve()==Path(self.planilha.get()).resolve():raise ValueError('Escolha outro arquivo para preservar a entrada.')
+                    self.rel_backend()[1].modelo_excel(caminho)
+                except Exception as exc:messages.showerror('Modelo Excel',str(exc),parent=self.root)
+
+        def rel_abrir_resultados(self):
+            if self.rel_pasta_atual:
+                if os.name=='nt':os.startfile(self.rel_pasta_atual)
+                else:self.estado.set('Resultados: '+self.rel_pasta_atual)
+
+        def calibrar(self):
+            if self._rel_pronto and self._rel_modo:
+                messages.showinfo('Relacionamento','Esta rotina não precisa calibrar imagens. Use Abrir navegador, faça login e clique em Verificar conexão.',parent=self.root)
+                return
+            return super().calibrar()
+
+    return AplicativoComRelacionamento
