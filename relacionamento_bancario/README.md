@@ -1,0 +1,73 @@
+# Verificar relacionamento bancário — avulso 0.1.0
+
+Primeira versão para teste, adaptada do `sisbajud_core (1).py` enviado pelo usuário. Fica separada do integrado 1.3.33; os motores do programa principal não foram alterados.
+
+## Primeiro teste no Windows
+
+1. Baixe o pacote avulso ou o repositório completo, extraia o ZIP e abra a pasta `relacionamento_bancario`.
+2. Execute **instalar_bibliotecas.bat** uma vez. É necessário Python instalado. As dependências ficam numa `.venv` própria, sem modificar as bibliotecas do robô principal. Não é preciso executar `playwright install`: o programa utiliza o Edge ou Chrome instalado.
+3. Abra **iniciar_relacionamento.bat**.
+4. Clique em **Abrir navegador**. Na primeira utilização, faça o login no Sisbajud nesse navegador e deixe a página **Minutas Pendentes** aberta.
+5. Clique em **Verificar navegador**. Se houver mais de uma aba elegível, selecione a correta na lista.
+6. Carregue o Excel, escolha a pasta dos resultados, selecione um processo na tabela e clique em **Executar selecionados**. Depois de validar, use **Iniciar lote** para consultar todos.
+
+O navegador aberto pelo programa usa um perfil próprio, que mantém sua sessão entre as execuções. Um Edge/Chrome aberto normalmente, mesmo já autenticado, não pode ser conectado automaticamente pelo Playwright sem a conexão local habilitada. Por isso, no primeiro uso entre no Sisbajud pela janela aberta pelo botão do robô. O login é feito por você no próprio navegador, e a sessão fica nesse perfil local. O navegador permanece aberto ao terminar ou ao fechar a interface.
+
+Se você já usa um navegador preparado para conexão local, pode informar sua porta em **Conexão**. O padrão é 9223, somente no próprio computador.
+
+## Planilha de entrada
+
+Use `.xlsx` (ou `.csv`), com duas colunas:
+
+| Número do Processo | Documento |
+|---|---|
+| Número CNJ completo | CPF completo ou CNPJ completo do executado |
+
+**Processo e Documento devem ser células de Texto**, para preservar os 20 dígitos do processo e zeros à esquerda. O botão **Modelo Excel** cria uma planilha com as células já formatadas como Texto. `Processo`, `Número do Processo`, `CPF`, `CNPJ`, `CPF/CNPJ`, `CPF/CNPJ do executado` e `Documento do executado` são reconhecidos como alternativas dos cabeçalhos.
+
+O CPF é consultado integralmente; o CNPJ completo da planilha é consultado pela raiz de oito dígitos. A saída conserva o documento original informado. A planilha de entrada não é modificada.
+
+Linhas repetidas do mesmo processo/documento são consultadas uma vez e recebem o mesmo resultado. Um processo com documentos diferentes continua marcado como **MULTIPLOS_EXECUTADOS**, sem consulta automática: essa é a regra do motor recebido. Selecionar só uma das linhas não contorna essa regra.
+
+## Fluxo executado
+
+- Minutas Pendentes → Nova. Se houver o aviso específico de ordens sem desdobramento após cinco dias, responde Não e confirma o fechamento.
+- Preenche o documento, confere os dígitos e adiciona o executado à minuta de consulta.
+- Lê a quantidade de relacionamentos. Maior que zero: COM RELACIONAMENTO.
+- Quantidade zero: Ações → Gerar Certidão de Impossibilidade de Protocolo → nova aba PDF. Captura os bytes do PDF diretamente pelo navegador, confere o tipo, o título e a correspondência com CPF/raiz do CNPJ.
+- Retira o executado da minuta temporária, salva a certidão com o número completo do processo e só então registra SEM RELACIONAMENTO.
+- Confirma a minuta vazia antes da próxima consulta. Não salva nem protocola ordens judiciais.
+
+Se a aba estiver na tela de cadastro ao iniciar outra rodada, o programa só volta às Minutas Pendentes quando confirmar tabela e campo vazios. Dados já presentes não são excluídos para liberar o início do lote.
+
+## Onde ficam os resultados
+
+Dentro da pasta escolhida, cada execução cria `Execucao_001`, `Execucao_002` e assim por diante:
+
+- **RESULTADO.xlsx**: primeira aba com **Número do Processo | Documento | Resultado**. A terceira coluna recebe COM RELACIONAMENTO ou SEM RELACIONAMENTO. Casos não concluídos ficam PENDENTE ou com o motivo de erro/conferência; nunca são convertidos em negativos.
+- **Aba Detalhes** do Excel: linha de origem, quantidade, motivo técnico/caminho do PDF e horário.
+- **Número completo do processo.pdf**: certidão validada dos casos sem relacionamento.
+- **RESULTADO_GERAL.csv**: relatório técnico usado na retomada, incluindo documento e caminho das certidões.
+- **SEM_RELACIONAMENTO.csv**: relação dos negativos concluídos.
+- **Processos_pendentes.csv**: processos elegíveis ainda não concluídos.
+- **ENTRADA_CONSULTADA.xlsx**: cópia de trabalho da seleção consultada.
+
+O Excel é atualizado após os resultados. **Exportar Excel** permite salvar outra cópia. **Abrir resultados** abre a pasta da execução mais recente. Em uma execução apenas dos selecionados, o Excel conserva também as demais linhas da entrada; as não consultadas continuam pendentes ou conservam resultados obtidos nessa mesma sessão.
+
+## Parada, erros e retomada
+
+**Parar** solicita interrupção cooperativa: algumas operações do site precisam terminar ou atingir seu prazo antes de o motor parar. O navegador fica aberto.
+
+Falhas de cadastro/RFB, documento truncado, retorno inesperado, PDF incorreto e erros de consulta não viram SEM RELACIONAMENTO. Erros recuperáveis usam a nova minuta vazia para seguir para o próximo processo. Limite de requisições ou recuperação não confirmada interrompem o lote.
+
+**Retomar pendentes** consulta os casos ainda não concluídos na lista atual, em outra pasta de execução. Depois de fechar/reabrir o programa, carregue a entrada e selecione os **Históricos (opcional)**: relatórios RESULTADO_GERAL.csv do mesmo lote, conferidos por você. O motor aproveita sucessos anteriores, valida/copia suas certidões para a pasta nova e consulta o restante. Novos relatórios também conferem se o documento corresponde ao da entrada. O suporte aos relatórios antigos do motor recebido foi mantido; use-os somente quando tiver conferido que pertencem ao mesmo lote/documentos.
+
+## Origem e verificação
+
+O arquivo recebido está preservado, sem alterações, em `original/sisbajud_core_recebido.py`. SHA256: `0faf1a72c483acab121e290efcecfc4cd22803d595249a96286bad9210b38239`.
+
+A adaptação conserva o fluxo de consulta/certidão e acrescenta a interface, Excel, conexão local ao navegador e relatórios. No core foram ajustados aliases de cabeçalho, callback de resultados, documento no relatório para retomada, cancelamento cooperativo e fechamento do arquivo na conferência do PDF.
+
+Passaram **17 testes automatizados**, com Chromium e páginas simuladas, além do teste da interface com Tk real no Linux e no Windows emulado. Foram verificados: CPF/CNPJ com zeros, raiz, classificação, PDF válido, certidão de outro documento recusada, Excel, múltiplos executados, retomada, cancelamento, RFB, limite de consultas e conexão/desconexão sem fechar o navegador. **Ainda falta o teste na sua sessão real do Sisbajud.**
+
+Testes de desenvolvimento: `python -m unittest discover -s tests -v`. Os testes de navegador usam `/usr/bin/chromium` num ambiente Linux e interceptam as requisições do site. Teste gráfico: `python tests/test_interface.py`, com display disponível.
