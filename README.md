@@ -1,4 +1,14 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.30
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.31
+
+## Correção 1.3.31 — Pendências e Prazos (09/12/2026, aguardando teste do usuário)
+
+Corrige limites do reconhecimento 1.3.30: o título do diálogo pode estar em uma barra interna pequena, em vez de ocupar a janela inteira, e o Enter pode não fechar o modal. O robô passa a identificar o contêiner da barra, confirmar o vínculo com o SAJ ativo e conferir o foco antes de usar Enter. Se necessário, reaproveita a imagem `pendencias` já existente para reconhecer a legenda desenhada.
+
+Se o Enter não fechar, usa somente o botão **Fechar** identificado dentro do diálogo e confirma seu desaparecimento. Se o foco estiver fora do modal ou Confirmar estiver habilitado, vai diretamente ao Fechar confirmado. Não seleciona caixas, não aciona Confirmar e não registra encerramento de pendência. Continua respeitando a opção Encerrar pendência quando ela está selecionada. Aceita as variantes do título com e sem a conjunção “e”.
+
+Atualize **`robosisbajud_integrado_5func_v1.PY` e `robo_sisbajud_v9.py` juntos**. Mantenha o motor de observação da 1.3.30, suas imagens e calibrações. Não há nova dependência nem nova imagem obrigatória. As alterações de Observação e SEM RELACIONAMENTO → 938 foram preservadas.
+
+Verificação: **38 scripts locais e 2 scripts no Windows emulado passaram**. O teste Win32 reproduziu legenda em barra interna de 32 pixels e Enter ignorado, confirmando o acionamento de Fechar sem Confirmar ou caixas. Continua pendente testar no SAJ real. Veja [docs/VALIDACAO_1_3_31.md](docs/VALIDACAO_1_3_31.md).
 
 ## Atualização 1.3.30 — 09/12/2026 (aguardando teste do usuário)
 

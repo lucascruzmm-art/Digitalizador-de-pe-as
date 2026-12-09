@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.30",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.31",
   "data": "2026-12-09",
-  "revisao": "pendencias_tardias_juntada_coluna_observacao_e_sem_relacionamento_938",
-  "situacao": "1_3_30_testes_locais_e_windows_emulado_passaram_pendente_usuario",
+  "revisao": "dialogo_pendencias_barra_interna_foco_e_botao_fechar",
+  "situacao": "1_3_31_testes_locais_e_win32_emulado_passaram_pendente_usuario",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -205,6 +205,14 @@
     "sem_relacionamento_codigo": "938",
     "testes_locais": 37,
     "testes_windows_emulado": 4,
+    "validado_no_saj_real": false
+  },
+  "alteracoes_1_3_31": {
+    "reconhecimento": "legenda nativa ou imagem existente; contêiner de barra interna",
+    "fechamento": "Enter com foco no diálogo; Fechar se Enter ignorado, foco externo ou Confirmar habilitado",
+    "sem_encerrar_pendencias": true,
+    "testes_locais": 38,
+    "testes_windows_emulado": 2,
     "validado_no_saj_real": false
   }
 }

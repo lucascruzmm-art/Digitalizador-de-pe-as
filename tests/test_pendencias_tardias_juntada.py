@@ -12,9 +12,9 @@ def caso(titulo='Pendências e Prazos do Processo',saj=True,duplicado=False):
     x._dispensar_pendencias=True;x._ultima_busca_dialogo_pendencias=-1
     x._limite_recuperacao=None;x.monitorar_pendencias=False;x.verificando_pendencia=False
     x.registro_corrente={'processo':'1506296-66.2022.8.26.0090'};x.acoes_integradas=('juntada',)
-    x.log=Mock();x.aguardar=Mock();x.pg.press.side_effect=lambda k:aberto.update({10:False})
+    x.foco_da_janela=Mock(return_value=10);x.log=Mock();x.aguardar=Mock();x.localizar=Mock(return_value=None);x.pg.press.side_effect=lambda k:aberto.update({10:False})
     nomes={10:titulo,20:titulo,1:'Sistema de Automação da Justiça - Primeiro Grau' if saj else 'Outro aplicativo'}
-    gui=NS(GetForegroundWindow=lambda:10,IsWindowVisible=lambda h:aberto.get(h,True),
+    gui=NS(GetGUIThreadInfo=lambda thread:{'hwndFocus':10},GetForegroundWindow=lambda:10,IsWindowVisible=lambda h:aberto.get(h,True),
         GetWindowText=lambda h:nomes[h],GetWindow=lambda h,n:1 if h==10 else 0,GetParent=lambda h:0,
         EnumChildWindows=lambda h,func,extra:func(20,None) if duplicado else None,
         GetWindowRect=lambda h:(100,100,600,400),IsWindowEnabled=lambda h:True,

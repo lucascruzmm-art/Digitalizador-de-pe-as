@@ -1035,7 +1035,7 @@ class Motor:
 
     def fechar_dialogo_pendencias_sem_encerrar(self):
         """Dispensa somente o diálogo conhecido do SAJ, inclusive se abrir tarde."""
-        if not getattr(self, '_dispensar_pendencias', False) or getattr(self, '_fechando_dialogo_pendencias', False):
+        if not getattr(self, '_dispensar_pendencias', False) or getattr(self, '_fechando_dialogo_pendencias', False) or getattr(self, '_buscando_dialogo_pendencias', False):
             return False
         agora = time.monotonic()
         if agora - getattr(self, '_ultima_busca_dialogo_pendencias', -1) < .5:
@@ -1060,14 +1060,45 @@ class Motor:
         if not saj:
             return False
         candidatos = []
+        def adicionar_dialogo(hwnd):
+            # No SAJ, a legenda pode ser uma barra interna de apenas 32 pixels.
+            # Subir até o contêiner, sem confundi-lo com a janela principal do SAJ.
+            atual = hwnd
+            for _ in range(5):
+                if not atual or win32process.GetWindowThreadProcessId(atual)[1] != pid:
+                    break
+                if atual == ativo and not re.fullmatch(r'PENDENCIAS(?: E)? PRAZOS(?: DO PROCESSO)?', normalizar(win32gui.GetWindowText(atual))):
+                    # Um modal com legenda vazia pode ser a janela ativa, mas
+                    # a própria janela principal reconhecida como SAJ não é o diálogo.
+                    titulo_atual = normalizar(win32gui.GetWindowText(atual))
+                    if any(t in titulo_atual for t in ('SISTEMA DE AUTOMACAO DA JUSTICA', 'DIGITALIZACAO DE PECAS', 'FLUXO DE TRABALHO')) or titulo_atual.startswith('SAJ '):
+                        break
+                e,t,d,b = win32gui.GetWindowRect(atual)
+                if d-e >= 200 and b-t >= 100:
+                    if win32gui.IsWindowVisible(atual) and win32gui.IsWindowEnabled(atual):
+                        candidatos.append(atual)
+                    break
+                pai = win32gui.GetParent(atual)
+                if not pai or pai == atual:
+                    break
+                atual = pai
         def examinar(hwnd, extra):
             if (win32gui.IsWindowVisible(hwnd) and win32process.GetWindowThreadProcessId(hwnd)[1] == pid
-                    and re.fullmatch(r'PENDENCIAS E PRAZOS(?: DO PROCESSO)?', normalizar(win32gui.GetWindowText(hwnd)))):
-                e,t,d,b = win32gui.GetWindowRect(hwnd)
-                if d-e >= 200 and b-t >= 100 and win32gui.IsWindowEnabled(hwnd):
-                    candidatos.append(hwnd)
+                    and re.fullmatch(r'PENDENCIAS(?: E)? PRAZOS(?: DO PROCESSO)?', normalizar(win32gui.GetWindowText(hwnd)))):
+                adicionar_dialogo(hwnd)
         examinar(ativo, None)
         win32gui.EnumChildWindows(ativo, examinar, None)
+        if not candidatos:
+            # Reaproveita a imagem já calibrada quando a legenda é desenhada,
+            # sem texto nativo. O contêiner e o foco continuam sendo conferidos.
+            self._buscando_dialogo_pendencias = True
+            try:
+                rotulo = self.localizar('pendencias', tempo=0, opcional=True)
+            finally:
+                self._buscando_dialogo_pendencias = False
+            if rotulo is not None:
+                ponto = (int(rotulo.left+rotulo.width//2), int(rotulo.top+rotulo.height//2))
+                adicionar_dialogo(win32gui.WindowFromPoint(ponto))
         candidatos = list(set(candidatos))
         if len(candidatos) != 1:
             return False
@@ -1078,17 +1109,91 @@ class Motor:
             return False
         self._fechando_dialogo_pendencias = True
         try:
-            self.log('Encerrar pendências desmarcado: Enter para fechar Pendências e Prazos, sem encerrar pendências.')
-            self.pg.press('enter')
-            limite = time.monotonic() + 10
+            self.verificar()
+            foco = self.foco_da_janela(ativo)
+            if win32gui.GetForegroundWindow() != ativo:
+                raise RuntimeError('A janela ativa mudou antes de enviar Enter; nenhuma tecla enviada.')
+            confirmacao_habilitada = []
+            def conferir_confirmacao(hwnd, extra):
+                if (win32gui.IsWindowVisible(hwnd) and win32gui.IsWindowEnabled(hwnd)
+                        and normalizar(win32gui.GetWindowText(hwnd)).replace('&', '').strip() == 'CONFIRMAR'):
+                    confirmacao_habilitada.append(hwnd)
+            win32gui.EnumChildWindows(dialogo, conferir_confirmacao, None)
+            pode_enter = (foco == dialogo or (foco and win32gui.IsChild(dialogo, foco))) and not confirmacao_habilitada
+            if pode_enter:
+                self.log('Encerrar pendências desmarcado: Enter no diálogo Pendências e Prazos, sem encerrar pendências.')
+                self.pg.press('enter')
+            else:
+                self.log('Enter dispensado pelo foco ou Confirmar habilitado: usar somente o botão Fechar confirmado.')
+                if not self.clicar_fechar_dialogo_pendencias(dialogo, ativo, pid):
+                    raise RuntimeError('Diálogo de pendências sem foco e botão Fechar não confirmado; Enter não enviado.')
+            inicio = time.monotonic()
+            limite = inicio + 10
+            tentou_fechar = not pode_enter
             while win32gui.IsWindow(dialogo) and win32gui.IsWindowVisible(dialogo):
                 self.verificar()
+                if not tentou_fechar and time.monotonic() - inicio >= 1:
+                    tentou_fechar = True
+                    self.clicar_fechar_dialogo_pendencias(dialogo, ativo, pid)
                 if time.monotonic() >= limite:
-                    raise RuntimeError('Janela de Pendências e Prazos permaneceu aberta após Enter.')
+                    raise RuntimeError('Janela de Pendências e Prazos permaneceu aberta após Enter e tentativa de Fechar.')
                 self.aguardar(.1)
             return True
         finally:
             self._fechando_dialogo_pendencias = False
+
+    def foco_da_janela(self, ativo):
+        # GetGUIThreadInfo não é exposto por todas as versões do pywin32.
+        import ctypes
+        from ctypes import wintypes
+        import win32process
+        class GUITHREADINFO(ctypes.Structure):
+            _fields_ = [('cbSize', wintypes.DWORD), ('flags', wintypes.DWORD),
+                        ('hwndActive', wintypes.HWND), ('hwndFocus', wintypes.HWND),
+                        ('hwndCapture', wintypes.HWND), ('hwndMenuOwner', wintypes.HWND),
+                        ('hwndMoveSize', wintypes.HWND), ('hwndCaret', wintypes.HWND),
+                        ('rcCaret', wintypes.RECT)]
+        info = GUITHREADINFO()
+        info.cbSize = ctypes.sizeof(info)
+        ler_foco = ctypes.windll.user32.GetGUIThreadInfo
+        ler_foco.argtypes = [wintypes.DWORD, ctypes.POINTER(GUITHREADINFO)]
+        ler_foco.restype = wintypes.BOOL
+        if not ler_foco(win32process.GetWindowThreadProcessId(ativo)[0], ctypes.byref(info)):
+            raise RuntimeError('Não foi possível confirmar o foco do diálogo; nenhuma tecla enviada.')
+        return int(info.hwndFocus or 0)
+
+    def clicar_fechar_dialogo_pendencias(self, dialogo, ativo, pid):
+        """Recurso alternativo: só o botão Fechar do diálogo já reconhecido."""
+        import win32gui
+        import win32process
+        if win32gui.GetForegroundWindow() != ativo:
+            raise RuntimeError('A janela ativa mudou antes de fechar Pendências e Prazos.')
+        botoes = []
+        def examinar(hwnd, extra):
+            if (win32gui.IsWindowVisible(hwnd) and win32gui.IsWindowEnabled(hwnd)
+                    and win32process.GetWindowThreadProcessId(hwnd)[1] == pid
+                    and normalizar(win32gui.GetWindowText(hwnd)).replace('&', '').strip() == 'FECHAR'
+                    and win32gui.GetClassName(hwnd).upper().endswith(('BUTTON', 'BITBTN'))):
+                botoes.append(hwnd)
+        win32gui.EnumChildWindows(dialogo, examinar, None)
+        botoes = list(set(botoes))
+        if len(botoes) != 1:
+            self.log('Botão Fechar não confirmado como único no diálogo; nenhum clique alternativo enviado.')
+            return False
+        botao = botoes[0]
+        e,t,d,b = win32gui.GetWindowRect(botao)
+        ponto = ((e+d)//2, (t+b)//2)
+        sobre = win32gui.WindowFromPoint(ponto)
+        self.verificar()
+        if (win32gui.GetForegroundWindow() != ativo or not win32gui.IsWindow(dialogo)
+                or not win32gui.IsWindowVisible(dialogo) or not win32gui.IsChild(dialogo, botao)
+                or not win32gui.IsWindowVisible(botao) or not win32gui.IsWindowEnabled(botao)
+                or normalizar(win32gui.GetWindowText(botao)).replace('&', '').strip() != 'FECHAR'
+                or (sobre != botao and not win32gui.IsChild(botao, sobre))):
+            raise RuntimeError('Botão Fechar encoberto ou diálogo alterado; nenhum clique enviado.')
+        self.log('Clicar somente em Fechar no diálogo Pendências e Prazos, sem encerrar pendências.')
+        self.pg.click(*ponto)
+        return True
 
     def aguardar(self, segundos=INTERVALO):
         limite = time.monotonic() + segundos
