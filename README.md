@@ -1,4 +1,20 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.31
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.32
+
+## Correção 1.3.32 — ativar o título e dar Enter (09/12/2026)
+
+Aplica a sequência proposta pelo usuário para a janela de pendências durante a juntada com Encerrar pendência desmarcado:
+
+1. Localizar o título **Pendências e Prazos do Processo**.
+2. Clicar no título para ativar a janela.
+3. Enviar **Enter** uma vez e conferir que o título desapareceu.
+
+Essa tentativa por imagem vem antes da exigência anterior de foco interno/contêiner nativo. Reaproveita `pendencias.png` e `pend_titulo.png`, comparando preferencialmente a parte do texto claro da legenda. Isso permite barras com larguras diferentes sem alterar as imagens originais. Duas legendas distintas visíveis interrompem a ação. A verificação mantém o mesmo processo do SAJ e confirma que a janela ativa corresponde ao elemento clicado antes de Enter.
+
+Quando a legenda só é reconhecida pelo Windows, o recurso nativo também passa a clicar no título antes da conferência de foco. Se o primeiro Enter não fechar, tenta o Fechar já existente sem repetir Enter. Não marca caixas nem executa a função Encerrar pendência. Com essa função marcada, seu motor anterior permanece responsável pela janela.
+
+**Atualização:** substitua juntos `robosisbajud_integrado_5func_v1.PY` e `robo_sisbajud_v9.py`. Preserve o motor de observação da 1.3.30, as imagens e suas calibrações. Não foi criada nova imagem obrigatória nem adicionada biblioteca. Se o texto do título tiver aparência/escala diferente, a calibração existente do título continua sendo o local para ajustar o recorte.
+
+Passaram **39 scripts locais e 3 scripts no Windows emulado**. O teste dedicado criou um painel Win32 que só aceita Enter após receber o clique real na sua legenda, confirmando a ordem dos eventos. A comparação do recorte foi verificada separadamente com a imagem distribuída em uma barra mais estreita. Ainda aguarda teste na sessão real do usuário. Detalhes em [docs/VALIDACAO_1_3_32.md](docs/VALIDACAO_1_3_32.md).
 
 ## Correção 1.3.31 — Pendências e Prazos (09/12/2026, aguardando teste do usuário)
 

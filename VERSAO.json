@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.31",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.32",
   "data": "2026-12-09",
-  "revisao": "dialogo_pendencias_barra_interna_foco_e_botao_fechar",
-  "situacao": "1_3_31_testes_locais_e_win32_emulado_passaram_pendente_usuario",
+  "revisao": "ativar_titulo_pendencias_antes_de_enter",
+  "situacao": "1_3_32_testes_locais_e_windows_emulado_passaram_pendente_usuario",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -213,6 +213,18 @@
     "sem_encerrar_pendencias": true,
     "testes_locais": 38,
     "testes_windows_emulado": 2,
+    "validado_no_saj_real": false
+  },
+  "alteracoes_1_3_32": {
+    "solicitacao": "clicar no título Pendências e Prazos para ativar e dar Enter em seguida",
+    "fluxo": "imagem do título → clique → confirmação do SAJ ativo → Enter único → verificar desaparecimento",
+    "referencias_existentes": [
+      "pendencias",
+      "pend_titulo"
+    ],
+    "largura_da_barra": "busca pelo texto claro do recorte existente",
+    "testes_locais": 39,
+    "testes_windows_emulado": 3,
     "validado_no_saj_real": false
   }
 }

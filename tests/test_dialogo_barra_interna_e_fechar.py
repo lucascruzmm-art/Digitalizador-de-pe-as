@@ -23,35 +23,35 @@ def caso(titulo='Pendências e Prazos do Processo',foco=11,enter_fecha=False,fec
       IsWindow=lambda h:aberto[0] if h==10 else True,GetGUIThreadInfo=lambda thread:{'hwndFocus':foco},
       GetClassName=lambda h:'TButton' if h in (12,13) else 'TCheckBox' if h==14 else 'TPanel')
     x=object.__new__(m.MotorIntegrado);x.parar=threading.Event();x.pg=Mock();x.pg.FailSafeException=type('FailSafe',(Exception,),{})
-    x._dispensar_pendencias=True;x._ultima_busca_dialogo_pendencias=-1;x._limite_recuperacao=None
+    x.ativar_titulo_pendencias_e_enviar_enter=Mock(return_value=None);x._dispensar_pendencias=True;x._ultima_busca_dialogo_pendencias=-1;x._limite_recuperacao=None
     x.monitorar_pendencias=False;x.verificando_pendencia=False;x.acoes_integradas=('juntada',);x.registro_corrente={}
     x.foco_da_janela=Mock(return_value=foco);x.log=Mock();x.aguardar=Mock(side_effect=lambda t:clock.__setitem__(0,clock[0]+t))
     x.pg.press.side_effect=lambda k:aberto.__setitem__(0,False) if enter_fecha else None
-    x.pg.click.side_effect=lambda *p:aberto.__setitem__(0,False)
+    x.pg.click.side_effect=lambda *p:aberto.__setitem__(0,False) if p==(510,465) else None
     x.localizar=Mock(return_value=NS(left=300,top=200,width=300,height=32) if desenhado else None)
     mods={'win32gui':gui,'win32process':NS(GetWindowThreadProcessId=lambda h:(7,42 if h!=2 else 99))}
     return x,mods,clock
 for titulo in ('Pendências e Prazos do Processo','Pendências Prazos do Processo'):
     x,mods,clock=caso(titulo,enter_fecha=True)
     with patch.dict(sys.modules,mods),patch.object(m.principal.time,'monotonic',side_effect=lambda:clock[0]):x.verificar()
-    x.pg.press.assert_called_once_with('enter');x.pg.click.assert_not_called()
+    x.pg.press.assert_called_once_with('enter');x.pg.click.assert_called_once_with(550,216)
 x,mods,clock=caso()
 with patch.dict(sys.modules,mods),patch.object(m.principal.time,'monotonic',side_effect=lambda:clock[0]):x.verificar()
-x.pg.press.assert_called_once_with('enter');x.pg.click.assert_called_once_with(510,465);x.pg.hotkey.assert_not_called()
+x.pg.press.assert_called_once_with('enter');assert [c.args for c in x.pg.click.call_args_list]==[(550,216),(510,465)];x.pg.hotkey.assert_not_called()
 x,mods,clock=caso(foco=1)
 with patch.dict(sys.modules,mods),patch.object(m.principal.time,'monotonic',side_effect=lambda:clock[0]):x.verificar()
-x.pg.press.assert_not_called();x.pg.click.assert_called_once_with(510,465)
+x.pg.press.assert_not_called();assert [c.args for c in x.pg.click.call_args_list]==[(550,216),(510,465)]
 x,mods,clock=caso(desenhado=True,enter_fecha=True)
 with patch.dict(sys.modules,mods),patch.object(m.principal.time,'monotonic',side_effect=lambda:clock[0]):x.verificar()
 x.localizar.assert_called_once_with('pendencias',tempo=0,opcional=True);x.pg.press.assert_called_once_with('enter')
 x,mods,clock=caso(confirmar_habilitado=True)
 with patch.dict(sys.modules,mods),patch.object(m.principal.time,'monotonic',side_effect=lambda:clock[0]):x.verificar()
-x.pg.press.assert_not_called();x.pg.click.assert_called_once_with(510,465)
+x.pg.press.assert_not_called();assert [c.args for c in x.pg.click.call_args_list]==[(550,216),(510,465)]
 for kw in ({'foco':1,'fechar':False},{'foco':1,'encoberto':True}):
     x,mods,clock=caso(**kw)
     with patch.dict(sys.modules,mods),patch.object(m.principal.time,'monotonic',side_effect=lambda:clock[0]):
         try:x.verificar()
         except RuntimeError:pass
         else:raise AssertionError('Não pode clicar em Confirmar nem em botão encoberto')
-    x.pg.press.assert_not_called();x.pg.click.assert_not_called()
+    x.pg.press.assert_not_called();x.pg.click.assert_called_once_with(550,216)
 print('PASSOU: legenda em barra de 32 px, títulos com/sem e, Enter ignorado → só Fechar, foco externo sem Enter, legenda por imagem existente, Confirmar e botão encoberto bloqueados.')

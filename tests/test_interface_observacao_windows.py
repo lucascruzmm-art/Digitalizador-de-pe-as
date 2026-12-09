@@ -42,9 +42,14 @@ r=tk.Tk();r.title('Sistema de Automação da Justiça - Primeiro Grau');r.geomet
 d=tk.Toplevel(r);d.title('Pendências e Prazos do Processo');d.geometry('500x250+100+100');d.transient(r);d.attributes('-topmost',True)
 fechamentos=[]
 def fechar(e=None):fechamentos.append('enter');d.destroy()
+# Barra interna clicável como a captura do SAJ; a decoração NC do Tk/Wine
+# não representa a barra interna mostrada pelo usuário.
+legenda=tk.Label(d,text='Pendências e Prazos do Processo',bg='#333333',fg='white',anchor='w',padx=5,pady=8)
+legenda.pack(fill='x');legenda.bind('<Button-1>',lambda e:d.focus_force())
 d.bind('<Return>',fechar);d.focus_force();r.update()
 x=m.principal.Motor(threading.Event(),lambda *args:None);x._dispensar_pendencias=True
 x.aguardar=lambda segundos:(r.update(),time.sleep(min(segundos,.05)))
+x.localizar_titulo_pendencias_para_ativar=lambda:(legenda.winfo_rootx()+legenda.winfo_width()//2,legenda.winfo_rooty()+legenda.winfo_height()//2) if d.winfo_exists() else None
 try:
  x.verificar();r.update();assert fechamentos==['enter'],fechamentos
 finally:

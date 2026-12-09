@@ -1033,6 +1033,91 @@ class Motor:
             ) from exc
         self.fechar_dialogo_pendencias_sem_encerrar()
 
+    def localizar_titulo_pendencias_para_ativar(self):
+        """A largura da barra pode mudar; comparar só o texto claro já calibrado."""
+        import itertools
+        import pyscreeze
+        from PIL import ImageDraw
+        pontos = []
+        for chave in ('pendencias', 'pend_titulo'):
+            if not (IMAGENS / (chave + '.png')).is_file():
+                continue
+            referencia = carregar_referencia(chave).convert('RGB')
+            if referencia.width > 12 and referencia.height > 12:
+                interior = referencia.crop((3, 3, referencia.width-3, referencia.height-3))
+                mascara = interior.convert('L').point(lambda p: 255 if p > 175 else 0)
+                desenho = ImageDraw.Draw(mascara)
+                # Algumas referências incluem bordas cinza claras. Não tratar
+                # uma linha/coluna de fundo claro como parte das letras.
+                for y in range(mascara.height):
+                    if mascara.crop((0,y,mascara.width,y+1)).histogram()[255] > mascara.width*.6:
+                        desenho.line((0,y,mascara.width,y), fill=0)
+                for x in range(mascara.width):
+                    if mascara.crop((x,0,x+1,mascara.height)).histogram()[255] > mascara.height*.6:
+                        desenho.line((x,0,x,mascara.height), fill=0)
+                letras = mascara.getbbox()
+                if letras and letras[2]-letras[0] >= 60 and letras[3]-letras[1] >= 6:
+                    referencia = referencia.crop((max(0, letras[0]), max(0, letras[1]),
+                                                 min(referencia.width, letras[2]+6), min(referencia.height, letras[3]+6)))
+            try:
+                caixas = list(itertools.islice(self.pg.locateAllOnScreen(referencia, confidence=.92), 20))
+            except (self.pg.ImageNotFoundException, pyscreeze.ImageNotFoundException):
+                caixas = []
+            if len(caixas) >= 20:
+                raise RuntimeError('Muitas correspondências do título de pendências; confira o recorte da calibração.')
+            for caixa in caixas:
+                centro = (int(caixa.left+caixa.width//2), int(caixa.top+caixa.height//2))
+                if not any(abs(centro[0]-x) <= max(12, caixa.height) and abs(centro[1]-y) <= max(12, caixa.height) for x,y in pontos):
+                    pontos.append(centro)
+        if len(pontos) > 1:
+            raise RuntimeError('Mais de um título de Pendências e Prazos visível; nenhum clique enviado.')
+        return pontos[0] if pontos else None
+
+    def ativar_titulo_pendencias_e_enviar_enter(self, pid):
+        """Fluxo pedido: clicar na legenda, ativar a janela e só então Enter."""
+        import win32gui
+        import win32process
+        self._fechando_dialogo_pendencias = True
+        try:
+            self.verificar()
+            ponto = self.localizar_titulo_pendencias_para_ativar()
+            if ponto is None:
+                return None  # Usar reconhecimento nativo da versão anterior.
+            sobre = win32gui.WindowFromPoint(ponto)
+            if not sobre or win32process.GetWindowThreadProcessId(sobre)[1] != pid:
+                raise RuntimeError('Título de pendências encoberto por outro aplicativo; nenhum clique enviado.')
+            self.log('Pendências e Prazos: clicar no título para ativar a janela.')
+            self.pg.click(*ponto)
+            self.aguardar(.25)
+            self.verificar()
+            restante = self.localizar_titulo_pendencias_para_ativar()
+            if restante is None:
+                self.log('Pendências e Prazos: título desapareceu após a ativação; não enviar Enter.')
+                return True
+            ativo = win32gui.GetForegroundWindow()
+            sobre = win32gui.WindowFromPoint(restante)
+            if (not ativo or not sobre or win32process.GetWindowThreadProcessId(ativo)[1] != pid
+                    or win32process.GetWindowThreadProcessId(sobre)[1] != pid
+                    or win32gui.GetAncestor(ativo, 2) != win32gui.GetAncestor(sobre, 2)):
+                raise RuntimeError('A janela de pendências não ficou ativa após clicar no título; Enter não enviado.')
+            self.log('Pendências e Prazos: título ativado; enviar Enter uma vez.')
+            self.pg.press('enter')
+            self._enter_apos_ativar_titulo = True
+            limite = time.monotonic() + 2
+            while time.monotonic() < limite:
+                self.verificar()
+                self.aguardar(.15)
+                ativo = win32gui.GetForegroundWindow()
+                if not ativo or win32process.GetWindowThreadProcessId(ativo)[1] != pid:
+                    raise RuntimeError('Outro aplicativo ficou ativo durante a conferência do fechamento.')
+                if self.localizar_titulo_pendencias_para_ativar() is None:
+                    self.log('Pendências e Prazos fechada após clique no título e Enter.')
+                    return True
+            self.log('Título ativado e Enter enviado; tentar Fechar sem repetir Enter.')
+            return False
+        finally:
+            self._fechando_dialogo_pendencias = False
+
     def fechar_dialogo_pendencias_sem_encerrar(self):
         """Dispensa somente o diálogo conhecido do SAJ, inclusive se abrir tarde."""
         if not getattr(self, '_dispensar_pendencias', False) or getattr(self, '_fechando_dialogo_pendencias', False) or getattr(self, '_buscando_dialogo_pendencias', False):
@@ -1053,13 +1138,22 @@ class Motor:
             titulo = normalizar(win32gui.GetWindowText(dono))
             if titulo == normalizar(TITULO):
                 return False
-            if any(t in titulo for t in ('SISTEMA DE AUTOMACAO DA JUSTICA', 'DIGITALIZACAO DE PECAS', 'FLUXO DE TRABALHO')) or titulo.startswith('SAJ '):
+            if any(t in titulo for t in ('SISTEMA DE AUTOMACAO DA JUSTICA', 'DIGITALIZACAO DE PECAS', 'FLUXO DE TRABALHO')) or titulo.startswith('SAJ'):
                 saj = True
                 break
             dono = win32gui.GetWindow(dono, 4) or win32gui.GetParent(dono)
         if not saj:
             return False
+        self._enter_apos_ativar_titulo = False
+        ativado = self.ativar_titulo_pendencias_e_enviar_enter(pid)
+        if ativado is True:
+            return True
+        # O clique no título pode ter ativado o modal em lugar da janela principal.
+        ativo = win32gui.GetForegroundWindow()
+        if not ativo or win32process.GetWindowThreadProcessId(ativo)[1] != pid:
+            raise RuntimeError('A janela ativa mudou durante o fechamento de pendências.')
         candidatos = []
+        titulos_para_ativar = {}
         def adicionar_dialogo(hwnd):
             # No SAJ, a legenda pode ser uma barra interna de apenas 32 pixels.
             # Subir até o contêiner, sem confundi-lo com a janela principal do SAJ.
@@ -1071,12 +1165,13 @@ class Motor:
                     # Um modal com legenda vazia pode ser a janela ativa, mas
                     # a própria janela principal reconhecida como SAJ não é o diálogo.
                     titulo_atual = normalizar(win32gui.GetWindowText(atual))
-                    if any(t in titulo_atual for t in ('SISTEMA DE AUTOMACAO DA JUSTICA', 'DIGITALIZACAO DE PECAS', 'FLUXO DE TRABALHO')) or titulo_atual.startswith('SAJ '):
+                    if any(t in titulo_atual for t in ('SISTEMA DE AUTOMACAO DA JUSTICA', 'DIGITALIZACAO DE PECAS', 'FLUXO DE TRABALHO')) or titulo_atual.startswith('SAJ'):
                         break
                 e,t,d,b = win32gui.GetWindowRect(atual)
                 if d-e >= 200 and b-t >= 100:
                     if win32gui.IsWindowVisible(atual) and win32gui.IsWindowEnabled(atual):
                         candidatos.append(atual)
+                        return atual
                     break
                 pai = win32gui.GetParent(atual)
                 if not pai or pai == atual:
@@ -1085,7 +1180,10 @@ class Motor:
         def examinar(hwnd, extra):
             if (win32gui.IsWindowVisible(hwnd) and win32process.GetWindowThreadProcessId(hwnd)[1] == pid
                     and re.fullmatch(r'PENDENCIAS(?: E)? PRAZOS(?: DO PROCESSO)?', normalizar(win32gui.GetWindowText(hwnd)))):
-                adicionar_dialogo(hwnd)
+                dialogo = adicionar_dialogo(hwnd)
+                if dialogo:
+                    e,t,d,b = win32gui.GetWindowRect(hwnd)
+                    titulos_para_ativar[dialogo] = ((e+d)//2, (t+b)//2 if b-t <= 64 else t+min(16, (b-t)//10))
         examinar(ativo, None)
         win32gui.EnumChildWindows(ativo, examinar, None)
         if not candidatos:
@@ -1098,9 +1196,13 @@ class Motor:
                 self._buscando_dialogo_pendencias = False
             if rotulo is not None:
                 ponto = (int(rotulo.left+rotulo.width//2), int(rotulo.top+rotulo.height//2))
-                adicionar_dialogo(win32gui.WindowFromPoint(ponto))
+                dialogo = adicionar_dialogo(win32gui.WindowFromPoint(ponto))
+                if dialogo:
+                    titulos_para_ativar[dialogo] = ponto
         candidatos = list(set(candidatos))
         if len(candidatos) != 1:
+            if ativado is False:
+                raise RuntimeError('O título foi ativado e Enter enviado, mas o fechamento não foi confirmado. Não seguir com a janela aberta.')
             return False
         dialogo = candidatos[0]
         e,t,d,b = win32gui.GetWindowRect(dialogo)
@@ -1110,6 +1212,20 @@ class Motor:
         self._fechando_dialogo_pendencias = True
         try:
             self.verificar()
+            if not self._enter_apos_ativar_titulo:
+                ponto_titulo = titulos_para_ativar.get(dialogo)
+                if ponto_titulo is None:
+                    raise RuntimeError('Título de Pendências e Prazos sem posição confirmada; Enter não enviado.')
+                sobre_titulo = win32gui.WindowFromPoint(ponto_titulo)
+                if sobre_titulo != dialogo and not win32gui.IsChild(dialogo, sobre_titulo):
+                    raise RuntimeError('Título de Pendências e Prazos encoberto; nenhum clique enviado.')
+                self.log('Pendências e Prazos: clicar no título nativo antes de enviar Enter.')
+                self.pg.click(*ponto_titulo)
+                self.aguardar(.25)
+                self.verificar()
+                ativo = win32gui.GetForegroundWindow()
+                if not ativo or win32process.GetWindowThreadProcessId(ativo)[1] != pid:
+                    raise RuntimeError('Outro aplicativo ficou ativo após clicar no título; Enter não enviado.')
             foco = self.foco_da_janela(ativo)
             if win32gui.GetForegroundWindow() != ativo:
                 raise RuntimeError('A janela ativa mudou antes de enviar Enter; nenhuma tecla enviada.')
@@ -1119,12 +1235,12 @@ class Motor:
                         and normalizar(win32gui.GetWindowText(hwnd)).replace('&', '').strip() == 'CONFIRMAR'):
                     confirmacao_habilitada.append(hwnd)
             win32gui.EnumChildWindows(dialogo, conferir_confirmacao, None)
-            pode_enter = (foco == dialogo or (foco and win32gui.IsChild(dialogo, foco))) and not confirmacao_habilitada
+            pode_enter = (foco == dialogo or (foco and win32gui.IsChild(dialogo, foco))) and not confirmacao_habilitada and not self._enter_apos_ativar_titulo
             if pode_enter:
                 self.log('Encerrar pendências desmarcado: Enter no diálogo Pendências e Prazos, sem encerrar pendências.')
                 self.pg.press('enter')
             else:
-                self.log('Enter dispensado pelo foco ou Confirmar habilitado: usar somente o botão Fechar confirmado.')
+                self.log('Recurso alternativo: usar somente Fechar, sem enviar outro Enter nesta etapa.')
                 if not self.clicar_fechar_dialogo_pendencias(dialogo, ativo, pid):
                     raise RuntimeError('Diálogo de pendências sem foco e botão Fechar não confirmado; Enter não enviado.')
             inicio = time.monotonic()
