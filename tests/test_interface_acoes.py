@@ -17,15 +17,13 @@ r.state('normal')
 r.geometry('1366x768+0+0')
 r.update()
 try:
-    textos = [a.caixas_acoes_interface[chave].cget('text') if chave not in a.titulos_grupos
-              else a.titulos_grupos[chave].cget('text')
-              for chave in ('desdobrar', 'transicao', 'juntada', 'sigilo', 'liberacao', 'observacao')]
-    assert textos == ['Desdobrar ordem de bloqueio', 'Encerrar pendência',
-                      'Juntar PDF', 'Retirar sigilo', 'Liberar peças', 'Mudar observação']
-    assert [a.numeros_etapas[chave].cget('text') for chave in ('desdobrar', 'transicao', 'juntada', 'sigilo', 'liberacao', 'observacao')] == ['1', '2', '3', '4', '5', '6']
-    for grupo in ('transicao', 'sigilo'):
-        assert isinstance(a.titulos_grupos[grupo], m.principal.ttk.Label)
-        assert grupo not in a.caixas_acoes_interface
+    textos = [a.titulos_grupos[chave].cget('text') for chave in ('transicao','juntada','sigilo','liberacao','observacao','minutar','desdobrar','relacionamento')]
+    assert textos == ['Encerrar pendências','Juntar documento','Retirar sigilo','Liberar peças','Alterar observação','Minutar ordem','Desdobrar ordem','Verificar relacionamento']
+    assert not a.numeros_etapas
+    assert set(a.cabecalhos_rotinas)=={'saj','sisbajud'}
+    for grupo in ('transicao','sigilo'):
+        assert isinstance(a.titulos_grupos[grupo],m.principal.ttk.Label)
+        assert grupo in a.caixas_acoes_interface
     assert a.subopcoes_vars['sigilo']['decisao'].get()
     assert not a.subopcoes_vars['sigilo']['peticao'].get()
     # Marcar/desmarcar um filho não altera o outro.
@@ -55,7 +53,7 @@ try:
     assert a.opcoes_execucao() == ('transicao', 'juntada', 'peticoes', 'liberacao')
     a.caixas_acoes_interface['decisao'].invoke()
     a.caixas_acoes_interface['peticao'].invoke()
-    for chave in ('todas', 'desdobrar'):
+    for chave in ('todas','minutar','desdobrar','relacionamento'):
         a.caixas_acoes_interface[chave].invoke()
         try:
             a.validar_acoes_disponiveis()
@@ -93,6 +91,6 @@ try:
         r.update()
         canvas = calibrar.master.master
         assert calibrar.winfo_rooty() + calibrar.winfo_height() <= canvas.winfo_rooty() + canvas.winfo_height(), (largura, altura, calibrar.winfo_rooty(), canvas.winfo_rooty(), canvas.winfo_height())
-    print('PASSOU: seis ações, títulos dos grupos sem checkbox, escolhas independentes nos filhos, opções futuras não executadas e controles bloqueados durante execução.')
+    print('PASSOU: duas rotinas sem numeração, oito funções, escolhas independentes, opções Sisbajud sem motor não executadas e controles bloqueados durante execução.')
 finally:
     r.destroy()

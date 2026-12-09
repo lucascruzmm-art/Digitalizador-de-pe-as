@@ -1,16 +1,18 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.32",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.33",
   "data": "2026-12-09",
-  "revisao": "ativar_titulo_pendencias_antes_de_enter",
-  "situacao": "1_3_32_validada_pelo_usuario",
+  "revisao": "interface_rotina_saj_e_rotina_sisbajud_sem_numeros",
+  "situacao": "1_3_33_interface_implementada_conforme_layout_aprovado_pendente_teste_usuario",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
   "juntada_validada_pelo_usuario": true,
   "selecao_observacao_validada_pelo_usuario": true,
   "opcoes_em_preparacao": [
-    "Desdobrar ordem de bloqueio",
-    "Encerrar pendência: Todas"
+    "Rotina Sisbajud: Minutar ordem",
+    "Rotina Sisbajud: Desdobrar ordem",
+    "Rotina Sisbajud: Verificar relacionamento",
+    "Encerrar pendência: Todas (oculta)"
   ],
   "interface_aprovada_pelo_usuario": false,
   "peticoes_fluxo_beta7_validado_pelo_usuario": true,
@@ -232,5 +234,28 @@
     "commit_codigo": "477d2cbb962fe3e49c20109c595bd0703fcff129",
     "confirmacao_usuario": "Versão validada",
     "escopo": "Versão 1.3.32 validada pelo usuário no fluxo testado, incluindo clique no título Pendências e Prazos para ativar a janela e envio de Enter. Passa a ser a referência estável. Não amplia automaticamente a homologação para combinações ainda não testadas."
+  },
+  "interface_1_3_33": {
+    "layout_aprovado_pelo_usuario": true,
+    "confirmacao_usuario": "Perfeito. Interface aprovada. Pode atualizar exatamente como na imagem.",
+    "rotina_saj": [
+      "Encerrar pendências",
+      "Juntar documento",
+      "Retirar sigilo",
+      "Liberar peças",
+      "Alterar observação"
+    ],
+    "rotina_sisbajud": [
+      "Minutar ordem",
+      "Desdobrar ordem",
+      "Verificar relacionamento"
+    ],
+    "numeracao_removida": true,
+    "motores_sisbajud_integrados": false,
+    "motores_saj_preservados": true,
+    "icones_lucide_embutidos": 26,
+    "testes_locais": 39,
+    "testes_graficos_windows_emulado": 6,
+    "implementacao_validada_pelo_usuario": false
   }
 }

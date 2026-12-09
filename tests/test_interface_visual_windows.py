@@ -18,7 +18,7 @@ try:
  a.caixa_ignorar_erros.invoke();assert not a.ignorar_erros_var.get()
  assert 'Lucide' in m.LICENCA_ICONES_LUCIDE
  assert 'Referencia.Check.indicator' in str(m.principal.ttk.Style(r).layout('Small.Action.TCheckbutton'))
- assert len(m.ICONES_INTERFACE)==23
+ assert len(m.ICONES_INTERFACE)==26
  for var in a.acoes_vars.values():var.set(False)
  a.subopcoes_vars['sigilo']['decisao'].set(False);a.subopcoes_vars['transicao']['transicao_fila'].set(False);a.acoes_vars['liberacao'].set(True)
  for i,status in enumerate(('INTEGRAL','PARCIAL','IRRISÓRIO','PARCIAL'),1):

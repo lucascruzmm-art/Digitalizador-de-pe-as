@@ -45,3 +45,5 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Ícones adicionados na interface 1.3.33, do mesmo commit acima: file.svg, file-plus-corner.svg e git-fork.svg. O ícone git-fork foi rotacionado em 180 graus para representar a árvore de relacionamentos da referência.
