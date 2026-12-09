@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.29",
-  "data": "2026-12-03",
-  "revisao": "icones_lucide_da_referencia_e_caixas_com_confirmacao",
-  "situacao": "1_3_29_aprovada_pelo_usuario",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.30",
+  "data": "2026-12-09",
+  "revisao": "pendencias_tardias_juntada_coluna_observacao_e_sem_relacionamento_938",
+  "situacao": "1_3_30_testes_locais_e_windows_emulado_passaram_pendente_usuario",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -198,5 +198,13 @@
     "commit_codigo": "128c1635ff0001fd9b40a3ad57adbe5eedf7a528",
     "confirmacao_usuario": "Aprovada a versão 1.3.29",
     "escopo": "Versão atual aprovada pelo usuário e definida como referência estável, incluindo a nova interface e os ícones ajustados à referência. Não amplia automaticamente a validação para combinações de funções ainda não testadas."
+  },
+  "alteracoes_1_3_30": {
+    "pendencias_sem_encerrar": "Enter no diálogo nativo do SAJ, inclusive tardio, sem marcar nem encerrar pendências",
+    "coluna_observacao": "Observação preferida; Status aceito por compatibilidade; texto exato",
+    "sem_relacionamento_codigo": "938",
+    "testes_locais": 37,
+    "testes_windows_emulado": 4,
+    "validado_no_saj_real": false
   }
 }

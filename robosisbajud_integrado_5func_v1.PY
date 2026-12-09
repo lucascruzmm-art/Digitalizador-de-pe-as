@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.29'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.30'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -210,9 +210,10 @@ def ler_planilha(caminho, pasta='', acoes=ACOES):
     try:
         linhas = iter(livro.active.values)
         nomes = [principal.normalizar(valor) for valor in next(linhas, ())]
-        if 'STATUS' not in nomes:
-            raise ValueError('Para Mudar observação, inclua a coluna Status.')
-        coluna = nomes.index('STATUS')
+        if not any(n in nomes for n in ('OBSERVACAO', 'STATUS')):
+            raise ValueError('Para Mudar observação, inclua a coluna Observação.')
+        propria = 'OBSERVACAO' in nomes
+        coluna = nomes.index('OBSERVACAO') if propria else nomes.index('STATUS')
         originais = {}
         for numero, linha in enumerate(linhas, 2):
             valor = linha[coluna] if coluna < len(linha) else None
@@ -222,9 +223,11 @@ def ler_planilha(caminho, pasta='', acoes=ACOES):
     for registro in registros:
         texto = originais.get(registro['linha'], '')
         registro['observacao'] = texto
-        registro['status'] = texto
+        registro['_observacao_propria'] = propria
+        if 'juntada' not in acoes or not propria:
+            registro['status'] = texto
         if not texto.strip() and (not registro['erro']):
-            registro['erro'] = 'Status vazio para mudar observação'
+            registro['erro'] = 'Observação vazia para mudar observação'
     return registros
 principal.ler_planilha = ler_planilha
 
@@ -2076,13 +2079,13 @@ class MotorIntegrado(MotorPrincipalAprovado):
     def mudar_observacao(self, registro):
         texto = registro.get('observacao', registro.get('status', ''))
         if not isinstance(texto, str) or not texto.strip():
-            raise ValueError('Status vazio para mudar observação.')
+            raise ValueError('Observação vazia para mudar observação.')
         self.garantir_fluxo()
         copia = dict(registro)
         copia['status'] = texto
         self.observador.processar(copia)
         self.tela_atual = 'fluxo'
-        return 'Observação atualizada com o Status; nova pesquisa preparada'
+        return 'Observação atualizada com o texto da planilha; nova pesquisa preparada'
 
     def atualizar_resumo_acao(self, registro, acao, detalhe, anterior):
         motor = getattr(self, 'peticoes_correntes', None)
@@ -2136,6 +2139,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
     def processo(self, registro, acoes):
         self.resumos_acoes = {a: dict(r) for a, r in registro.get('_retomada_resumos', {}).items()}
         self.registro_corrente = registro
+        self._dispensar_pendencias = 'juntada' in acoes and 'transicao' not in acoes
         self.monitorar_pendencias = False
         self.pendencias_vistas = 0
         try:
@@ -2143,6 +2147,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
             return resultado_concluido(acoes, self.resumos_acoes)
         finally:
             self.monitorar_pendencias = False
+            self._dispensar_pendencias = False
             self.registro_corrente = None
 
     def processo_integrado(self, registro, acoes):
@@ -2313,7 +2318,7 @@ class AplicativoIntegrado(AplicativoPrincipalAprovado):
             elif texto == 'Abrir Digitalização de Peças ao iniciar':
                 widget.configure(text='Abrir a tela necessária ao iniciar')
             elif texto.startswith('Sem Juntar PDF, basta a coluna Processo.'):
-                widget.configure(text='Sem juntada, PDFs não são necessários.\nPara Mudar observação, use Processo e Status.\nO Status será copiado com seu texto original.')
+                widget.configure(text='Sem juntada, PDFs não são necessários.\nPara Mudar observação, use Processo e Observação.\nA Observação será copiada com seu texto original.')
         self.atualizar_opcoes()
         self.evento('log', 'Integração carregada: principal aprovado v9 + observações Beta 12 + transição v1 + petições Beta 14 aprovada (integração em validação).')
         self.evento('log', 'Navegação 1.3: Fluxo/Alt+C/F12 somente na primeira abertura dos autos; próximos processos por Limpar. Digitalização exclusiva para PDF.')
@@ -2354,19 +2359,20 @@ class AplicativoIntegrado(AplicativoPrincipalAprovado):
 def aplicar_status(registro, texto, acoes, codigo_manual=None):
     copia = dict(registro)
     copia['status'] = texto
-    copia['observacao'] = texto
+    if not copia.get('_observacao_propria') or 'juntada' not in acoes:
+        copia['observacao'] = texto
     erro = copia.get('erro', '')
-    if erro in ('Status inválido para Juntar PDF', 'Status vazio para mudar observação'):
+    if erro in ('Status inválido para Juntar PDF', 'Observação vazia para mudar observação'):
         erro = ''
     categoria = principal.normalizar(texto)
     if 'juntada' in acoes:
-        copia['codigo'] = codigo_manual or {'IRRISORIO': '938', 'PARCIAL': '939', 'INTEGRAL': '939'}.get(categoria, '')
-        if not erro and categoria not in ('IRRISORIO', 'PARCIAL', 'INTEGRAL'):
+        copia['codigo'] = codigo_manual or {'IRRISORIO': '938', 'SEM RELACIONAMENTO': '938', 'PARCIAL': '939', 'INTEGRAL': '939'}.get(categoria, '')
+        if not erro and categoria not in ('IRRISORIO', 'PARCIAL', 'INTEGRAL', 'SEM RELACIONAMENTO'):
             erro = 'Status inválido para Juntar PDF'
         if not erro and (not copia.get('pdf')):
             erro = 'PDF ausente ou mais de um correspondente'
-    if 'observacao' in acoes and (not texto.strip()) and (not erro):
-        erro = 'Status vazio para mudar observação'
+    if 'observacao' in acoes and (not copia.get('observacao', texto).strip()) and (not erro):
+        erro = 'Observação vazia para mudar observação'
     copia['erro'] = erro
     return copia
 
@@ -2497,6 +2503,15 @@ class AplicativoVersao11(AplicativoIntegrado):
         self.evento('log', 'Todas as colunas: dois cliques ou F2. Enter/Tab salva; Esc cancela. Ctrl/Shift seleciona várias linhas; Ctrl+A seleciona a tabela. Alterações valem nesta sessão, sem modificar o Excel.')
         self.modernizar_layout()
         self.criar_painel_metricas()
+
+    def atualizar_opcoes(self):
+        super().atualizar_opcoes()
+        if hasattr(self, 'tabela'):
+            somente_observacao = self.acoes_vars['observacao'].get() and not self.acoes_vars['juntada'].get()
+            titulo = 'Observação' if somente_observacao else 'Status'
+            if str(self.tabela.heading('status', 'text')) != titulo:
+                self.tabela.heading('status', text=titulo)
+                self.tabela.column('status', width=260 if somente_observacao else 180)
 
     def criar_painel_metricas(self):
         ttk = principal.ttk
@@ -2755,7 +2770,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.29', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.30', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -3095,16 +3110,17 @@ class AplicativoVersao11(AplicativoIntegrado):
             erro = 'Processo deve ser Texto com 20 dígitos'
         elif any(r['linha'] != novo['linha'] and principal.digitos(r['processo']) == chave for r in self.registros.values()):
             erro = 'Processo repetido na planilha'
-        novo['observacao'] = novo.get('status', '')
+        if not novo.get('_observacao_propria') or 'juntada' not in acoes:
+            novo['observacao'] = novo.get('status', '')
         if 'juntada' in acoes:
             pdfs = [p for p in Path(self.pasta.get()).glob('*') if p.is_file() and p.suffix.lower() == '.pdf' and principal.digitos(p.stem) == chave]
             novo['pdf'] = str(pdfs[0].resolve()) if len(pdfs) == 1 else ''
-            if not erro and principal.normalizar(novo.get('status', '')) not in ('IRRISORIO', 'PARCIAL', 'INTEGRAL'):
+            if not erro and principal.normalizar(novo.get('status', '')) not in ('IRRISORIO', 'PARCIAL', 'INTEGRAL', 'SEM RELACIONAMENTO'):
                 erro = 'Status inválido para Juntar PDF'
             if not erro and len(pdfs) != 1:
                 erro = 'PDF ausente ou mais de um correspondente'
-        if 'observacao' in acoes and not novo.get('status', '').strip() and not erro:
-            erro = 'Status vazio para mudar observação'
+        if 'observacao' in acoes and not novo.get('observacao', novo.get('status', '')).strip() and not erro:
+            erro = 'Observação vazia para mudar observação'
         novo['erro'] = erro
         return novo
 
@@ -3128,7 +3144,7 @@ class AplicativoVersao11(AplicativoIntegrado):
             novo = dict(original)
             novo[coluna] = texto
             if coluna == 'status':
-                novo['codigo'] = {'IRRISORIO': '938', 'PARCIAL': '939', 'INTEGRAL': '939'}.get(principal.normalizar(texto), novo.get('codigo', ''))
+                novo['codigo'] = {'IRRISORIO': '938', 'SEM RELACIONAMENTO': '938', 'PARCIAL': '939', 'INTEGRAL': '939'}.get(principal.normalizar(texto), novo.get('codigo', ''))
                 manual = self.codigos_manuais.get((novo['linha'], principal.digitos(novo['processo'])))
                 if manual is not None:
                     novo['codigo'] = manual
@@ -3187,11 +3203,15 @@ class AplicativoVersao11(AplicativoIntegrado):
         caminho = principal.filedialog.asksaveasfilename(parent=self.root, title='Exportar relatório de resultados', defaultextension='.xlsx', initialfile='relatorio_sisbajud_' + time.strftime('%Y%m%d_%H%M%S') + '.xlsx', filetypes=[('Excel', '*.xlsx'), ('CSV', '*.csv')])
         if not caminho:
             return
-        cabecalhos = ['Linha na planilha', 'Processo', 'STATUS', 'Código', 'Resultado']
+        cabecalhos = ['Linha na planilha', 'Processo', 'Observação' if self.acoes_vars['observacao'].get() and not self.acoes_vars['juntada'].get() else 'STATUS', 'Código', 'Resultado']
         linhas = []
         for iid in ids:
             registro = self.registros[iid]
             linhas.append([str(registro['linha']), registro['processo'], registro.get('status', ''), registro.get('codigo', ''), str(self.tabela.set(iid, 'resultado'))])
+        if self.acoes_vars['observacao'].get() and self.acoes_vars['juntada'].get():
+            cabecalhos.append('Observação')
+            for linha, iid in zip(linhas, ids):
+                linha.append(self.registros[iid].get('observacao', self.registros[iid].get('status', '')))
         try:
             if Path(caminho).suffix.lower() == '.csv':
                 import csv
@@ -3356,7 +3376,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Label(cabecalho,text='Versão 1.3.29',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Label(cabecalho,text='Versão 1.3.30',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)
@@ -3408,7 +3428,7 @@ class AplicativoVisual(AplicativoVersao11):
         self.tabela.column('#0',width=34,minwidth=34,stretch=False,anchor='center')
         self.tabela.heading('#0',text='',image=self.icone('box',tamanho=17),command=self.alternar_todos_visual)
         self.tabela.column('processo',width=205,minwidth=185)
-        self.tabela.column('status',width=108,minwidth=100)
+        self.tabela.column('status',width=180,minwidth=100)
         self.tabela.column('codigo',width=58,minwidth=50)
         self.tabela.tag_configure('erro',foreground='#c22e42',background='#fff5f5')
         self.tabela.tag_configure('feito',foreground='#25764f',background='#ffffff')

@@ -1,4 +1,15 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.29
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.30
+
+## Atualização 1.3.30 — 09/12/2026 (aguardando teste do usuário)
+
+- **Juntada sem Encerrar pendência marcado:** além da espera inicial, monitora a janela nativa “Pendências e Prazos (do Processo)” durante a juntada. Envia apenas Enter para dispensá-la e confirma seu fechamento. Não marca caixas nem executa o encerramento de pendências. Com Encerrar pendência selecionado, mantém o motor existente dessa função.
+- **Observação:** aceita `Processo` ou `Número do Processo` e `Observação`, com acentos ou sem acentos no cabeçalho. Copia o texto da observação sem modificar espaços, maiúsculas, acentos ou quebras de linha. `Status` permanece aceito como cabeçalho antigo. O robô avulso e o integrado no modo de observação passam a exibir **Observação** na interface.
+- **SEM RELACIONAMENTO:** status válido para juntada, associado automaticamente ao código **938**, inclusive ao editar/reconferir a tabela. IRRISÓRIO mantém 938; PARCIAL e INTEGRAL mantêm 939.
+- Se a planilha tiver **Status e Observação** e as duas funções estiverem selecionadas, usa Status para o código da juntada e Observação para o texto, sem misturá-los. O relatório combinado inclui as duas informações. Sem juntada, a coluna exibida e exportada é Observação.
+
+Use os mesmos BATs. Atualize o arquivo integrado e os motores `robo_sisbajud_v9.py` e `robo_observacao_v12.py` juntos. Não requer novas bibliotecas, imagens ou recalibração. A pasta experimental `desdobrar_ordens/` não foi modificada. Os históricos e calibrações existentes são preservados.
+
+Verificação: **37 scripts locais e 4 scripts gráficos no Windows emulado passaram**, incluindo um diálogo nativo simulado, edição/exportação de observações e regressão de retomada. A validação no SAJ real do usuário permanece pendente. Detalhes em [docs/VALIDACAO_1_3_30.md](docs/VALIDACAO_1_3_30.md).
 
 ## Referência estável e última versão aprovada: 1.3.29
 

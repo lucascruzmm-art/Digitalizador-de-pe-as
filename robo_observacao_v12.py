@@ -140,12 +140,12 @@ def ler_planilha(caminho):
             )
         ), None)
 
-        if coluna is None or 'STATUS' not in nomes:
+        if coluna is None or not any(n in nomes for n in ('OBSERVACAO', 'STATUS')):
             raise ValueError(
-                'A planilha precisa das colunas Processo e Status.'
+                'A planilha precisa das colunas Processo (ou Número do Processo) e Observação.'
             )
 
-        status_coluna = nomes.index('STATUS')
+        status_coluna = nomes.index('OBSERVACAO') if 'OBSERVACAO' in nomes else nomes.index('STATUS')
         vistos, registros = set(), []
 
         for numero, linha in enumerate(linhas, 2):
@@ -173,7 +173,7 @@ def ler_planilha(caminho):
             elif chave in vistos:
                 erro = 'Processo repetido na planilha'
             elif not status.strip():
-                erro = 'Status vazio'
+                erro = 'Observação vazia'
 
             vistos.add(chave)
 
@@ -1542,7 +1542,7 @@ class Motor:
             conferir_janela()
             lido = self.ler_texto_observacao(ponto)
             if lido is not None and comparar(lido) == comparar(texto):
-                self.log('Status completo conferido diretamente no campo de observação.')
+                self.log('Texto completo conferido diretamente no campo de observação.')
                 return
             self.aguardar(.2)
 
@@ -1560,10 +1560,10 @@ class Motor:
                 lido = pyperclip.paste()
                 if lido != sentinela:
                     if comparar(lido) == comparar(texto):
-                        self.log('Status completo conferido pela cópia do campo de observação.')
+                        self.log('Texto completo conferido pela cópia do campo de observação.')
                         return
                     break
-        raise RuntimeError('Não foi possível conferir o Status completo por leitura direta nem por cópia. Salvar não foi acionado.')
+        raise RuntimeError('Não foi possível conferir o Texto completo por leitura direta nem por cópia. Salvar não foi acionado.')
 
     def preencher_observacao(self, titulo, texto):
         import pyperclip
@@ -1630,7 +1630,7 @@ class Motor:
             self.verificar()
             janela_saj_no_ponto(ponto)
             self.pg.press('right')
-            self.log('Texto da observação conferido com o Status original. Seguir para Salvar.')
+            self.log('Texto da observação conferido com o texto original. Seguir para Salvar.')
 
         finally:
             pyperclip.copy(anterior)
@@ -1924,7 +1924,7 @@ class Aplicativo:
 
         ttk.Label(
             config,
-            text='Planilha Excel — colunas Processo e Status',
+            text='Planilha Excel — colunas Processo e Observação',
         ).pack(anchor='w')
 
         linha = ttk.Frame(config)
@@ -2074,7 +2074,7 @@ class Aplicativo:
 
         for chave, texto, largura in [
             ('processo', 'Processo', 240),
-            ('status', 'Status / observação', 240),
+            ('status', 'Observação', 240),
             ('resultado', 'Resultado', 500),
         ]:
             self.tabela.heading(
@@ -2254,7 +2254,7 @@ class Aplicativo:
             self.evento(
                 'log',
                 'Planilha conferida. '
-                'Status será usado sem alterar seu texto.',
+                'Observação será usada sem alterar seu texto.',
             )
 
         except Exception as exc:
@@ -2519,7 +2519,7 @@ class Aplicativo:
                 'Observação: obs_titulo deve conter '
                 'somente a barra de título da janela.\n'
                 'O robô clica na área branca abaixo do título, '
-                'cola o Status e confere o texto antes de salvar.\n'
+                'cola a Observação e confere o texto antes de salvar.\n'
                 'As demais referências obs_ podem ser reaproveitadas.'
             ),
             wraplength=730,

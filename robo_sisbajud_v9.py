@@ -633,15 +633,15 @@ def ler_planilha(caminho, pasta='', acoes=ACOES):
                 'numero do processo ou Processo.'
             )
 
-        if juntar and 'STATUS' not in cabecalhos:
+        if juntar and not any(n in cabecalhos for n in ('STATUS', 'OBSERVACAO')):
             raise ValueError(
                 'Para Juntar PDF, a planilha também precisa '
                 'do cabeçalho status.'
             )
 
         coluna_status = (
-            cabecalhos.index('STATUS')
-            if 'STATUS' in cabecalhos else None
+            cabecalhos.index('STATUS') if 'STATUS' in cabecalhos
+            else cabecalhos.index('OBSERVACAO') if 'OBSERVACAO' in cabecalhos else None
         )
 
         vistos = set()
@@ -669,7 +669,7 @@ def ler_planilha(caminho, pasta='', acoes=ACOES):
             elif chave in vistos:
                 erro = 'Processo repetido na planilha'
             elif juntar and status not in (
-                'IRRISORIO', 'PARCIAL', 'INTEGRAL'
+                'IRRISORIO', 'PARCIAL', 'INTEGRAL', 'SEM RELACIONAMENTO'
             ):
                 erro = 'Status inválido para Juntar PDF'
             elif juntar and len(pdfs) != 1:
@@ -680,6 +680,7 @@ def ler_planilha(caminho, pasta='', acoes=ACOES):
             codigo = (
                 {
                     'IRRISORIO': '938',
+                    'SEM RELACIONAMENTO': '938',
                     'PARCIAL': '939',
                     'INTEGRAL': '939',
                 }.get(status, '')
@@ -1030,6 +1031,64 @@ class Motor:
             raise ParadaSolicitada(
                 'Parada de emergência pelo mouse'
             ) from exc
+        self.fechar_dialogo_pendencias_sem_encerrar()
+
+    def fechar_dialogo_pendencias_sem_encerrar(self):
+        """Dispensa somente o diálogo conhecido do SAJ, inclusive se abrir tarde."""
+        if not getattr(self, '_dispensar_pendencias', False) or getattr(self, '_fechando_dialogo_pendencias', False):
+            return False
+        agora = time.monotonic()
+        if agora - getattr(self, '_ultima_busca_dialogo_pendencias', -1) < .5:
+            return False
+        self._ultima_busca_dialogo_pendencias = agora
+        import win32gui
+        import win32process
+        ativo = win32gui.GetForegroundWindow()
+        if not ativo or not win32gui.IsWindowVisible(ativo):
+            return False
+        pid = win32process.GetWindowThreadProcessId(ativo)[1]
+        dono, vistos, saj = ativo, set(), False
+        while dono and dono not in vistos:
+            vistos.add(dono)
+            titulo = normalizar(win32gui.GetWindowText(dono))
+            if titulo == normalizar(TITULO):
+                return False
+            if any(t in titulo for t in ('SISTEMA DE AUTOMACAO DA JUSTICA', 'DIGITALIZACAO DE PECAS', 'FLUXO DE TRABALHO')) or titulo.startswith('SAJ '):
+                saj = True
+                break
+            dono = win32gui.GetWindow(dono, 4) or win32gui.GetParent(dono)
+        if not saj:
+            return False
+        candidatos = []
+        def examinar(hwnd, extra):
+            if (win32gui.IsWindowVisible(hwnd) and win32process.GetWindowThreadProcessId(hwnd)[1] == pid
+                    and re.fullmatch(r'PENDENCIAS E PRAZOS(?: DO PROCESSO)?', normalizar(win32gui.GetWindowText(hwnd)))):
+                e,t,d,b = win32gui.GetWindowRect(hwnd)
+                if d-e >= 200 and b-t >= 100 and win32gui.IsWindowEnabled(hwnd):
+                    candidatos.append(hwnd)
+        examinar(ativo, None)
+        win32gui.EnumChildWindows(ativo, examinar, None)
+        candidatos = list(set(candidatos))
+        if len(candidatos) != 1:
+            return False
+        dialogo = candidatos[0]
+        e,t,d,b = win32gui.GetWindowRect(dialogo)
+        sobre = win32gui.WindowFromPoint(((e+d)//2, (t+b)//2))
+        if win32gui.GetForegroundWindow() != ativo or (sobre != dialogo and not win32gui.IsChild(dialogo, sobre)):
+            return False
+        self._fechando_dialogo_pendencias = True
+        try:
+            self.log('Encerrar pendências desmarcado: Enter para fechar Pendências e Prazos, sem encerrar pendências.')
+            self.pg.press('enter')
+            limite = time.monotonic() + 10
+            while win32gui.IsWindow(dialogo) and win32gui.IsWindowVisible(dialogo):
+                self.verificar()
+                if time.monotonic() >= limite:
+                    raise RuntimeError('Janela de Pendências e Prazos permaneceu aberta após Enter.')
+                self.aguardar(.1)
+            return True
+        finally:
+            self._fechando_dialogo_pendencias = False
 
     def aguardar(self, segundos=INTERVALO):
         limite = time.monotonic() + segundos
@@ -2598,6 +2657,7 @@ class Motor:
 
     def processo(self, registro, acoes):
         acoes = normalizar_acoes(acoes)
+        self._dispensar_pendencias = 'juntada' in acoes and 'transicao' not in acoes
 
         self.sem_pecas_sigilosas = False
         self.acao_atual = ''
@@ -3098,7 +3158,7 @@ class Aplicativo:
         ttk.Label(
             config,
             text=(
-                'Padrões: IRRISÓRIO 938; PARCIAL / INTEGRAL 939.\n'
+                'Padrões: IRRISÓRIO / SEM RELACIONAMENTO 938; PARCIAL / INTEGRAL 939.\n'
                 'Para alterar: dê dois cliques na célula Código '
                 'e pressione Enter.'
             ),
