@@ -47,30 +47,55 @@ def criar_aplicativo(base, api):
             self._rel_originais = list(tab.winfo_children())
             frame = self.rel_frame = ttk.Frame(tab, padding=8)
             frame.columnconfigure(0, weight=1)
-            frame.rowconfigure(3, weight=1)
-            toolbar = ttk.Frame(frame)
-            toolbar.grid(row=0, column=0, sticky='ew', pady=(0, 8))
-            self.rel_abrir = ttk.Button(toolbar, text='Abrir navegador', command=lambda:self.rel_navegador(True))
+            frame.rowconfigure(4, weight=1)
+            style=ttk.Style(self.root)
+            style.configure('Relacionamento.White.TLabel',background='#ffffff',foreground='#193650',font=('Segoe UI',9))
+            style.configure('Relacionamento.TCombobox',fieldbackground='#ffffff',background='#ffffff',foreground='#193650',padding=(8,5),arrowsize=14)
+            style.map('Relacionamento.TCombobox',fieldbackground=[('readonly','#ffffff')],selectbackground=[('readonly','#ffffff')],selectforeground=[('readonly','#193650')])
+            toolbar = ttk.Frame(frame,style='Sidebar.TFrame',padding=(10,8))
+            toolbar.grid(row=0, column=0, sticky='ew')
+            self.rel_abrir = ttk.Button(toolbar, text='Abrir navegador', image=self.icone('globe',tamanho=17),compound='left',command=lambda:self.rel_navegador(True))
             self.rel_abrir.pack(side='left')
-            self.rel_verificar = ttk.Button(toolbar, text='Verificar conexão', command=self.rel_navegador)
+            self.rel_verificar = ttk.Button(toolbar, text='Verificar conexão',image=self.icone('retry',tamanho=17),compound='left',command=self.rel_navegador)
             self.rel_verificar.pack(side='left', padx=6)
-            ttk.Label(toolbar, textvariable=self.rel_conexao).pack(side='right')
-            self.rel_combo = ttk.Combobox(frame, textvariable=self.rel_aba, state='readonly')
-            self.rel_combo.grid(row=1, column=0, sticky='ew', pady=(0, 8))
-            summary = ttk.Frame(frame)
-            summary.grid(row=2, column=0, sticky='ew', pady=(0, 8))
-            ttk.Label(summary, textvariable=self.rel_resumo, font=('Segoe UI', 10, 'bold')).pack(side='left')
-            ttk.Button(summary, text='Remover da lista', command=self.excluir_selecionados).pack(side='right')
+            self.rel_indicador=ttk.Label(toolbar,textvariable=self.rel_conexao,style='Relacionamento.White.TLabel')
+            self.rel_indicador.pack(side='right',padx=(8,0))
+            seletor=ttk.Frame(frame,style='Sidebar.TFrame',padding=(10,0,10,8))
+            seletor.grid(row=1,column=0,sticky='ew');seletor.columnconfigure(0,weight=1)
+            self.rel_combo = ttk.Combobox(seletor, textvariable=self.rel_aba, state='readonly',style='Relacionamento.TCombobox',font=('Segoe UI',9))
+            self.rel_combo.grid(row=0, column=0, sticky='ew')
+            summary = self.rel_summary = ttk.Frame(frame,style='Sidebar.TFrame',padding=(8,5))
+            summary.grid(row=2,column=0,sticky='ew',pady=(8,0))
+            self.rel_cards=[]
+            for i,(icone,cor,subtitulo) in enumerate((('layers','#1675cb','Total da lista'),('check','#269852','Prontos para execução'),('relationship','#1675cb','Consulta concluída'),('file','#269852','Certidões salvas'))):
+                summary.columnconfigure(i,weight=2 if i>1 else 1)
+                card=tk.Frame(summary,bg='#ffffff',highlightbackground='#dbe5f3',highlightthickness=1)
+                card.grid(row=0,column=i,sticky='nsew',padx=3,pady=2)
+                card.columnconfigure(1,weight=1)
+                tk.Label(card,image=self.icone(icone,cor,26),bg='#ffffff').grid(row=0,column=0,rowspan=2,padx=(8,6),pady=8)
+                title=tk.Label(card,bg='#ffffff',fg='#193650',font=('Segoe UI',10,'bold'),anchor='w',justify='left')
+                title.grid(row=0,column=1,sticky='sw',padx=(0,7),pady=(8,0))
+                sub=tk.Label(card,text=subtitulo,bg='#ffffff',fg='#71839a',font=('Segoe UI',8),anchor='w',justify='left')
+                sub.grid(row=1,column=1,sticky='nw',padx=(0,7),pady=(1,8))
+                def ajustar(evento,t=title,u=sub):
+                    largura=max(70,evento.width-54)
+                    t.configure(wraplength=largura);u.configure(wraplength=largura)
+                card.bind('<Configure>',ajustar)
+                self.rel_cards.append(title)
+            actions=ttk.Frame(frame,style='Sidebar.TFrame',padding=(8,4,8,8))
+            actions.grid(row=3,column=0,sticky='ew')
+            self.rel_excluir=ttk.Button(actions,text='Remover da lista',image=self.icone('trash',tamanho=17),compound='left',command=self.excluir_selecionados)
+            self.rel_excluir.pack(side='right')
             body = ttk.Frame(frame)
-            body.grid(row=3, column=0, sticky='nsew')
+            body.grid(row=4, column=0, sticky='nsew',pady=(8,0))
             body.rowconfigure(0, weight=1)
             body.columnconfigure(0, weight=1)
             tree = self.rel_tabela = ttk.Treeview(body, columns=('processo','documento','relacionamento','resultado'), selectmode='extended', show='tree headings')
-            tree.heading('#0', text='☐', command=self.rel_marcar_todos)
+            tree.heading('#0', text='',image=self.icone('box','#7189a4',17),command=self.rel_marcar_todos)
             tree.column('#0', width=32, stretch=False)
-            for key, title, width in [('processo','Processo',210),('documento','Documento do executado',195),('relacionamento','Relacionamento',170),('resultado','Resultado',330)]:
-                tree.heading(key, text=title)
-                tree.column(key, width=width, minwidth=80)
+            for key,title,width,minimum in [('processo','Processo',205,185),('documento','Documento do executado',190,185),('relacionamento','Relacionamento',190,180),('resultado','Resultado',260,220)]:
+                tree.heading(key,text=title)
+                tree.column(key,width=width,minwidth=minimum,anchor='center' if key!='resultado' else 'w')
             tree.grid(row=0, column=0, sticky='nsew')
             scroll = ttk.Scrollbar(body, orient='vertical', command=tree.yview)
             scroll.grid(row=0, column=1, sticky='ns')
@@ -78,17 +103,24 @@ def criar_aplicativo(base, api):
             horizontal = ttk.Scrollbar(body, orient='horizontal', command=tree.xview)
             horizontal.grid(row=1, column=0, sticky='ew')
             tree.configure(xscrollcommand=horizontal.set)
-            tree.tag_configure('sucesso', foreground='#008477', background='#f1faf6')
+            tree.tag_configure('alternada',background='#f6f9ff',foreground='#193650')
+            tree.tag_configure('normal',background='#ffffff',foreground='#193650')
             tree.tag_configure('erro', foreground='#c13246', background='#fff5f5')
             tree.bind('<Button-1>', self.rel_clique)
             tree.bind('<Control-a>', lambda e:self.rel_marcar_todos())
             tree.bind('<Control-A>', lambda e:self.rel_marcar_todos())
             tree.bind('<Double-1>', self.rel_detalhe)
-            bottom = ttk.Frame(frame)
-            bottom.grid(row=4, column=0, sticky='ew', pady=(8, 0))
-            ttk.Label(bottom, textvariable=self.rel_execucao).pack(side='left')
-            ttk.Button(bottom, text='Abrir resultados', command=self.rel_abrir_resultados).pack(side='right')
-            ttk.Button(bottom, text='Modelo Excel', command=self.rel_modelo).pack(side='right', padx=6)
+            tree.bind('<<TreeviewSelect>>',lambda e:self.root.after_idle(self.rel_atualizar_visual))
+            tree.bind('<Configure>',lambda e:self.root.after_idle(self.rel_atualizar_visual))
+            self.rel_badges={}
+            self._rel_caixas_desenhadas={}
+            bottom = ttk.Frame(frame,style='Sidebar.TFrame',padding=(10,8))
+            bottom.grid(row=5, column=0, sticky='ew', pady=(8,0))
+            ttk.Label(bottom,textvariable=self.rel_execucao,image=self.icone('folder',tamanho=18),compound='left',style='Relacionamento.White.TLabel').pack(side='left')
+            self.rel_resultados_botao=ttk.Button(bottom,text='Abrir resultados',image=self.icone('folder',tamanho=17),compound='left',command=self.rel_abrir_resultados)
+            self.rel_resultados_botao.pack(side='right')
+            self.rel_modelo_botao=ttk.Button(bottom,text='Modelo Excel',image=self.icone('report',tamanho=17),compound='left',command=self.rel_modelo)
+            self.rel_modelo_botao.pack(side='right',padx=6)
             config = self.caixa_ignorar_erros.master
             self._rel_sidebar = []
             self._rel_botoes = [(w,str(w.cget('text'))) for w in api['visitar_widgets'](config) if isinstance(w,ttk.Button) and str(w.cget('text')) in ('Calibrar imagens','Conferir planilha e ações')]
@@ -191,6 +223,7 @@ def criar_aplicativo(base, api):
                     for widget in self.controles:widget.configure(state='disabled')
                 for widget in (self.entrada_pasta,self.botao_pasta,self.rel_abrir,self.rel_verificar):widget.configure(state='normal' if idle else 'disabled')
                 self.rel_combo.configure(state='readonly' if idle else 'disabled')
+                for widget in (self.rel_excluir,self.rel_modelo_botao):widget.configure(state='normal' if idle else 'disabled')
                 for widget in (self.btn_lote,self.btn_individual):widget.configure(state='normal' if idle and self.rel_dados else 'disabled')
                 self.atualizar_botao_retomar()
 
@@ -206,6 +239,7 @@ def criar_aplicativo(base, api):
             for name in ('badges_status','caixas_visuais'):
                 for widget in getattr(self,name,{}).values():
                     if hasattr(widget,'place_forget'): widget.place_forget()
+            self.rel_atualizar_visual()
             self.percentual_visual.set(f'{float(self.progresso["value"]):.0f}%')
             self.root.after(180,self.atualizar_visual_periodicamente)
 
@@ -285,9 +319,10 @@ def criar_aplicativo(base, api):
             selecionados=set(self.rel_tabela.selection())
             for r in self.rel_dados:
                 iid=str(r['linha']);status=r['resultado'];sucesso=status in SUCESSOS
-                texto=('Concluído: certidão salva' if status=='SEM RELACIONAMENTO' else f'Concluído: {r.get("quantidade", "")} relacionamento(s)' if sucesso else r.get('detalhe','') or 'Pronto para consultar')
+                quantidade=r.get('quantidade','')
+                texto=('Concluído: certidão salva' if status=='SEM RELACIONAMENTO' else f'Concluído: {quantidade} '+('relacionamento' if str(quantidade)=='1' else 'relacionamentos') if sucesso else r.get('detalhe','') or 'Pronto para consultar')
                 values=(r['processo'],r.get('documento_original',r['documento']),status,texto)
-                opts=dict(text='☑' if iid in selecionados else '☐',values=values,tags=('sucesso' if sucesso else 'erro' if status!='PENDENTE' else 'pendente',))
+                opts=dict(text='',image=self.icone('box_checked' if iid in selecionados else 'box','#0876dc' if iid in selecionados else '#a1afc2',17),values=values,tags=('erro' if not sucesso and status!='PENDENTE' else 'alternada' if int(r['linha'])%2 else 'normal',))
                 if iid in existentes:self.rel_tabela.item(iid,**opts)
                 else:self.rel_tabela.insert('','end',iid=iid,**opts)
             ids={str(r['linha']) for r in self.rel_dados}
@@ -295,10 +330,67 @@ def criar_aplicativo(base, api):
             unicos={r['processo']:r for r in self.rel_dados}
             com=sum(r['resultado']=='COM RELACIONAMENTO' for r in unicos.values());sem=sum(r['resultado']=='SEM RELACIONAMENTO' for r in unicos.values())
             self.rel_resumo.set(f'{len(unicos)} processos   |   {len(unicos)} válidos   |   {com} com   |   {sem} sem relacionamento')
+            for widget,texto in zip(self.rel_cards,(f'{len(unicos)} processos',f'{len(unicos)} válidos',f'{com} com relacionamento',f'{sem} sem relacionamento')):widget.configure(text=texto)
+            self.root.after_idle(self.rel_atualizar_visual)
             if self.rel_plano:
                 prontos=sum(unicos[p]['resultado'] in SUCESSOS for p in self.rel_plano if p in unicos)
                 self.progresso['value']=100*prontos/len(self.rel_plano)
                 self.atual.set(f'{prontos}/{len(self.rel_plano)} processos concluídos')
+
+        def rel_atualizar_visual(self):
+            if not self._rel_pronto or not self.rel_tabela.winfo_ismapped():return
+            tree=self.rel_tabela
+            selecionados=set(tree.selection());ids=tree.get_children()
+            tree.heading('#0',image=self.icone('box_checked' if ids and len(selecionados)==len(ids) else 'box','#7189a4',17))
+            self._rel_caixas_desenhadas={i:v for i,v in self._rel_caixas_desenhadas.items() if i in ids}
+            for iid in ids:
+                marcado=iid in selecionados
+                if self._rel_caixas_desenhadas.get(iid) is not marcado:
+                    tree.item(iid,image=self.icone('box_checked' if marcado else 'box','#0876dc' if marcado else '#a1afc2',17))
+                    self._rel_caixas_desenhadas[iid]=marcado
+            visiveis={tree.identify_row(y) for y in range(25,max(25,tree.winfo_height()),12)}-{''}
+            for iid in tuple(self.rel_badges):
+                if iid not in visiveis or not tree.exists(iid):self.rel_badges.pop(iid).destroy()
+            for iid in visiveis:
+                status=tree.set(iid,'relacionamento')
+                if status not in SUCESSOS:
+                    if iid in self.rel_badges:self.rel_badges.pop(iid).destroy()
+                    continue
+                caixa=tree.bbox(iid,'relacionamento')
+                if not caixa:continue
+                x,y,w,h=caixa
+                # Hide when horizontally outside its column viewport.
+                if x<32 or x+w>tree.winfo_width():
+                    if iid in self.rel_badges:self.rel_badges[iid].place_forget()
+                    continue
+                if iid not in self.rel_badges:
+                    badge=tk.Canvas(tree,bd=0,highlightthickness=0,cursor='hand2')
+                    badge.bind('<Button-1>',lambda e,i=iid:self.rel_selecionar_badge(e,i))
+                    badge.bind('<Double-1>',self.rel_detalhe)
+                    self.rel_badges[iid]=badge
+                badge=self.rel_badges[iid]
+                cor,fundo=('#215aa7','#e2edff') if status=='COM RELACIONAMENTO' else ('#237d42','#e0f3e5')
+                bg='#dcecff' if iid in selecionados else '#f6f9ff' if 'alternada' in tree.item(iid,'tags') else '#ffffff'
+                bw,bh=min(180,w-8),24
+                aparencia=(status,bg,bw,bh)
+                if getattr(badge,'_aparencia',None)!=aparencia:
+                    badge.configure(width=bw,height=bh,bg=bg);badge.delete('all')
+                    badge.create_polygon(0,8,8,0,bw-8,0,bw,8,bw,bh-8,bw-8,bh,8,bh,0,bh-8,smooth=True,fill=fundo,outline='')
+                    badge.create_text(bw//2,bh//2,text=status,font=('Segoe UI',8,'bold'),fill=cor)
+                    badge._aparencia=aparencia
+                badge.place(x=x+(w-bw)//2,y=y+(h-bh)//2);badge.tk.call('raise',badge._w)
+
+        def rel_selecionar_badge(self,event,iid):
+            if self.executando:return 'break'
+            tree=self.rel_tabela;ids=list(tree.get_children())
+            if event.state&4:
+                if iid in tree.selection():tree.selection_remove(iid)
+                else:tree.selection_add(iid)
+            elif event.state&1 and tree.focus() in ids:
+                a,b=sorted((ids.index(tree.focus()),ids.index(iid)));tree.selection_set(ids[a:b+1])
+            else:tree.selection_set(iid)
+            tree.focus(iid);self.rel_atualizar_visual()
+            return 'break'
 
         def rel_clique(self,event):
             if self.executando:return 'break'
@@ -358,7 +450,8 @@ def criar_aplicativo(base, api):
                         self.rel_abas=dados;self.rel_combo['values']=[f'{v["titulo"]} — {v["url"]}' for v in dados]
                         if len(dados)==1:self.rel_combo.current(0)
                         else:self.rel_aba.set('')
-                        self.rel_conexao.set('Conectado' if dados else 'Faça login e abra Minutas Pendentes')
+                        self.rel_conexao.set('●  Conectado' if dados else 'Faça login e abra Minutas Pendentes')
+                        self.rel_indicador.configure(foreground='#269852' if dados else '#71839a')
                     elif tipo=='livre':self.rel_operando=False;self.definir_executando(False)
                     elif tipo=='fim':
                         retorno,instante=dados;self.metricas.encerrar(instante);self.definir_executando(False)

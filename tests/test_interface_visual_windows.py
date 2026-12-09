@@ -12,13 +12,14 @@ a=m.AplicativoVisual(r)
 try:
  r.state('normal');r.geometry('1366x768+0+0');r.update()
  assert m.principal.Aplicativo is m.AplicativoVisual
- assert m.AplicativoVisual.iniciar is m.AplicativoVersao11.iniciar
+ assert m.AplicativoVisualSAJ.iniciar is m.AplicativoVersao11.iniciar
+ assert issubclass(m.AplicativoVisual,m.AplicativoVisualSAJ)
  assert not a.ignorar_erros_var.get()
  a.caixa_ignorar_erros.invoke();assert a.ignorar_erros_var.get()
  a.caixa_ignorar_erros.invoke();assert not a.ignorar_erros_var.get()
  assert 'Lucide' in m.LICENCA_ICONES_LUCIDE
  assert 'Referencia.Check.indicator' in str(m.principal.ttk.Style(r).layout('Small.Action.TCheckbutton'))
- assert len(m.ICONES_INTERFACE)==26
+ assert len(m.ICONES_INTERFACE)==27 and 'globe' in m.ICONES_INTERFACE
  for var in a.acoes_vars.values():var.set(False)
  a.subopcoes_vars['sigilo']['decisao'].set(False);a.subopcoes_vars['transicao']['transicao_fila'].set(False);a.acoes_vars['liberacao'].set(True)
  for i,status in enumerate(('INTEGRAL','PARCIAL','IRRISÓRIO','PARCIAL'),1):
@@ -85,4 +86,6 @@ try:
  assert a.cartoes_resumo[0].cget('text')=='2 processos'
  assert not erros,erros
  print('PASSOU: interface real, navegação/exportação, caixas/Ctrl/Shift, badges editáveis, quatro colunas, exclusão múltipla, controles bloqueados, métricas e layout 1366/1280/1000 sem sobreposição.',flush=True)
-finally:r.destroy()
+finally:
+ for tarefa in r.tk.call('after','info'):r.after_cancel(tarefa)
+ r.destroy()

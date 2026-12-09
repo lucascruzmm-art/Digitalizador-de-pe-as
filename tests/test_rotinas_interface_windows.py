@@ -12,7 +12,7 @@ try:
  assert not a.numeros_etapas
  assert set(a.cabecalhos_rotinas)=={'saj','sisbajud'}
  assert [a.cabecalhos_rotinas[g].itemcget(a.cabecalhos_rotinas[g].find_withtag('titulo')[0],'text') for g in ('saj','sisbajud')]==['ROTINA SAJ','ROTINA SISBAJUD']
- ordem=('transicao','juntada','sigilo','liberacao','observacao','minutar','desdobrar','relacionamento')
+ ordem=('minutar','desdobrar','relacionamento','transicao','juntada','sigilo','liberacao','observacao')
  assert len(a.icones_funcoes)==8
  assert list(a.linhas_funcoes)==list(ordem)
  for chave in ordem:
@@ -53,7 +53,7 @@ try:
  canvas=a.caixa_ignorar_erros.master.master
  for largura,altura in ((1366,768),(1280,720),(1000,680)):
   r.geometry(f'{largura}x{altura}+0+0');canvas.yview_moveto(0);r.update()
-  assert a.cabecalhos_rotinas['saj'].winfo_rooty()<a.cabecalhos_rotinas['sisbajud'].winfo_rooty()
+  assert a.cabecalhos_rotinas['sisbajud'].winfo_rooty()<a.cabecalhos_rotinas['saj'].winfo_rooty()
   assert a.linhas_funcoes['relacionamento'].winfo_rooty()+a.linhas_funcoes['relacionamento'].winfo_height()<=canvas.winfo_rooty()+canvas.winfo_height()
   canvas.yview_moveto(1);r.update()
   botoes=[w for w in m.visitar_widgets(a.caixa_ignorar_erros.master) if isinstance(w,m.principal.ttk.Button) and str(w.cget('text')) in ('Conferir planilha e ações','Calibrar imagens')]

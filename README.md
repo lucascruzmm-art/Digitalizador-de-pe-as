@@ -1,6 +1,20 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.34
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.35
 
-## 1.3.34 — Verificar relacionamento integrado (aguardando validação)
+## 1.3.35 — Interface de relacionamento padronizada
+
+Aplica a prévia aprovada pelo usuário: **Rotina Sisbajud acima de Rotina SAJ**, sem as contagens “3 robôs” e “5 funções” nos títulos. O painel de relacionamento usa o mesmo padrão de cores, fontes Segoe UI, ícones de contorno, caixas de seleção, tabela e botões das rotinas SAJ.
+
+Quatro cartões apresentam processos, válidos, com relacionamento e sem relacionamento. Os resultados recebem indicadores azuis (COM RELACIONAMENTO) ou verdes (SEM RELACIONAMENTO); as linhas mantêm cores neutras e seleção azul clara. Os botões de navegador, conexão, exclusão, modelo Excel e resultados têm ícones. O seletor de aba usa fundo branco. A disposição adapta-se à largura da janela e mantém rolagem em janelas menores.
+
+**Atualização a partir da 1.3.34:** com o programa fechado, substitua **`robosisbajud_integrado_5func_v1.PY`** e **`integracao_relacionamento.py`**, mantendo-os juntos na pasta principal. Nenhuma biblioteca nova ou recalibração é necessária. Também é possível baixar o repositório completo, preservando suas imagens e calibrações locais. Abra pelo mesmo `iniciar.bat`.
+
+A consulta, conexão, geração de certidões, planilhas, pastas de execução, retomadas e timer conservam o funcionamento da 1.3.34 validada pelo usuário. Motores SAJ e do relacionamento, imagens, calibrações e arquivos BAT foram preservados. Não há mudança nas regras de classificação nem protocolo de ordens.
+
+Verificação: quatro scripts gráficos passaram no Windows emulado, abrangendo a aparência, seleção, rolagem, troca entre modos, consulta simulada, retomadas, timer e exportação. Comparações AST e hashes confirmaram a preservação dos motores. Detalhes em [docs/VALIDACAO_1_3_35.md](docs/VALIDACAO_1_3_35.md).
+
+O desenho desta interface foi aprovado; a implementação 1.3.35 está disponível para validação em uso. **Última versão funcional aprovada: 1.3.34**, commit `e8b8624bca8545d5e98b63609bb94c3dbf04a0b0`. Confirmação do usuário: “Totalmente funcional! A integração funcionou.”
+
+## Histórico — 1.3.34 — Verificar relacionamento integrado (validada)
 
 A opção **Rotina Sisbajud → Verificar relacionamento** agora executa o motor do avulso 0.1.0 testado pelo usuário. Ao selecioná-la, o painel exibe conexão ao navegador, escolha da aba, tabela Processo/Documento/Relacionamento/Resultado, modelo Excel e acesso aos resultados. A seleção e a lista SAJ são recuperadas ao voltar para Rotina SAJ. Os modos executam separadamente; não há encadeamento automático com juntada ou observação nesta versão.
 
@@ -14,7 +28,7 @@ A opção **Rotina Sisbajud → Verificar relacionamento** agora executa o motor
 
 As rotinas SAJ e seus motores/calibrações foram preservados. **SEM RELACIONAMENTO → código 938** continua aceito na juntada. Minutar ordem e Desdobrar ordem permanecem em preparação no integrado; o experimental de desdobramento continua avulso. A consulta não protocola ordens e não altera processos no SAJ. Limites do site e recuperação insegura interrompem o lote.
 
-Verificação: 39 scripts de regressão local, 5 scripts de interface no Windows emulado e 17 testes do motor/planilhas/conexão passaram. As consultas de teste usam páginas locais simuladas, sem acesso a processos reais. A integração 1.3.34 ainda aguarda validação do usuário; a última referência aprovada permanece 1.3.33. Veja [docs/VALIDACAO_1_3_34.md](docs/VALIDACAO_1_3_34.md).
+Verificação: 39 scripts de regressão local, 5 scripts de interface no Windows emulado e 17 testes do motor/planilhas/conexão passaram. As consultas de teste usam páginas locais simuladas, sem acesso a processos reais. A integração 1.3.34 foi validada pelo usuário: “Totalmente funcional! A integração funcionou.” Ela passa a ser a referência estável funcional. Veja [docs/VALIDACAO_1_3_34.md](docs/VALIDACAO_1_3_34.md).
 
 ## Histórico — versão aprovada e referência estável: 1.3.33
 
