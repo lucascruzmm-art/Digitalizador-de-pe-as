@@ -2,7 +2,7 @@
   "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.32",
   "data": "2026-12-09",
   "revisao": "ativar_titulo_pendencias_antes_de_enter",
-  "situacao": "1_3_32_testes_locais_e_windows_emulado_passaram_pendente_usuario",
+  "situacao": "1_3_32_validada_pelo_usuario",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -32,7 +32,7 @@
   "filtro_somente_decisao_validado_pelo_usuario": false,
   "prefiltro_ocr_para_peticoes": false,
   "ocr_pode_pular_decisao": false,
-  "versao_mais_recente_aprovada": "1.3.29",
+  "versao_mais_recente_aprovada": "1.3.32",
   "aprovacao_1_3_8": {
     "data": "2026-12-03",
     "commit_codigo": "0eb13f9902f13225c1ccb324f69b81c1ceb37a9f",
@@ -225,6 +225,12 @@
     "largura_da_barra": "busca pelo texto claro do recorte existente",
     "testes_locais": 39,
     "testes_windows_emulado": 3,
-    "validado_no_saj_real": false
+    "validado_no_saj_real": true
+  },
+  "aprovacao_1_3_32": {
+    "data": "2026-12-09",
+    "commit_codigo": "477d2cbb962fe3e49c20109c595bd0703fcff129",
+    "confirmacao_usuario": "Versão validada",
+    "escopo": "Versão 1.3.32 validada pelo usuário no fluxo testado, incluindo clique no título Pendências e Prazos para ativar a janela e envio de Enter. Passa a ser a referência estável. Não amplia automaticamente a homologação para combinações ainda não testadas."
   }
 }

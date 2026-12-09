@@ -1,6 +1,12 @@
 # Robô Sisbajud TJSP — Integrado — Versão 1.3.32
 
-## Correção 1.3.32 — ativar o título e dar Enter (09/12/2026)
+## Versão validada e referência estável: 1.3.32
+
+**Validada pelo usuário em 09/12/2026:** “Versão validada”. Código aprovado: `477d2cbb962fe3e49c20109c595bd0703fcff129`.
+
+A 1.3.32 passa a ser a última versão aprovada e a referência para próximas alterações ou restauração, incluindo o fechamento de Pendências e Prazos pelo clique no título antes de Enter, no fluxo testado pelo usuário. Este registro preserva o código, as imagens e as calibrações. Não exige novo download. As aprovações e verificações anteriores abaixo são históricas.
+
+## Correção 1.3.32 — ativar o título e dar Enter (validada em 09/12/2026)
 
 Aplica a sequência proposta pelo usuário para a janela de pendências durante a juntada com Encerrar pendência desmarcado:
 
@@ -14,7 +20,7 @@ Quando a legenda só é reconhecida pelo Windows, o recurso nativo também passa
 
 **Atualização:** substitua juntos `robosisbajud_integrado_5func_v1.PY` e `robo_sisbajud_v9.py`. Preserve o motor de observação da 1.3.30, as imagens e suas calibrações. Não foi criada nova imagem obrigatória nem adicionada biblioteca. Se o texto do título tiver aparência/escala diferente, a calibração existente do título continua sendo o local para ajustar o recorte.
 
-Passaram **39 scripts locais e 3 scripts no Windows emulado**. O teste dedicado criou um painel Win32 que só aceita Enter após receber o clique real na sua legenda, confirmando a ordem dos eventos. A comparação do recorte foi verificada separadamente com a imagem distribuída em uma barra mais estreita. Ainda aguarda teste na sessão real do usuário. Detalhes em [docs/VALIDACAO_1_3_32.md](docs/VALIDACAO_1_3_32.md).
+Passaram **39 scripts locais e 3 scripts no Windows emulado**. O teste dedicado criou um painel Win32 que só aceita Enter após receber o clique real na sua legenda, confirmando a ordem dos eventos. A comparação do recorte foi verificada separadamente com a imagem distribuída em uma barra mais estreita. Validada pelo usuário no fluxo testado. Detalhes em [docs/VALIDACAO_1_3_32.md](docs/VALIDACAO_1_3_32.md).
 
 ## Correção 1.3.31 — Pendências e Prazos (09/12/2026, aguardando teste do usuário)
 
@@ -37,7 +43,7 @@ Use os mesmos BATs. Atualize o arquivo integrado e os motores `robo_sisbajud_v9.
 
 Verificação: **37 scripts locais e 4 scripts gráficos no Windows emulado passaram**, incluindo um diálogo nativo simulado, edição/exportação de observações e regressão de retomada. A validação no SAJ real do usuário permanece pendente. Detalhes em [docs/VALIDACAO_1_3_30.md](docs/VALIDACAO_1_3_30.md).
 
-## Referência estável e última versão aprovada: 1.3.29
+## Histórico — aprovação 1.3.29
 
 **Aprovada pelo usuário em 04/12/2026:** “Aprovada a versão 1.3.29”. Código aprovado: `128c1635ff0001fd9b40a3ad57adbe5eedf7a528`. Esta passa a ser a referência estável para próximas alterações e eventual restauração, incluindo a nova interface e os ícones ajustados à referência.
 

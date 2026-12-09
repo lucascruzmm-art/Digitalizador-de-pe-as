@@ -1,6 +1,6 @@
 # Verificação 1.3.32 — título antes de Enter
 
-Base: 1.3.31 (`5871c3e8be6a75c4d6ba54e375e32c10518d6bd8`). Data: 09/12/2026. Aguarda teste no SAJ real.
+Base: 1.3.31 (`5871c3e8be6a75c4d6ba54e375e32c10518d6bd8`). Data: 09/12/2026. Validada pelo usuário em 09/12/2026: “Versão validada”. Código validado: `477d2cbb962fe3e49c20109c595bd0703fcff129`.
 
 ## Mudança
 
@@ -19,4 +19,4 @@ O monitor só atua na juntada sem Encerrar pendência selecionado. O motor não 
 - `test_fechar_nativo_windows.py`: regressão com Enter deliberadamente ignorado e fechamento pelo botão Fechar nativo.
 - Compilação Python, SHA256 e comparação de todos os blobs da árvore antes da publicação.
 
-As janelas destes testes simulam o SAJ. Não houve acesso à sessão real do usuário. A versão 1.3.29 continua sendo a última aprovação registrada.
+As janelas dos testes técnicos acima simulam o SAJ. Posteriormente, o usuário validou a versão 1.3.32 no fluxo testado e ela passa a ser a última versão aprovada. O registro de aprovação não altera o código nem amplia a homologação para combinações não testadas.
