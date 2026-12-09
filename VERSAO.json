@@ -2,7 +2,7 @@
   "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.33",
   "data": "2026-12-09",
   "revisao": "interface_rotina_saj_e_rotina_sisbajud_sem_numeros",
-  "situacao": "1_3_33_interface_implementada_conforme_layout_aprovado_pendente_teste_usuario",
+  "situacao": "1_3_33_aprovada_pelo_usuario",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -14,7 +14,7 @@
     "Rotina Sisbajud: Verificar relacionamento",
     "Encerrar pendência: Todas (oculta)"
   ],
-  "interface_aprovada_pelo_usuario": false,
+  "interface_aprovada_pelo_usuario": true,
   "peticoes_fluxo_beta7_validado_pelo_usuario": true,
   "interface_anterior_aprovada_pelo_usuario": true,
   "tema_interface": "SAJ moderno",
@@ -34,7 +34,7 @@
   "filtro_somente_decisao_validado_pelo_usuario": false,
   "prefiltro_ocr_para_peticoes": false,
   "ocr_pode_pular_decisao": false,
-  "versao_mais_recente_aprovada": "1.3.32",
+  "versao_mais_recente_aprovada": "1.3.33",
   "aprovacao_1_3_8": {
     "data": "2026-12-03",
     "commit_codigo": "0eb13f9902f13225c1ccb324f69b81c1ceb37a9f",
@@ -256,6 +256,12 @@
     "icones_lucide_embutidos": 26,
     "testes_locais": 39,
     "testes_graficos_windows_emulado": 6,
-    "implementacao_validada_pelo_usuario": false
+    "implementacao_validada_pelo_usuario": true
+  },
+  "aprovacao_1_3_33": {
+    "data": "2026-12-09",
+    "commit_codigo": "f07dfb140edeffd397a726b2a262d857d1224c81",
+    "confirmacao_usuario": "Versão aprovada.",
+    "escopo": "Versão 1.3.33 aprovada no fluxo testado pelo usuário, incluindo a interface com Rotina SAJ e Rotina Sisbajud sem numeração. As três opções Sisbajud ainda aguardam a integração dos respectivos motores. Não amplia automaticamente a homologação para combinações não testadas."
   }
 }

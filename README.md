@@ -1,6 +1,12 @@
 # Robô Sisbajud TJSP — Integrado — Versão 1.3.33
 
-## Interface 1.3.33 — Funções por rotina, sem números (09/12/2026)
+## Versão aprovada e referência estável: 1.3.33
+
+**Aprovada pelo usuário em 09/12/2026:** “Versão aprovada.” Código aprovado: `f07dfb140edeffd397a726b2a262d857d1224c81`.
+
+A 1.3.33 passa a ser a última versão aprovada e a referência para próximas alterações ou restauração, incluindo o menu Funções separado em Rotina SAJ e Rotina Sisbajud, sem numeração. As três opções Sisbajud permanecem preparadas na interface e aguardam integração dos motores. Este registro não altera código, imagens ou calibrações e não exige novo download. As aprovações anteriores abaixo são históricas.
+
+## Interface 1.3.33 — Funções por rotina, sem números (aprovada em 09/12/2026)
 
 Implementa a imagem aprovada pelo usuário: menu **Funções** com duas seções visíveis, **ROTINA SAJ — 5 funções** e **ROTINA SISBAJUD — 3 robôs**. Os números das etapas foram retirados. Os ícones ficam à esquerda e as caixas à direita, com subopções abaixo.
 
@@ -12,9 +18,9 @@ O visual mantém tabela editável, seleção múltipla, relatórios, retomada, c
 
 **Atualização a partir da 1.3.32:** basta substituir `robosisbajud_integrado_5func_v1.PY`. Mantenha os motores e suas imagens/calibrações. O funcionamento de fechamento de Pendências e Prazos validado na 1.3.32 foi preservado.
 
-Verificação: **39 scripts locais e 6 scripts gráficos no Windows emulado passaram**. Comparação AST confirmou 30 funções/classes de motores, leitura de planilha, resultados e métricas idênticas à base 1.3.32. O layout da prévia foi aprovado; esta implementação aguarda o teste do usuário. Detalhes em [docs/VALIDACAO_1_3_33.md](docs/VALIDACAO_1_3_33.md).
+Verificação: **39 scripts locais e 6 scripts gráficos no Windows emulado passaram**. Comparação AST confirmou 30 funções/classes de motores, leitura de planilha, resultados e métricas idênticas à base 1.3.32. O layout e a implementação foram aprovados pelo usuário no fluxo testado. Detalhes em [docs/VALIDACAO_1_3_33.md](docs/VALIDACAO_1_3_33.md).
 
-## Referência estável — versão validada: 1.3.32
+## Histórico — versão validada 1.3.32
 
 **Validada pelo usuário em 09/12/2026:** “Versão validada”. Código aprovado: `477d2cbb962fe3e49c20109c595bd0703fcff129`.
 
