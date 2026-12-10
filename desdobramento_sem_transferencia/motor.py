@@ -12,9 +12,14 @@ from decimal import Decimal
 from pathlib import Path
 from urllib.parse import urlsplit
 from pypdf import PdfReader
-from navegador import URL_ORDENS,preparar_pagina,pagina_sisbajud
-from regras import normalizar,dinheiro,classificar,periodo_valido
-from planilhas import exportar_excel,salvar_estado
+if __package__:
+    from .navegador import URL_ORDENS,preparar_pagina,pagina_sisbajud
+    from .regras import normalizar,dinheiro,classificar,periodo_valido
+    from .planilhas import exportar_excel,salvar_estado
+else:
+    from navegador import URL_ORDENS,preparar_pagina,pagina_sisbajud
+    from regras import normalizar,dinheiro,classificar,periodo_valido
+    from planilhas import exportar_excel,salvar_estado
 
 TABELAS='table, mat-table, [role="table"]'
 LINHAS='tbody tr, tr.mat-row, mat-row, [role="row"]'

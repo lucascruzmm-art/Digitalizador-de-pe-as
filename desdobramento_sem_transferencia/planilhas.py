@@ -5,7 +5,10 @@ import os
 from pathlib import Path
 from openpyxl import Workbook,load_workbook
 from openpyxl.styles import Font,PatternFill
-from regras import normalizar,processo_cnj
+if __package__:
+    from .regras import normalizar,processo_cnj
+else:
+    from regras import normalizar,processo_cnj
 
 SUCESSOS={'CONCLUIDO','SEM ORDENS'}
 

@@ -38,7 +38,7 @@ try:
  assert not a.acoes_vars['transicao'].get() and not a.grupos_vars['transicao'].get()
  a.titulos_grupos['juntada'].event_generate('<Button-1>');r.update()
  assert a.acoes_vars['juntada'].get()
- for chave in ('minutar','desdobrar'):
+ for chave in ('minutar',):
   a.caixas_acoes_interface[chave].invoke()
   with patch.object(m.principal.messagebox,'showinfo') as aviso,patch.object(m,'MotorIntegrado') as motor:
    a.iniciar(True);aviso.assert_called_once();motor.assert_not_called()
@@ -60,7 +60,7 @@ try:
   assert len(botoes)==2
   assert all(w.winfo_rooty()+w.winfo_height()<=canvas.winfo_rooty()+canvas.winfo_height()+2 for w in botoes)
  assert not erros,erros
- print('PASSOU: dois grupos sem números, oito funções/ícones, caixas à direita, pais/filhos independentes, Sisbajud sem motor bloqueado, cliques nos títulos, bloqueio em execução e rolagem em três tamanhos.')
+ print('PASSOU: dois grupos sem números, oito funções/ícones, caixas à direita, pais/filhos independentes, Minutar sem motor bloqueado, cliques nos títulos, bloqueio em execução e rolagem em três tamanhos.')
 finally:
  for tarefa in r.tk.call('after','info'):r.after_cancel(tarefa)
  r.destroy()

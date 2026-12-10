@@ -1,6 +1,6 @@
 # Desdobramento sem transferência — avulso 0.1.7
 
-Versão de testes em pasta própria, ainda separada do robô principal. Usa Playwright na página Ordens Judiciais do Sisbajud e preserva a planilha de entrada.
+Motor 0.1.7 aprovado pelo usuário em 10/12/2026: “Versão aprovada!”. Integrado ao principal 1.3.36 pela função Rotina Sisbajud → Desdobrar ordem, mantendo o iniciador avulso disponível nesta pasta. A integração aguarda validação própria. Usa Playwright na página Ordens Judiciais do Sisbajud e preserva a planilha de entrada. Apenas os imports foram adaptados para uso como pacote; as funções de consulta, classificação e PDF foram preservadas.
 
 ## Atualização 0.1.7 — aceitar os dois títulos de detalhamento do Sisbajud
 

@@ -1,6 +1,10 @@
 """Playwright é criado e utilizado exclusivamente na thread do serviço."""
-from navegador import verificar_conexao,escolher_pagina
-from motor import executar_com_pagina
+if __package__:
+    from .navegador import verificar_conexao,escolher_pagina
+    from .motor import executar_com_pagina
+else:
+    from navegador import verificar_conexao,escolher_pagina
+    from motor import executar_com_pagina
 
 
 def executar_sessao(endereco,identificador,registros,pasta_base,**kwargs):

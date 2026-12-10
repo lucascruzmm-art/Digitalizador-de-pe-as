@@ -1,10 +1,32 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.35
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.36
 
-## Novo avulso para testes: Desdobramento sem transferência 0.1.7
+## Desdobrar ordem — sem transferência
 
-Disponível em [desdobramento_sem_transferencia/](desdobramento_sem_transferencia/README.md). Usa Playwright na página Ordens Judiciais, entrada com uma coluna de processos, datas inicial/final obrigatórias selecionadas nos calendários do site, classificações em Observação e PDFs por processo. Execute o instalador e o iniciador da própria pasta. A revisão 0.1.7 corrige a rejeição do segundo PDF ao aceitar também o título de detalhamento de desdobramento de bloqueio, confirmado no documento real. Mantém a conferência de processo/protocolo, as consultas independentes e os PDFs individuais por ordem. Mantém as correções de calendário, identidade e retorno à consulta. Aguarda validação no Sisbajud real; não altera o principal 1.3.35 nem o experimental antigo `desdobrar_ordens/`.
+A função **Rotina Sisbajud → Desdobrar ordem** agora executa o motor **0.1.7 aprovado pelo usuário**. O painel segue o visual das demais rotinas, com conexão ao navegador, datas inicial/final, cartões de andamento, seleção múltipla e tabela **Processo / Observação / Resultado**. A Rotina Sisbajud permanece acima da SAJ e os títulos continuam sem contagens.
 
-## 1.3.35 — Interface de relacionamento padronizada
+**Atualização a partir da 1.3.35:** feche o programa e substitua o arquivo `robosisbajud_integrado_5func_v1.PY`, adicione `integracao_desdobramento.py` na pasta principal e copie a pasta completa `desdobramento_sem_transferencia/` desta versão. Mantenha `integracao_relacionamento.py`, `relacionamento_bancario/` e os demais arquivos existentes juntos. Também é possível extrair o pacote completo em outra pasta e copiar suas imagens/calibrações locais. Abra pelo mesmo `iniciar.bat`. Não há bibliotecas novas para quem já usa o relacionamento integrado; se necessário, use o instalador existente.
+
+### Uso
+
+1. Marque **Desdobrar ordem** na Rotina Sisbajud.
+2. Escolha a planilha Excel/CSV com uma coluna **Processo** ou **Número do Processo** e a **Pasta de resultados e PDFs**.
+3. Clique em **Conferir planilha** e informe **Data inicial** e **Data final** do protocolamento em DD/MM/AAAA.
+4. Use **Abrir navegador**, faça login e deixe **Ordens Judiciais** aberta. Clique em **Verificar conexão** e selecione a aba.
+5. Clique em **Iniciar lote** ou selecione linhas e use **Executar selecionado**.
+
+A rotina aplica as datas pelos calendários do site, consulta todas as ordens do período e detalha apenas as Respondidas. Antes de cada ordem seguinte faz nova consulta do mesmo processo/período e seleciona pelo protocolo. Salva PDFs originais separados como `processo.pdf`, `processo (1).pdf`, `processo (2).pdf`. Aceita os dois títulos de detalhamento identificados no Sisbajud e confere processo/protocolo antes de salvar. Situações ainda sem resposta, como Consolidando respostas, aparecem literalmente em Resultado.
+
+**Observação** recebe NEGATIVO, IRRISÓRIO, PARCIAL ou INTEGRAL; várias ordens ficam separadas por `/`, por exemplo `NEGATIVO/PARCIAL`. O limite de irrisório permanece abaixo de R$ 150,00. A entrada é preservada. Não há transferência, desbloqueio, salvamento de alterações ou protocolo de ordens.
+
+Cada execução cria uma pasta `Execucao_NNN` com os PDFs, `RESULTADO.xlsx` (três colunas e aba Ordens), entrada consultada e arquivos técnicos. Um PDF rejeitado fica separado em `_diagnostico_pdf/`, sem contar como concluído. Use **Abrir resultados** para acessar a pasta e **Exportar relatório** para salvar outro Excel. Dois cliques numa linha mostram detalhes e caminhos dos PDFs.
+
+**Retomadas:** Retomar lote consulta os pendentes do lote atual; Retomar erros inclui somente falhas. Os resultados concluídos permanecem na sessão, com os PDFs nas respectivas pastas originais. A nova execução guarda o relatório consolidado e os novos PDFs; não copia os PDFs das execuções anteriores. O timer exclui a pausa. Se mudar o período depois de iniciar, use Iniciar lote para refazer a lista com as novas datas. Se trocar a planilha, confira-a novamente antes de executar.
+
+Os modos SAJ, Relacionamento e Desdobramento mantêm listas, resultados e métricas separados ao alternar durante a sessão. O perfil de navegador e as preferências de pasta/período do avulso são reaproveitados. O avulso continua disponível pelo iniciador de sua própria pasta. **Minutar ordem** permanece em preparação; o desdobramento com transferência será tratado posteriormente.
+
+Verificação: 17 testes de regras/PDFs, um teste de serviço com CDP real e site simulado e oito scripts gráficos no Windows emulado passaram. As funções do motor 0.1.7 foram preservadas por comparação AST; os motores SAJ e relacionamento, requisitos, imagens e iniciadores foram preservados. A integração 1.3.36 aguarda validação do usuário no site real. Detalhes em [docs/VALIDACAO_1_3_36.md](docs/VALIDACAO_1_3_36.md).
+
+## Histórico — 1.3.35 — Interface de relacionamento padronizada
 
 Aplica a prévia aprovada pelo usuário: **Rotina Sisbajud acima de Rotina SAJ**, sem as contagens “3 robôs” e “5 funções” nos títulos. O painel de relacionamento usa o mesmo padrão de cores, fontes Segoe UI, ícones de contorno, caixas de seleção, tabela e botões das rotinas SAJ.
 
