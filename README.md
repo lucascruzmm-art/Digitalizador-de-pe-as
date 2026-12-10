@@ -1,4 +1,12 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.41
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.42
+
+## Desbloqueio — confirmação do juiz com Enter (1.3.42)
+
+Após selecionar **Desbloquear valor** em todas as contas verdes, uma a uma e rolando a página, preenche somente o nome completo do juiz do cabeçalho e confirma com **Enter**. Em seguida mantém Salvar → Protocolar → Confirmar → Gerar Recibo. A seleção de todas as contas verdes já existia; o ajuste desta versão é a confirmação do juiz.
+
+O critério é o total superior positivo e menor que R$ 150, sem somar ou classificar saldos de cada conta. Preserva os valores preenchidos pelo site. O PDF do recibo é obtido diretamente, sem Ctrl+S, na pasta escolhida, com número do processo e sufixos para ordens distintas. A revisão humana por ordem e o diário contra reenvio continuam ativos.
+
+Para atualizar a partir da 1.3.41, feche o programa e substitua `robosisbajud_integrado_5func_v1.PY` e `desdobramento_sem_transferencia/desbloqueio.py`, ou use o pacote completo. Nenhuma dependência nova. Validação local: [docs/VALIDACAO_1_3_42.md](docs/VALIDACAO_1_3_42.md). A execução real desta revisão ainda precisa ser validada pelo usuário.
 
 ## Desbloqueio — correção da leitura do juiz no cabeçalho
 

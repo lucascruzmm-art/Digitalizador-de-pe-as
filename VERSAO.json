@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.41",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.42",
   "data": "2026-12-10",
-  "revisao": "correcao_juiz_cabecalho_desbloqueio",
-  "situacao": "1_3_41_correcao_juiz_aguardando_validacao",
+  "revisao": "confirmar_juiz_enter_desbloqueio",
+  "situacao": "1_3_42_desbloqueio_aguardando_validacao",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -383,5 +383,10 @@
     "metadados_cabecalho": true,
     "excluir_campo_editavel_e_tabelas": true,
     "revisao_humana_por_ordem_preservada": true
+  },
+  "desbloqueio_1_3_42": {
+    "confirmar_juiz_com_enter": true,
+    "todas_contas_verdes": true,
+    "validado_no_sisbajud_real": false
   }
 }

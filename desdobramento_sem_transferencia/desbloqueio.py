@@ -275,7 +275,8 @@ def selecionar_desbloqueios(page,plano,cancelar):
  juiz=page.get_by_label(re.compile(r'^Juiz Solicitante\s*\*?$',re.I))
  if not juiz.count():juiz=page.get_by_placeholder(re.compile(r'^Juiz Solicitante\s*\*?$',re.I))
  juiz=consulta.unico(juiz,'Campo Juiz Solicitante')
- juiz.fill(plano['juiz']);juiz.press('Tab')
+ # Confirma o nome no campo como no fluxo manual; Salvar continua sendo um clique separado.
+ juiz.fill(plano['juiz']);juiz.press('Enter');juiz.press('Tab')
  if ' '.join(juiz.input_value().split())!=plano['juiz']:raise ConferenciaNecessaria('Juiz não confirmado no campo.')
  novo,_=criar_plano(page,plano['processo'],plano['protocolo'],cancelar)
  if not novo or novo['assinatura']!=plano['assinatura']:raise ConferenciaNecessaria('Dados da ordem mudaram após a revisão. Revise novamente.')

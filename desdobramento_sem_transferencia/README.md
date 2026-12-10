@@ -118,3 +118,7 @@ Parada manual, limite do site ou impossibilidade de restaurar a consulta interro
 A versão é avulsa e aguarda teste no Sisbajud real. Os testes locais usam páginas simuladas e requisições interceptadas, sem acesso a processos reais. A validação inclui múltiplas ordens com arquivos originais separados, leitura de painel recolhido, preservação de PDF com classificação pendente, valor zero explícito, ausência de valor sem presumir zero, proteção contra sobrescrita, paginação e avanço ao próximo processo, além de teste gráfico no Windows emulado.
 
 Revisões anteriores: 0.1.1 corrigiu a espera pelos calendários e filtros; 0.1.2 corrigiu a espera pela identidade do detalhamento e o aviso final; 0.1.3 corrigiu o retorno à lista. A 0.1.4 mantém esses ajustes e substitui a união automática por PDFs separados por ordem, conforme orientação mais recente do usuário.
+
+### Integrado 1.3.42
+
+Confirma o nome do juiz com Enter após selecionar todas as contas verdes. Mantém os valores do site, a revisão por ordem e a captura direta do recibo PDF.
