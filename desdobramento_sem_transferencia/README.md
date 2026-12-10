@@ -1,8 +1,20 @@
-# Desdobramento sem transferência — avulso 0.1.5
+# Desdobramento sem transferência — avulso 0.1.6
 
 Versão de testes em pasta própria, ainda separada do robô principal. Usa Playwright na página Ordens Judiciais do Sisbajud e preserva a planilha de entrada.
 
-## Atualização 0.1.5 — consultar novamente antes de cada ordem seguinte
+## Atualização 0.1.6 — preservar o PDF recusado para diagnóstico
+
+O fluxo permanece: abrir os três pontinhos da primeira ordem, Detalhar, Exportar PDF e salvar `processo.pdf`; fazer nova consulta do mesmo processo/período, localizar o protocolo da segunda ordem, abrir seus três pontinhos, Detalhar, Exportar PDF e salvar `processo (1).pdf`. Cada ordem gera seu próprio arquivo. A seleção usa o protocolo para não confundir ordens quando a lista muda de posição.
+
+O teste real da 0.1.5 ainda apresentou rejeição do título do segundo PDF. Esta revisão **não declara resolvida a causa dessa rejeição**. Ela preserva os bytes do PDF recusado na subpasta `_diagnostico_pdf/` da execução, com o nome previsto para a ordem, e registra o caminho no erro. Um JSON auxiliar informa o protocolo esperado, motivo da rejeição e início do texto extraído. Candidatos repetidos são deduplicados; candidatos diferentes ganham sufixo `.tentativa2`, sem substituir arquivos anteriores.
+
+O documento rejeitado não entra na lista de PDFs concluídos nem gera classificação de sucesso. Os PDFs válidos anteriores permanecem salvos. Nenhuma validação de título, processo ou protocolo foi removida.
+
+**Atualizar a 0.1.5:** feche o avulso e substitua `motor.py` e `robo_desdobramento.py`. Não é preciso reinstalar bibliotecas. Execute somente um processo que falhou com duas ordens; se houver nova rejeição, envie o arquivo da segunda ordem que o log indicar em `_diagnostico_pdf/`. Assim será possível examinar o documento efetivamente rejeitado, em vez de inferir seu conteúdo pelo primeiro PDF.
+
+Verificação local: cinco testes de preservação/validação e cinco testes de Chromium, incluindo consultas independentes para duas/três ordens, lista reordenada e falha na segunda preservando o primeiro PDF e a evidência. Não houve teste nesta revisão no Sisbajud real.
+
+## Consulta independente por ordem (desde 0.1.5) — consultar novamente antes de cada ordem seguinte
 
 Aplica o ciclo solicitado pelo usuário: consulta o processo, detalha e salva a primeira ordem; volta, recarrega a página de Ordens Judiciais, faz uma nova consulta do mesmo processo com o mesmo período e seleciona o protocolo da segunda ordem. Repete a consulta independente para a terceira ordem e as seguintes.
 

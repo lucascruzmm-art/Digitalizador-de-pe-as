@@ -2,6 +2,8 @@
 import base64
 import copy
 import io
+import hashlib
+import json
 import os
 import re
 import time
@@ -498,6 +500,39 @@ def validar_pdf(dados,processo,protocolo):
     if normalizar(processo) not in n or normalizar(protocolo) not in n:raise RuntimeError('PDF não corresponde ao processo/protocolo consultado.')
 
 
+def preservar_pdf_rejeitado(dados,processo,protocolo,destino,motivo):
+    """Guarda evidência fora dos PDFs válidos, sem substituir arquivos anteriores."""
+    if not dados.startswith(b'%PDF-'):return None
+    pasta=Path(destino).parent/'_diagnostico_pdf'
+    pasta.mkdir(parents=True,exist_ok=True)
+    digest=hashlib.sha256(dados).hexdigest()
+    base=Path(destino).stem
+    indice=0
+    while True:
+        nome=base+('' if indice==0 else '.tentativa'+str(indice+1))+'.pdf'
+        arquivo=pasta/nome
+        try:
+            with arquivo.open('xb') as f:
+                f.write(dados);f.flush();os.fsync(f.fileno())
+            break
+        except FileExistsError:
+            if arquivo.read_bytes()==dados:return str(arquivo.resolve())
+            indice+=1
+    info=dict(estado='REJEITADO — não é resultado concluído',processo_esperado=processo,
+              protocolo_esperado=protocolo,motivo=str(motivo),sha256=digest)
+    try:
+        with io.BytesIO(dados) as conteudo:
+            reader=PdfReader(conteudo)
+            info['paginas']=len(reader.pages)
+            info['inicio_texto_extraido']='\n'.join(p.extract_text() or '' for p in reader.pages)[:4000]
+    except Exception as exc:info['erro_extracao']=str(exc)
+    try:
+        with arquivo.with_suffix('.json').open('x',encoding='utf-8') as f:
+            json.dump(info,f,ensure_ascii=False,indent=2)
+    except OSError:pass  # O PDF original já está preservado; metadados são auxiliares.
+    return str(arquivo.resolve())
+
+
 def exportar_pdf(page,processo,protocolo,destino,cancelar):
     conferir_parada(cancelar)
     aba=None
@@ -506,13 +541,23 @@ def exportar_pdf(page,processo,protocolo,destino,cancelar):
             unico(page.get_by_role('button',name=re.compile(r'^Exportar PDF$',re.I)),'Exportar PDF').click(timeout=10000)
         aba=evento.value;aba.wait_for_url('blob:https://sisbajud.cnj.jus.br/**',timeout=20000)
         codigo=r'''async url=>{const r=await fetch(url);if(!r.ok)throw Error('Falha no PDF');const a=new Uint8Array(await r.arrayBuffer());let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s);}'''
-        erros=[];dados=None
+        erros=[];diagnosticos=[];dados=None
         for origem in (page,aba):
+            candidato=None
             try:
                 candidato=base64.b64decode(origem.evaluate(codigo,aba.url),validate=True)
                 validar_pdf(candidato,processo,protocolo);dados=candidato;break
-            except Exception as exc:erros.append(str(exc))
-        if dados is None:raise RuntimeError('PDF não validado: '+' | '.join(erros))
+            except Exception as exc:
+                erros.append(str(exc))
+                if candidato is not None:
+                    try:
+                        caminho=preservar_pdf_rejeitado(candidato,processo,protocolo,destino,exc)
+                        if caminho and caminho not in diagnosticos:diagnosticos.append(caminho)
+                    except Exception as falha:
+                        erros.append('Não foi possível preservar o PDF rejeitado: '+str(falha))
+        if dados is None:
+            detalhe=(' | PDF rejeitado preservado para diagnóstico: '+'; '.join(diagnosticos)) if diagnosticos else ''
+            raise RuntimeError('PDF não validado: '+' | '.join(erros)+detalhe)
         conferir_parada(cancelar)
         destino=Path(destino);destino.parent.mkdir(parents=True,exist_ok=True)
         if destino.exists():raise RuntimeError('PDF já existente; não será sobrescrito: '+str(destino))
@@ -645,7 +690,7 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
         for r in dados:
             if r['processo']==processo and r is not reg:r.update({k:copy.deepcopy(v) for k,v in reg.items() if k!='linha'})
         salvar()
-    salvar_estado(pasta/'PARAMETROS.json',dict(data_inicial=periodo[0],data_final=periodo[1],limite_irrisorio='150.00',versao='0.1.5'))
+    salvar_estado(pasta/'PARAMETROS.json',dict(data_inicial=periodo[0],data_final=periodo[1],limite_irrisorio='150.00',versao='0.1.6'))
     exportar_excel(pasta/'ENTRADA_CONSULTADA.xlsx',[r for r in dados if r['processo'] in escolhidos]);salvar()
     try:
         for processo in lista:

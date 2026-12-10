@@ -65,7 +65,7 @@ class Fluxo(unittest.TestCase):
   self.executar([registro(P1)]);r=self.dados[0];self.assertEqual(r['estado'],'AGUARDANDO');self.assertEqual(r['observacao'],'PARCIAL');self.assertIn('Consolidando respostas',r['resultado']);self.assertTrue(Path(r['pdf']).is_file())
  def test_pdf_errado_nao_vira_sucesso(self):
   self.site([ordem(20260080150776,pdf_protocolo='99999999999999')]);self.executar([registro(P1)])
-  self.assertEqual(self.dados[0]['estado'],'ERRO');self.assertIn('PDF não validado',self.dados[0]['resultado']);self.assertFalse(self.dados[0]['pdf']);self.assertFalse(list(Path(self.tmp.name).rglob('*.pdf')))
+  self.assertEqual(self.dados[0]['estado'],'ERRO');self.assertIn('PDF não validado',self.dados[0]['resultado']);self.assertFalse(self.dados[0]['pdf']);arquivos=list(Path(self.tmp.name).rglob('*.pdf'));self.assertEqual(len(arquivos),1);self.assertEqual(arquivos[0].parent.name,'_diagnostico_pdf')
  def test_ordem_fora_do_periodo_nao_e_aberta(self):
   self.site([ordem(20260080150776,data='01/01/2020')]);self.executar([registro(P1)])
   self.assertEqual(self.dados[0]['estado'],'ERRO');self.assertIn('fora do período',self.dados[0]['resultado']);self.assertFalse(list(Path(self.tmp.name).rglob('*.pdf')))

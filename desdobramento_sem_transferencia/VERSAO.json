@@ -1,8 +1,8 @@
 {
-  "versao": "0.1.5",
+  "versao": "0.1.6",
   "data": "2026-12-10",
   "nome": "Desdobramento sem transferência",
-  "situacao": "reconsulta_por_ordem_aguardando_validacao",
+  "situacao": "diagnostico_da_rejeicao_do_segundo_pdf",
   "integrado_ao_principal": false,
   "automacao": "Playwright CDP local",
   "pagina_inicial": "https://sisbajud.cnj.jus.br/ordem-judicial",
@@ -23,10 +23,10 @@
   "irrisorio_menor_que_reais": "150.00",
   "varias_ordens": "PDFs individuais na ordem da lista: processo.pdf, processo (1).pdf, processo (2).pdf; observações separadas por /",
   "recalibracao_necessaria": false,
-  "testes_unitarios_e_browser": 6,
+  "testes_unitarios_e_browser": 10,
   "teste_grafico_windows_emulado": 0,
   "validado_no_sisbajud_real": false,
-  "correcao": "recarregar Ordens Judiciais e consultar o mesmo processo/período antes de cada ordem Respondida seguinte; selecionar por protocolo, preservando PDFs anteriores",
-  "testes_disponiveis_unitarios_e_browser": 43,
+  "correcao": "preservar PDF rejeitado e metadados em _diagnostico_pdf, mantendo consulta independente por protocolo, nomes individuais e validação completa; causa da rejeição ainda em investigação",
+  "testes_disponiveis_unitarios_e_browser": 49,
   "ultima_verificacao_grafica": "0.1.4; classe da interface preservada por AST"
 }

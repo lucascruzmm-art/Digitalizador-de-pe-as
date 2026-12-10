@@ -67,6 +67,23 @@ class ConsultaIndependente(unittest.TestCase):
     self.assertEqual(Path(caminho).read_bytes(),base64.b64decode(o['pdf']))
    self.assertEqual(len(self.ctx.pages),1)
    return dados['observacao']
+ def test_segunda_ordem_rejeitada_preserva_primeiro_e_evidencia(self):
+  a=ordem(20260080150776,bloqueado='0,00');b=ordem(20260080150777);b['pdf']=outro_pdf('20260080150777')
+  self.site([a,b]);eventos=[]
+  with tempfile.TemporaryDirectory() as tmp:
+   ret=executar_com_pagina(self.page,[registro(P1)],tmp,periodo=PERIODO,evento=lambda t,d:eventos.append((t,copy.deepcopy(d))))
+   dados=[d for t,d in eventos if t=='linhas'][-1][0]
+   self.assertEqual(ret['resumo']['erros'],1)
+   self.assertEqual(dados['observacao'],'NEGATIVO')
+   self.assertEqual(dados['ordens'][0]['estado'],'CONCLUIDO')
+   self.assertEqual(dados['ordens'][1]['estado'],'ERRO')
+   self.assertEqual(len(dados['pdfs']),1)
+   self.assertEqual(Path(dados['pdfs'][0]).read_bytes(),base64.b64decode(a['pdf']))
+   pasta=Path(dados['pdfs'][0]).parent
+   self.assertFalse((pasta/(P1+' (1).pdf')).exists())
+   self.assertEqual((pasta/'_diagnostico_pdf'/(P1+' (1).pdf')).read_bytes(),base64.b64decode(b['pdf']))
+   self.assertIn('PDF rejeitado preservado',dados['resultado'])
+   self.assertEqual(len(self.ctx.pages),1)
  def test_duas_ordens_consultadas_independentemente(self):
   self.assertEqual(self.executar_e_conferir([ordem(20260080150776,bloqueado='0,00'),ordem(20260080150777)]),'NEGATIVO/PARCIAL')
  def test_tres_ordens_e_lista_reordenada_preservam_protocolos(self):
