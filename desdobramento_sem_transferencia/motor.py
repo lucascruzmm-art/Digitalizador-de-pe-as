@@ -9,7 +9,7 @@ from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 from urllib.parse import urlsplit
-from pypdf import PdfReader,PdfWriter
+from pypdf import PdfReader
 from navegador import URL_ORDENS,preparar_pagina,pagina_sisbajud
 from regras import normalizar,dinheiro,classificar,periodo_valido
 from planilhas import exportar_excel,salvar_estado
@@ -392,11 +392,7 @@ def abrir_ordem(page,processo,ordem,cancelar,log=lambda t:None):
     aguardar_identidade(page,processo,ordem['protocolo'],cancelar);return True
 
 
-def ler_valores(page):
-    texto=page.locator('body').inner_text()
-    totais=re.findall(r'Valor bloqueado\s*\(bloqueio original e reitera[cç][oõ]es\)\s*:\s*R\$\s*('+MOEDA+r')',texto,re.I)
-    if not totais:raise DadosAindaCarregando('Valor bloqueado total não encontrado; não será presumido como zero.')
-    bloqueado=sum((dinheiro(v) for v in totais),Decimal('0'))
+def valores_divida(page):
     valores=[]
     for t in tabelas(page):
         h=[normalizar(v) for v in t['cabecalhos']]
@@ -407,26 +403,70 @@ def ler_valores(page):
             if len(linha)<=max(ic,it):continue
             if normalizar(linha[it])!='BLOQUEIODEVALORES':continue
             valores.append(dinheiro(linha[ic]))
-    unicos=set(valores)
+    return valores
+
+
+def ler_valores(page,dividas_adicionais=()):
+    texto=page.locator('body').inner_text()
+    totais=re.findall(r'Valor bloqueado\s*\(bloqueio original e reitera[cç][oõ]es\)\s*:?\s*(?:R\$\s*)?('+MOEDA+r')',texto,re.I)
+    if not totais:raise DadosAindaCarregando('O total Valor bloqueado desta ordem não foi identificado; não será presumido como zero.')
+    bloqueado=sum((dinheiro(v) for v in totais),Decimal('0'))
+    unicos=set(valores_divida(page))|set(dividas_adicionais)
     if len(unicos)>1:raise RuntimeError('As linhas de bloqueio mostram dívidas diferentes; conferir manualmente.')
     divida=next(iter(unicos),None)
-    if bloqueado>=Decimal('150') and divida is None:raise DadosAindaCarregando('Valor da dívida ainda não apareceu nas linhas de bloqueio.')
+    if bloqueado>=Decimal('150') and divida is None:raise DadosAindaCarregando('O valor da dívida não foi identificado nas linhas de Bloqueio de valores desta ordem.')
     categoria=classificar(bloqueado,divida)
     detalhe='Bloqueio acima da dívida (integral com excesso).' if divida is not None and bloqueado>divida else ''
     return dict(bloqueado=str(bloqueado),divida=str(divida) if divida is not None else '',classificacao=categoria,detalhe=detalhe)
 
 
-def aguardar_valores(page,cancelar):
-    anterior=None;desde=time.monotonic()
-    def pronto():
-        nonlocal anterior,desde
-        aviso_limite(page)
-        if carregando(page):desde=time.monotonic();return None
-        try:valores=ler_valores(page)
-        except DadosAindaCarregando:return None
-        if valores!=anterior:anterior=valores;desde=time.monotonic();return None
-        return valores if time.monotonic()-desde>=.6 else None
-    return aguardar(page,pronto,cancelar,'Valores do bloqueio/dívida não ficaram disponíveis e estáveis em 30 segundos.')
+def aguardar_valores(page,cancelar,dividas_adicionais=(),segundos=30):
+    anterior=None;desde=time.monotonic();fim=desde+segundos;ultimo='A tela ainda está carregando.'
+    while time.monotonic()<fim:
+        conferir_parada(cancelar);aviso_limite(page)
+        if carregando(page):desde=time.monotonic();page.wait_for_timeout(100);continue
+        try:valores=ler_valores(page,dividas_adicionais)
+        except DadosAindaCarregando as exc:
+            ultimo=str(exc);desde=time.monotonic();page.wait_for_timeout(100);continue
+        if valores!=anterior:anterior=valores;desde=time.monotonic()
+        elif time.monotonic()-desde>=.6:return valores
+        page.wait_for_timeout(100)
+    raise DadosAindaCarregando('Valores não ficaram disponíveis e estáveis em '+str(segundos)+' segundos. '+ultimo)
+
+
+def ler_valores_da_ordem(page,cancelar,log=lambda t:None):
+    """Quando necessário, abre apenas painéis de consulta para expor as respostas."""
+    try:return aguardar_valores(page,cancelar,segundos=3)
+    except DadosAindaCarregando as exc:log('Leitura dos valores: '+str(exc))
+    vistas=set();dividas=set(valores_divida(page))
+    for _ in range(100):
+        conferir_parada(cancelar)
+        paineis=page.locator('mat-expansion-panel-header[aria-expanded="false"]:visible,.mat-expansion-panel-header[aria-expanded="false"]:visible')
+        escolhido=None
+        for i,header in enumerate(paineis.all()):
+            chave=header.get_attribute('id') or header.get_attribute('aria-controls') or str(i)+':'+header.inner_text()
+            if chave not in vistas:
+                vistas.add(chave);escolhido=header
+                ident=header.get_attribute('id')
+                if ident and re.fullmatch(r'[A-Za-z0-9_-]+',ident):escolhido=page.locator('[id="'+ident+'"]:visible')
+                break
+        if escolhido is None:break
+        log('Etapa: abrir painel de respostas da ordem para conferir os valores')
+        clicar_estavel(page,escolhido,'Painel de respostas da ordem',cancelar)
+        page.wait_for_timeout(200)
+        dividas.update(valores_divida(page))
+        try:return aguardar_valores(page,cancelar,dividas,segundos=2)
+        except DadosAindaCarregando:continue
+    return aguardar_valores(page,cancelar,dividas,segundos=8)
+
+
+def nome_pdf_ordem(processo,indice):
+    return processo+('' if indice==0 else ' ('+str(indice)+')')+'.pdf'
+
+
+def atualizar_arquivos(registro):
+    registro['pdfs']=[o['pdf'] for o in registro.get('ordens',[]) if o.get('pdf')]
+    registro['pdf']=' | '.join(registro['pdfs'])
 
 
 def validar_pdf(dados,processo,protocolo):
@@ -457,6 +497,7 @@ def exportar_pdf(page,processo,protocolo,destino,cancelar):
         if dados is None:raise RuntimeError('PDF não validado: '+' | '.join(erros))
         conferir_parada(cancelar)
         destino=Path(destino);destino.parent.mkdir(parents=True,exist_ok=True)
+        if destino.exists():raise RuntimeError('PDF já existente; não será sobrescrito: '+str(destino))
         tmp=destino.with_suffix('.parcial.pdf')
         try:
             with tmp.open('wb') as f:f.write(dados);f.flush();os.fsync(f.fileno())
@@ -548,21 +589,6 @@ def recuperar(page,cancelar,log):
     selecionar_filtros(page,cancelar);limpar(page,cancelar)
 
 
-def unir_pdfs(ordens,destino):
-    fontes=[o for o in ordens if o.get('estado')=='CONCLUIDO' and o.get('pdf')]
-    if not fontes:return ''
-    writer=PdfWriter();destino=Path(destino);tmp=destino.with_suffix('.parcial.pdf')
-    try:
-        for o in fontes:
-            dados=Path(o['pdf']).read_bytes();validar_pdf(dados,destino.stem,o['protocolo'])
-            with io.BytesIO(dados) as f:
-                reader=PdfReader(f)
-                for pagina in reader.pages:writer.add_page(pagina)
-        with tmp.open('wb') as f:writer.write(f);f.flush();os.fsync(f.fileno())
-        os.replace(tmp,destino)
-    finally:writer.close();tmp.unlink(missing_ok=True)
-    return str(destino.resolve())
-
 
 def criar_pasta(base):
     base=Path(base);base.mkdir(parents=True,exist_ok=True)
@@ -588,7 +614,9 @@ def resumir(registro):
 def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cancelar=lambda:False,evento=lambda tipo,dados:None):
     periodo_valido(*periodo)
     preparar_pagina(page);page.set_default_timeout(10000)
-    dados=copy.deepcopy(registros);escolhidos=set(processos) if processos is not None else {r['processo'] for r in dados}
+    dados=copy.deepcopy(registros)
+    for r in dados:r.setdefault('pdfs',[r['pdf']] if r.get('pdf') else [])
+    escolhidos=set(processos) if processos is not None else {r['processo'] for r in dados}
     lista=list(dict.fromkeys(r['processo'] for r in dados if r['processo'] in escolhidos))
     if not lista:raise ValueError('Selecione pelo menos um processo.')
     pasta=criar_pasta(pasta_base);evento('pasta',str(pasta.resolve()));motivo='CONCLUIDO';pesquisados=0
@@ -599,18 +627,20 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
         for r in dados:
             if r['processo']==processo and r is not reg:r.update({k:copy.deepcopy(v) for k,v in reg.items() if k!='linha'})
         salvar()
-    salvar_estado(pasta/'PARAMETROS.json',dict(data_inicial=periodo[0],data_final=periodo[1],limite_irrisorio='150.00',versao='0.1.3'))
+    salvar_estado(pasta/'PARAMETROS.json',dict(data_inicial=periodo[0],data_final=periodo[1],limite_irrisorio='150.00',versao='0.1.4'))
     exportar_excel(pasta/'ENTRADA_CONSULTADA.xlsx',[r for r in dados if r['processo'] in escolhidos]);salvar()
     try:
         for processo in lista:
             conferir_parada(cancelar);reg=next(r for r in dados if r['processo']==processo)
-            reg.update(observacao='',ordens=[],pdf='',estado='EM EXECUCAO',resultado='Consultando ordens...',data_hora=datetime.now().isoformat(timespec='seconds'),data_inicial=periodo[0],data_final=periodo[1]);atualizar(processo,reg)
+            reg.update(observacao='',ordens=[],pdf='',pdfs=[],estado='EM EXECUCAO',resultado='Consultando ordens...',data_hora=datetime.now().isoformat(timespec='seconds'),data_inicial=periodo[0],data_final=periodo[1]);atualizar(processo,reg)
             evento('log','Consultando '+processo)
             try:
                 primeiras=consultar(page,processo,cancelar,periodo,etapa);ordens=coletar_ordens(page,processo,primeiras,cancelar)
                 conferir_periodo_ordens(ordens,periodo)
                 reg['ordens']=ordens;atualizar(processo,reg)
-                for ordem in ordens:
+                for indice_ordem,ordem in enumerate(ordens):
+                    ordem['sequencia']=indice_ordem+1
+                    ordem['arquivo']=nome_pdf_ordem(processo,indice_ordem)
                     conferir_parada(cancelar)
                     if normalizar(ordem['situacao'])!='RESPONDIDA':
                         ordem.update(estado='AGUARDANDO',detalhe=ordem['situacao']);resumir(reg);atualizar(processo,reg);continue
@@ -618,23 +648,22 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
                         if not abrir_ordem(page,processo,ordem,cancelar,etapa):
                             ordem.update(estado='AGUARDANDO',detalhe=ordem['situacao'])
                         else:
-                            ordem.update(aguardar_valores(page,cancelar));resumir(reg);atualizar(processo,reg)
-                            destino=pasta/'ordens'/processo/(ordem['protocolo']+'.pdf')
-                            etapa('Etapa: exportar e salvar PDF da ordem '+ordem['protocolo'])
-                            ordem['pdf']=exportar_pdf(page,processo,ordem['protocolo'],destino,cancelar);ordem['estado']='CONCLUIDO'
+                            destino=pasta/ordem['arquivo']
+                            etapa('Etapa: exportar e salvar PDF da ordem '+str(indice_ordem+1)+'/'+str(len(ordens))+' — '+ordem['protocolo'])
+                            ordem['pdf']=exportar_pdf(page,processo,ordem['protocolo'],destino,cancelar);ordem['estado']='PDF SALVO'
+                            atualizar_arquivos(reg);atualizar(processo,reg)
                             etapa('PDF da ordem salvo e validado: '+ordem['pdf'])
-                            if all(o.get('estado')=='CONCLUIDO' or normalizar(o['situacao'])!='RESPONDIDA' for o in ordens):
-                                reg['pdf']=unir_pdfs(ordens,pasta/(processo+'.pdf'))
-                                etapa('PDF do processo salvo: '+reg['pdf'])
+                            etapa('Etapa: ler valores do bloqueio da ordem '+ordem['protocolo'])
+                            ordem.update(ler_valores_da_ordem(page,cancelar,etapa));ordem['estado']='CONCLUIDO'
                             resumir(reg);atualizar(processo,reg)
                             voltar(page,processo,cancelar,periodo,etapa)
                     except (Interrompido,LimiteConsultas,RecuperacaoInsegura):raise
                     except Exception as exc:
-                        ordem.update(estado='ERRO',detalhe=str(exc));evento('log','Erro na ordem '+ordem['protocolo']+': '+str(exc))
+                        ordem.update(estado='ERRO',detalhe=('PDF salvo; classificação/etapa pendente: ' if ordem.get('pdf') else '')+str(exc));atualizar_arquivos(reg);evento('log','Erro na ordem '+ordem['protocolo']+': '+str(exc))
                         recuperar(page,cancelar,lambda t:evento('log',t))
                         consultar(page,processo,cancelar,periodo,etapa)
                     resumir(reg);atualizar(processo,reg)
-                if not reg.get('pdf') and not any(o['estado']=='ERRO' for o in ordens):reg['pdf']=unir_pdfs(ordens,pasta/(processo+'.pdf'))
+                atualizar_arquivos(reg)
                 resumir(reg);atualizar(processo,reg)
                 limpar(page,cancelar)
             except (Interrompido,LimiteConsultas,RecuperacaoInsegura):raise

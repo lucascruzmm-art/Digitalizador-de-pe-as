@@ -14,7 +14,7 @@ from regras import periodo_valido
 
 BASE=Path(__file__).resolve().parent
 DIR_CONFIG=Path(os.environ.get('LOCALAPPDATA',str(Path.home()/'.config')))/'RoboSisbajudDesdobramentoSemTransferencia'
-VERSAO='0.1.3'
+VERSAO='0.1.4'
 
 class Aplicativo(tk.Tk):
     def __init__(self):
@@ -173,7 +173,7 @@ class Aplicativo(tk.Tk):
             if not ident:raise ValueError('Selecione a aba de Ordens Judiciais antes de iniciar.')
         except Exception as exc:messagebox.showerror('Preparação',str(exc),parent=self);return
         if self.periodo_lote is not None and periodo!=self.periodo_lote:
-            for registro in self.registros:registro.update(observacao='',ordens=[],pdf='',estado='PENDENTE',resultado='Pronto para consultar no novo período')
+            for registro in self.registros:registro.update(observacao='',ordens=[],pdf='',pdfs=[],estado='PENDENTE',resultado='Pronto para consultar no novo período')
         self.periodo_lote=periodo
         if modo in ('pendentes','erros') and self.inicio is not None and self.fim is not None:self.tempo_acumulado+=max(0,self.fim-self.inicio)
         else:self.tempo_acumulado=0

@@ -56,9 +56,12 @@ class Retorno(unittest.TestCase):
    dados=[d for t,d in eventos if t=='linhas'][-1]
    self.assertEqual(ret['motivo'],'CONCLUIDO');self.assertEqual(ret['resumo']['erros'],0);self.assertEqual(ret['resumo']['concluidos'],2)
    self.assertEqual(dados[0]['observacao'],'NEGATIVO/PARCIAL');self.assertEqual(dados[1]['observacao'],'IRRISÓRIO')
-   for r in dados:self.assertTrue(Path(r['pdf']).is_file())
-   with Path(dados[0]['pdf']).open('rb') as f:self.assertEqual(len(PdfReader(f).pages),2)
-   # O PDF final já existe no checkpoint anterior ao retorno, não apenas no fim do lote.
+   for r in dados:
+    for caminho in r['pdfs']:self.assertTrue(Path(caminho).is_file())
+   self.assertEqual([Path(p).name for p in dados[0]['pdfs']],[P1+'.pdf',P1+' (1).pdf'])
+   for caminho in dados[0]['pdfs']:
+    with Path(caminho).open('rb') as f:self.assertEqual(len(PdfReader(f).pages),1)
+   # Cada PDF original já está registrado antes de voltar para buscar outra ordem.
    checkpoints=[d for t,d in eventos if t=='linhas' and d[0].get('pdf') and d[1]['estado']=='PENDENTE']
    self.assertTrue(checkpoints);self.assertEqual(len(self.ctx.pages),1);self.assertEqual(self.page.evaluate('window.cliquesRetorno'),3)
 

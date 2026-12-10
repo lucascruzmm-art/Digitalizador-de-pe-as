@@ -1,101 +1,80 @@
-# Desdobramento sem transferência — avulso 0.1.3
+# Desdobramento sem transferência — avulso 0.1.4
 
-## Correção 0.1.3 — retorno à lista e PDF final antes de voltar
+Versão de testes em pasta própria, ainda separada do robô principal. Usa Playwright na página Ordens Judiciais do Sisbajud e preserva a planilha de entrada.
 
-Corrige a falha “Voltar à lista de Ordens Judiciais: esperava um alvo visível, encontrei 0”. Reconhece ícones de retorno fora de botões, ícones de fonte, links e o texto clicável do breadcrumb, inclusive quando não há `role` de botão/link.
+## Atualização 0.1.4
 
-Após retornar, só reutiliza a lista se o processo, as duas datas e as linhas da consulta estiverem confirmados. Se o controle não for identificado, não produzir navegação ou a tela tiver perdido os filtros, reabre a consulta conhecida de Ordens Judiciais e refaz a busca do mesmo processo e período. Isso permite continuar outras ordens do processo e, depois, Limpar e seguir ao próximo. A navegação é restrita ao Sisbajud; sessão fora dele ou reconstrução impossível interrompem o lote.
+Atende à orientação mais recente do usuário: **um PDF original para cada ordem**, com sufixos sequenciais. A primeira ordem usa `número-do-processo.pdf`; a segunda, `número-do-processo (1).pdf`; a terceira, `número-do-processo (2).pdf`.
 
-O PDF individual é registrado após validação. Quando todos os documentos respondidos estão prontos, o PDF final com o número do processo é gravado antes do retorno. Uma falha de navegação deixa assim o documento já gravado disponível. O Histórico mostra gravação do PDF, tentativa de retorno e eventual reconstrução.
+O documento é salvo e validado antes de analisar os valores. Assim, uma dificuldade de classificação não impede a preservação do PDF daquela ordem. Quando o valor da dívida não aparece na tabela, a rotina tenta abrir os painéis de respostas de consulta do próprio detalhamento. Se ainda não identificar os valores, informa a causa e mantém o PDF salvo. Um valor ausente nunca é convertido em zero.
 
-**Atualizar:** com o avulso fechado, substitua `motor.py` e `robo_desdobramento.py`. Não é necessário reinstalar bibliotecas ou modificar preferências. O iniciador continua `iniciar_desdobramento.bat`. O principal permanece intacto.
+**Atualizar a 0.1.3:** com o avulso fechado, substitua **`motor.py`** e **`robo_desdobramento.py`**. Não é necessário reinstalar bibliotecas nem alterar preferências. Abra pelo mesmo `iniciar_desdobramento.bat`.
 
-Verificação: 36 casos locais de regras, calendário, consultas, conexão, identidade, PDFs e retorno, mais o teste gráfico no Windows emulado. Os oito casos de retorno cobrem ícone sem botão, ícone de fonte, span sem href, ausência de controle, texto sem ação, filtros perdidos, domínio externo e ciclo completo com múltiplas ordens/PDF/avanço ao próximo processo. No primeiro conjunto, as asserções da conexão passaram, mas a limpeza do perfil temporário do Chromium falhou; o teste passou isoladamente após corrigir o encerramento dos processos privados do próprio teste. Nenhum navegador do usuário é encerrado por essa alteração de teste. A revisão aguarda validação no Sisbajud real.
+## Primeiro uso
 
-## Histórico — correção 0.1.2 — identificação do detalhamento e progresso
-
-A conferência de identidade passa a aguardar até 30 segundos pelos valores completos do processo e protocolo, em vez de conferir imediatamente após aparecer o rótulo do protocolo. Reconhece dados associados aos rótulos no texto e em campos de formulário visíveis (valores de inputs não aparecem em `inner_text`). Aceita o CNJ completo com ou sem máscara. Exige confirmação exata e estável dos dois identificadores antes de ler valores ou exportar PDF; dados ausentes, ambíguos ou diferentes continuam bloqueando a ordem. Se não confirmar, o erro informa esperado e lido.
-
-A tela e o Histórico agora mostram a etapa do calendário (data, ano, mês, dia), a confirmação de cada data, a consulta e a espera pelos identificadores. Uma parada manual durante essas etapas continua registrada como interrupção pelo operador.
-
-O fim do lote informa **FINALIZADO COM ERROS** ou **FINALIZADO COM PENDENCIAS**, quando aplicável, e exibe as contagens. O término do percurso não é apresentado como sucesso das ordens que falharam. A linha de cada processo mantém seu resultado real e os detalhes.
-
-**Atualização:** feche o avulso e substitua `motor.py` e `robo_desdobramento.py`. Não é necessário reinstalar bibliotecas, refazer a planilha ou mudar preferências. Abra pelo mesmo `iniciar_desdobramento.bat`. O programa principal não foi alterado.
-
-Verificação local: 28 testes de regras, calendários, conexão, consulta, PDFs e identidade, mais um teste gráfico no Windows emulado. Casos novos: valor chegando depois do rótulo, número em input somente leitura, CNJ sem máscara, número fora do campo de identidade, processo/protocolo errado, parada durante a confirmação e falha de identidade sem PDF ou mensagem de sucesso. A revisão aguarda validação no Sisbajud real.
-
-## Histórico — correção 0.1.1 — calendário e recuperação
-
-Corrige as falhas “Seletor de ano do calendário: ... encontrei 0”, “element is not stable / detached from the DOM” e a recuperação que procurava a aba de filtros antes de o aplicativo do Sisbajud terminar de carregar.
-
-O robô agora aguarda o cabeçalho, a estabilidade dos controles e cada mudança de etapa (anos, meses, dias). Reconsulta os controles no DOM quando o calendário é recriado. Usa o calendário visível associado ao campo, quando o site informa esse vínculo, e confirma o fechamento antes de abrir o outro calendário. Na recuperação, aguarda o campo ou a aba de filtros aparecerem.
-
-**Atualizar a 0.1.0:** feche o avulso e substitua `motor.py` e `robo_desdobramento.py` pelos arquivos desta versão. Não é preciso reinstalar bibliotecas nem alterar o robô principal, a planilha ou as preferências. Pode também baixar a pasta completa e manter sua `.venv` local. Abra pelo mesmo `iniciar_desdobramento.bat`. Antes de retomar os testes, deixe o Sisbajud na consulta Ordens Judiciais.
-
-Verificação: 18 testes de regressão, 3 testes específicos de calendário atrasado/animado/recriado e recuperação com aplicativo carregando, mais um teste gráfico no Windows emulado passaram. Os testes usam páginas simuladas e não confirmam automaticamente o resultado no Sisbajud real; esta revisão aguarda novo teste do usuário.
-
-Versão avulsa para testes, baseada no fluxo informado pelo usuário. Executa consultas e exporta os PDFs no Sisbajud com Playwright. Não integra nem modifica o robô principal. Não usa o protótipo antigo de reconhecimento de imagens da pasta `desdobrar_ordens/`.
-
-## Instalação e uso
-
-1. Mantenha todos os arquivos desta pasta juntos e execute `instalar_bibliotecas.bat` uma vez. Requer Python 3 e Edge ou Chrome instalados. O instalador cria um ambiente `.venv` próprio; não é necessário instalar um navegador adicional do Playwright.
+1. Execute `instalar_bibliotecas.bat` na própria pasta. Requer Python 3 e Edge ou Chrome. A instalação cria uma `.venv` própria e não precisa baixar outro navegador do Playwright.
 2. Abra `iniciar_desdobramento.bat`.
-3. Carregue Excel `.xlsx` com **uma coluna** intitulada **Processo** ou **Número do Processo**, em formato Texto. O botão **Modelo Excel** gera um exemplo em branco. Aceita CNJ com pontuação ou os 20 dígitos; CSV também é aceito. Não aceita números armazenados como valores numéricos do Excel, pois podem perder dígitos.
-4. Escolha a pasta dos resultados e preencha **Data inicial** e **Data final**, em `DD/MM/AAAA`. As duas datas são obrigatórias e a inicial não pode ser posterior à final.
-5. Clique em **Abrir navegador**, faça o login e abra **Ordens Judiciais**: `https://sisbajud.cnj.jus.br/ordem-judicial`.
-6. Clique em **Verificar navegador**, selecione a aba e use **Iniciar lote** ou **Executar selecionados**.
+3. Carregue Excel `.xlsx` com uma coluna **Processo** ou **Número do Processo**, em formato Texto. Aceita CNJ completo com pontuação ou os 20 dígitos. Também aceita CSV. O botão Modelo Excel cria uma planilha em branco.
+4. Escolha a pasta de resultados e informe **Data inicial** e **Data final**, obrigatórias, em `DD/MM/AAAA`.
+5. Use **Abrir navegador**, faça login e deixe aberta a página `https://sisbajud.cnj.jus.br/ordem-judicial`.
+6. Use **Verificar navegador**, selecione a aba e inicie o lote ou os processos selecionados.
 
-A conexão local usa por padrão a porta 9223 e o mesmo perfil do robô de relacionamento. Assim, a sessão autenticada existente pode ser reaproveitada. O campo **Conexão** permite mudar a porta. Não há leitura de senhas nem cópia de cookies. O navegador permanece aberto ao terminar.
+A conexão local usa a porta 9223 e o mesmo perfil do robô de relacionamento, permitindo reaproveitar a sessão. O botão Conexão permite mudar a porta. O programa não acessa senhas e mantém o navegador aberto ao terminar.
 
-## Fluxo
+## Ciclo de consulta
 
-- Seleciona **Busca por filtros de pesquisa**, limpa a consulta e confere que o campo do processo está vazio.
-- Abre cada calendário do site pelo respectivo ícone e seleciona ano, mês e dia. Confirma as duas datas preenchidas, insere o processo, confere seus dígitos e clica em **Consultar**.
-- Percorre todas as páginas de resultados e reúne todas as ordens do processo. Confere as datas de protocolamento das ordens retornadas contra o período escolhido.
-- Para situações diferentes de **Respondida**, registra literalmente a situação em Resultado, como “Consolidando respostas”, e continua nas demais ordens.
-- Para cada ordem Respondida, abre **Ações → Detalhar** na própria linha e confirma processo/protocolo no detalhamento.
-- Lê o(s) total(is) de **Valor bloqueado (bloqueio original e reiterações)**. Se houver vários executados, soma esses totais. A dívida repetida na coluna **Valor** das linhas de **Bloqueio de valores** é considerada uma única vez, sem somar valores repetidos dos bancos. Valores de dívida divergentes ou dados não identificados exigem conferência e geram erro; valores ausentes nunca são presumidos como zero.
-- Aguarda valores estáveis antes de classificar. Clica em **Exportar PDF**, captura o PDF original na aba `blob:`, valida título/processo/protocolo e salva os bytes. Fecha somente essa aba e volta à aba da ordem.
-- Usa a seta de retorno interna do Sisbajud. O link interno **Ordens Judiciais** é alternativa quando a seta não tem identificação acessível. Continua nas demais ordens; ao terminar o processo, clica em **Limpar** e repete o ciclo, reaplicando o período.
+- Seleciona Busca por filtros de pesquisa, clica em Limpar e confirma o campo vazio.
+- Abre os calendários do site e seleciona ano, mês e dia das duas datas. Confere o preenchimento, informa o processo e clica em Consultar. Reaplica o período a cada processo.
+- Percorre as páginas e reúne todas as ordens daquele processo, conferindo as datas de protocolamento.
+- Registra situações diferentes de Respondida, como Consolidando respostas, e continua nas outras ordens.
+- Em cada Respondida, abre Ações → Detalhar e confirma processo e protocolo completos, aguardando o carregamento quando necessário.
+- Exporta o PDF na nova aba, valida título/processo/protocolo, salva o original com o nome da ordem e fecha apenas a aba do PDF.
+- Lê o total Valor bloqueado e a dívida na coluna Valor das linhas de Bloqueio de valores. Se necessário, abre painéis de respostas para tornar essas linhas disponíveis. A dívida repetida nos bancos é considerada uma única vez. Dívidas divergentes exigem conferência.
+- Registra a classificação e retorna pela seta ou pelo texto interno Ordens Judiciais. Confere a lista restaurada e, se necessário, reconstrói a consulta com o mesmo processo e período.
+- Faz as demais ordens. Só depois de terminar o processo clica em Limpar e segue ao próximo número.
 
-Nenhuma ação de transferência, desbloqueio, depósito judicial, protocolo ou botão Salvar da ordem é acionada.
+Os painéis abertos são cabeçalhos de consulta de respostas. Nenhuma opção de transferência, desbloqueio, depósito, protocolo ou botão Salvar da ordem é acionada.
 
-## Classificação
+## Classificações
 
 | Valor bloqueado | Observação |
 |---|---|
-| R$ 0,00 | NEGATIVO |
+| R$ 0,00 identificado explicitamente | NEGATIVO |
 | R$ 0,01 a R$ 149,99 | IRRISÓRIO |
 | A partir de R$ 150,00 e menor que a dívida | PARCIAL |
-| Igual ou maior que a dívida | INTEGRAL |
+| Igual ou superior à dívida | INTEGRAL |
 
-Bloqueio superior à dívida recebe INTEGRAL e a indicação de excesso nos detalhes. Os cálculos usam centavos exatos, sem arredondamento de ponto flutuante. Segue a informação do usuário de que não há dívidas menores que R$ 150.
+Bloqueio superior à dívida recebe INTEGRAL, com excesso informado nos detalhes. Os cálculos usam centavos exatos. Segue a informação do usuário de que não há dívidas menores que R$ 150.
 
-Para várias ordens, a coluna **Observação** reúne as classificações na sequência da lista: `NEGATIVO/PARCIAL`, por exemplo. Ordens ainda não respondidas ficam detalhadas em **Resultado** e na aba **Ordens**, sem receber classificação artificial. O Resultado mostra quantas ordens foram concluídas. Uma consulta sem ordens é registrada como “Nenhuma ordem encontrada”. Processos repetidos na entrada são consultados uma vez e recebem o mesmo resultado nas respectivas linhas.
+A coluna **Observação** reúne as classificações confirmadas, na ordem da lista, separadas por `/`: por exemplo `NEGATIVO/PARCIAL`. **Resultado** informa quantas ordens foram concluídas e os problemas de cada protocolo. A aba Ordens detalha a sequência, situação, valores e caminho de cada PDF.
+
+Ordens ainda não respondidas não recebem uma classificação artificial nem PDF. Uma classificação que falhou permanece indicada como erro, mesmo que o PDF já tenha sido salvo. O fim do lote distingue conclusão, erros e pendências. Processos repetidos na entrada são consultados uma vez e recebem o mesmo resultado nas linhas correspondentes.
 
 ## Arquivos
 
-A pasta escolhida recebe uma subpasta nova por execução: `Execucao_001`, `Execucao_002` etc.
+A pasta escolhida recebe uma subpasta por rodada: `Execucao_001`, `Execucao_002` etc.
 
-- **`número-do-processo.pdf`**: PDF final do processo. Quando há várias ordens, reúne os PDFs das ordens Respondidas na mesma sequência das classificações. Havendo erro na captura de alguma ordem, não é gerado um PDF final que pareça completo; os documentos individuais já validados são mantidos.
-- **`ordens/número-do-processo/protocolo.pdf`**: documento original de cada ordem, preservado separadamente.
-- **`RESULTADO.xlsx`**: planilha com **Número do Processo**, **Observação** e **Resultado**. A aba **Ordens** contém protocolos, situações, datas, valores, classificações e caminhos dos PDFs individuais.
-- **`ENTRADA_CONSULTADA.xlsx`**: cópia dos processos selecionados para a execução.
-- **`estado_execucao.json`**: registro atualizado do andamento para conferência; não é importado automaticamente nesta versão.
-- **`PARAMETROS.json`**: período e regra de irrisório usados na execução.
+- **`número-do-processo.pdf`** — PDF original da primeira ordem.
+- **`número-do-processo (1).pdf`**, **`número-do-processo (2).pdf`** etc. — PDFs originais das ordens seguintes, separados, sem união automática.
+- **`RESULTADO.xlsx`** — Número do Processo, Observação e Resultado; aba Ordens com os detalhes e caminhos dos documentos.
+- **`ENTRADA_CONSULTADA.xlsx`** — cópia dos registros selecionados para a rodada.
+- **`estado_execucao.json`** — registro atualizado do andamento para conferência.
+- **`PARAMETROS.json`** — período e regra de irrisório utilizados.
 
-A planilha original é preservada. O botão **Exportar Excel** permite salvar outra cópia do resultado; bloqueia a sobrescrita da entrada. PDFs e planilhas usam gravação por arquivo temporário e substituição após conclusão.
+O sufixo corresponde à posição da ordem na lista. Se a primeira estiver sem resposta ou falhar antes de gerar PDF, a segunda continua usando `(1)`, mantendo a correspondência com a sequência da aba Ordens. Os PDFs salvos são preservados mesmo se outra ordem falhar; o programa não sobrescreve um arquivo de destino já existente. Cada documento contém apenas a respectiva ordem, tal como exportada pelo Sisbajud.
 
-## Retomada e interrupções
+Os arquivos das versões anteriores permanecem em suas pastas de execução; esta revisão não os reorganiza ou remove. A planilha original nunca é sobrescrita. Exportar Excel permite salvar outra cópia do relatório.
 
-**Retomar pendentes** reconsulta processos que não foram concluídos, incluindo respostas ainda em consolidação. **Retomar erros** considera apenas processos com erro real. Cada retomada cria outra pasta de execução; os PDFs de processos concluídos anteriormente permanecem nos caminhos originais. A planilha consolidada inclui todas as linhas carregadas. O tempo continua sem contar a pausa.
+## Retomada
 
-A retomada funciona na sessão atual do aplicativo; não há retomada automática do JSON após fechar o programa. Para consultar novamente ordens/processos já concluídos, use Iniciar lote. Se mudar o período depois de executar, use Iniciar lote para reconsultar todos com as novas datas; não permite misturar uma retomada com período diferente.
+Retomar pendentes reconsulta processos não concluídos, incluindo respostas ainda em consolidação e interrupções. Retomar erros considera apenas processos com erro real. A retomada funciona na sessão atual do aplicativo e cria outra pasta de execução; os documentos anteriores permanecem nos caminhos originais. O tempo continua sem incluir a pausa.
 
-Erros de uma ordem são anotados e o programa tenta recuperar a consulta para continuar. Parada manual, limite de requisições, sessão fora do Sisbajud ou recuperação impossível interrompem o lote. Nenhuma espera automática de horas nem repetição de protocolos é realizada. A aba Histórico registra o motivo e os erros de identificação dos controles.
+Ao mudar o período depois de executar, use Iniciar lote para consultar todos os processos nas novas datas. A retomada com período diferente é bloqueada. Após fechar o aplicativo, não há importação automática do JSON de andamento nesta versão.
 
-## Validação desta entrega
+Parada manual, limite do site ou impossibilidade de restaurar a consulta interrompem o lote. Erros de uma ordem são registrados e o programa tenta continuar nas demais com recuperação segura da consulta.
 
-Testes locais com páginas simuladas e requisições interceptadas: regras de classificação, datas, calendários com campos somente leitura, várias ordens e paginação, situações pendentes, validação e união de PDFs, limites, entrada/saída e preservação dos arquivos. Teste gráfico separado com serviço simulado verifica a interface no Windows emulado.
+## Verificação e histórico
 
-Esta é a primeira versão avulsa e ainda precisa ser validada pelo usuário no Sisbajud real. Os seletores foram construídos a partir do fluxo e das imagens fornecidos; se o site apresentar uma estrutura diferente, a rotina registra a falha de identificação para ajuste. Não exige calibração de imagens.
+A versão é avulsa e aguarda teste no Sisbajud real. Os testes locais usam páginas simuladas e requisições interceptadas, sem acesso a processos reais. A validação inclui múltiplas ordens com arquivos originais separados, leitura de painel recolhido, preservação de PDF com classificação pendente, valor zero explícito, ausência de valor sem presumir zero, proteção contra sobrescrita, paginação e avanço ao próximo processo, além de teste gráfico no Windows emulado.
+
+Revisões anteriores: 0.1.1 corrigiu a espera pelos calendários e filtros; 0.1.2 corrigiu a espera pela identidade do detalhamento e o aviso final; 0.1.3 corrigiu o retorno à lista. A 0.1.4 mantém esses ajustes e substitui a união automática por PDFs separados por ordem, conforme orientação mais recente do usuário.

@@ -48,12 +48,14 @@ class Fluxo(unittest.TestCase):
   self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.eventos=[]
   retorno=executar_com_pagina(self.page,registros,self.tmp.name,periodo=PERIODO,evento=lambda t,d:self.eventos.append((t,copy.deepcopy(d))))
   self.dados=[d for t,d in self.eventos if t=='linhas'][-1];return retorno
- def test_duas_ordens_pdf_unico_paginacao_e_proximo_processo(self):
+ def test_duas_ordens_pdfs_separados_paginacao_e_proximo_processo(self):
   self.site([ordem(20260080150776,bloqueado='0,00'),ordem(20260080150777),ordem(20260080150778,processo=P2,bloqueado='149,99')])
   ret=self.executar([registro(P1),registro(P2,3)]);self.assertEqual(ret['motivo'],'CONCLUIDO')
   self.assertEqual(self.dados[0]['observacao'],'NEGATIVO/PARCIAL');self.assertEqual(self.dados[1]['observacao'],'IRRISÓRIO')
   self.assertEqual(self.dados[0]['estado'],'CONCLUIDO');self.assertEqual(len(self.dados[0]['ordens']),2)
-  with open(self.dados[0]['pdf'],'rb') as f:self.assertEqual(len(PdfReader(f).pages),2)
+  self.assertEqual([Path(p).name for p in self.dados[0]['pdfs']],[P1+'.pdf',P1+' (1).pdf'])
+  for arquivo in self.dados[0]['pdfs']:
+   with open(arquivo,'rb') as f:self.assertEqual(len(PdfReader(f).pages),1)
   self.assertTrue(Path(ret['pasta'],P1+'.pdf').is_file());self.assertEqual(len(self.ctx.pages),1)
   consultas=self.page.evaluate('window.consultas');self.assertEqual(len(consultas),2)
   self.assertTrue(all((c['ini'],c['fim'])==PERIODO for c in consultas));self.assertEqual(self.page.evaluate('window.cliquesCalendario'),['inicial','final']*2)
