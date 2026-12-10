@@ -31,13 +31,13 @@ def main():
      if row['processo'] not in kw['processos']:continue
      row.update(observacao='NEGATIVO/PARCIAL' if i==0 else 'INTEGRAL',estado='CONCLUIDO' if i==0 or len(chamadas)>1 else 'ERRO',resultado='Concluído' if i==0 or len(chamadas)>1 else 'Erro! Teste')
     kw['evento']('linhas',copy.deepcopy(dados));kw['evento']('progresso',dict(pesquisados=len(kw['processos']),total=len(kw['processos'])))
-    return dict(motivo='CONCLUIDO',resultado_excel=pasta/'RESULTADO.xlsx')
+    return dict(motivo='FINALIZADO COM ERROS' if len(chamadas)==1 else 'CONCLUIDO',resumo=dict(concluidos=1 if len(chamadas)==1 else 1,erros=1 if len(chamadas)==1 else 0,aguardando=0),resultado_excel=pasta/'RESULTADO.xlsx')
    def esperar():
     prazo=time.monotonic()+5
     while r.ocupado and time.monotonic()<prazo:r.update();time.sleep(.02)
     r.update();assert not r.ocupado
    with patch.object(app,'executar_sessao',side_effect=executar):
-    r.iniciar('todos');esperar();assert r.registros[0]['observacao']=='NEGATIVO/PARCIAL'
+    r.iniciar('todos');esperar();assert r.registros[0]['observacao']=='NEGATIVO/PARCIAL';assert 'Erros: 1' in r.estado.get()
     primeiro=r.registros[0]['processo'];segundo=r.registros[1]['processo']
     r.iniciar('erros');esperar();assert chamadas[1]['processos']=={segundo} and primeiro not in chamadas[1]['processos']
     assert all(reg['estado']=='CONCLUIDO' for reg in r.registros)

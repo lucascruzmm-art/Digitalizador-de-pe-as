@@ -14,7 +14,7 @@ from regras import periodo_valido
 
 BASE=Path(__file__).resolve().parent
 DIR_CONFIG=Path(os.environ.get('LOCALAPPDATA',str(Path.home()/'.config')))/'RoboSisbajudDesdobramentoSemTransferencia'
-VERSAO='0.1.1'
+VERSAO='0.1.2'
 
 class Aplicativo(tk.Tk):
     def __init__(self):
@@ -233,6 +233,7 @@ class Aplicativo(tk.Tk):
             while True:
                 tipo,dados=self.fila.get_nowait()
                 if tipo=='log':self.registrar(dados)
+                elif tipo=='fase':self.estado.set(dados)
                 elif tipo=='pasta':self.pasta_atual=dados;self.registrar('Resultados: '+dados)
                 elif tipo=='linhas':self.registros=dados;self.atualizar_tabela()
                 elif tipo=='progresso':
@@ -249,7 +250,10 @@ class Aplicativo(tk.Tk):
                     retorno,self.fim=dados;self.rodando=False;self.ocupado=False;self.habilitar()
                     if retorno:
                         self.registrar('Fim: '+retorno['motivo']);self.registrar('Excel: '+str(retorno['resultado_excel']))
-                        self.estado.set('Execução finalizada. Confira Observação, Resultado e os PDFs salvos.' if retorno['motivo']=='CONCLUIDO' else retorno['motivo'])
+                        resumo=retorno.get('resumo',{})
+                        texto='Lote finalizado' if retorno['motivo']=='CONCLUIDO' else retorno['motivo']
+                        if resumo:texto+=f" | Concluídos: {resumo.get('concluidos',0)} | Erros: {resumo.get('erros',0)} | Aguardando: {resumo.get('aguardando',0)}"
+                        self.estado.set(texto)
         except queue.Empty:pass
         if self.inicio is not None:
             total=int(self.tempo_acumulado+(self.fim or time.monotonic())-self.inicio);self.tempo.set(f'Tempo: {total//3600:02}:{total//60%60:02}:{total%60:02}')

@@ -169,10 +169,11 @@ def campo_data(page,nome):
     raise RuntimeError('Campo Data '+nome+' não identificado.')
 
 
-def selecionar_data(page,nome,data,cancelar):
+def selecionar_data(page,nome,data,cancelar,log=lambda t:None):
     """Seleciona ano/mês/dia no datepicker Material; não digita no input."""
     from datetime import datetime
     desejada=datetime.strptime(data,'%d/%m/%Y').date()
+    log('Etapa: selecionar Data '+nome+' no calendário: '+data)
     fechar_calendario(page,cancelar)
     campo=campo_data(page,nome);botao=None
     for nivel in range(1,7):
@@ -190,6 +191,7 @@ def selecionar_data(page,nome,data,cancelar):
     celulas=calendario.locator('.mat-calendar-body-cell:visible')
     def anos_visiveis():
         return [int(t.strip()) for t in celulas.all_inner_texts() if re.fullmatch(r'\d{4}',t.strip())]
+    log('Etapa: selecionar ano '+str(desejada.year)+' da Data '+nome)
     cabecalho=calendario.locator('.mat-calendar-period-button:visible')
     clicar_estavel(page,cabecalho,'Seletor de ano do calendário',cancelar,lambda:bool(anos_visiveis()))
     aguardar(page,lambda:bool(anos_visiveis()),cancelar,'Grade de anos do calendário não abriu.')
@@ -209,8 +211,10 @@ def selecionar_data(page,nome,data,cancelar):
     def mes_alvo():
         textos=[t.strip() for t in celulas.all_inner_texts() if normalizar(t) in meses[desejada.month-1]]
         return celulas.filter(has_text=re.compile(r'^\s*'+re.escape(textos[0])+r'\s*$')) if len(textos)==1 else None
+    log('Etapa: selecionar mês '+str(desejada.month)+' da Data '+nome)
     mes=aguardar(page,mes_alvo,cancelar,'Mês não identificado no calendário.')
     clicar_estavel(page,mes,'Mês do calendário',cancelar)
+    log('Etapa: selecionar dia '+str(desejada.day)+' da Data '+nome)
     dia=celulas.filter(has_text=re.compile(r'^\s*'+str(desejada.day)+r'\s*$'))
     esperar_unico(page,dia,'Dia do calendário',cancelar)
     clicar_estavel(page,dia,'Dia '+str(desejada.day),cancelar)
@@ -222,13 +226,14 @@ def selecionar_data(page,nome,data,cancelar):
             except ValueError:pass
         return False
     aguardar(page,confirmado,cancelar,'O calendário não preencheu a Data '+nome+' corretamente.')
+    log('Data '+nome+' confirmada: '+data)
 
     aguardar(page,lambda:page.locator('mat-calendar:visible').count()==0,cancelar,'Calendário não fechou após selecionar a data.')
 
-def aplicar_periodo(page,periodo,cancelar):
+def aplicar_periodo(page,periodo,cancelar,log=lambda t:None):
     periodo_valido(*periodo)
-    selecionar_data(page,'inicial',periodo[0],cancelar)
-    selecionar_data(page,'final',periodo[1],cancelar)
+    selecionar_data(page,'inicial',periodo[0],cancelar,log)
+    selecionar_data(page,'final',periodo[1],cancelar,log)
 
 
 def conferir_periodo_ordens(ordens,periodo):
@@ -241,12 +246,14 @@ def conferir_periodo_ordens(ordens,periodo):
         if not inicio<=valor<=fim:raise RuntimeError('O Sisbajud retornou uma ordem fora do período escolhido: '+ordem['protocolo'])
 
 
-def consultar(page,processo,cancelar,periodo):
+def consultar(page,processo,cancelar,periodo,log=lambda t:None):
     if not pagina_sisbajud(page.url):raise RecuperacaoInsegura('A página não está na consulta de Ordens Judiciais.')
     selecionar_filtros(page,cancelar);limpar(page,cancelar)
-    aplicar_periodo(page,periodo,cancelar)
+    log('Etapa: preencher período do protocolamento')
+    aplicar_periodo(page,periodo,cancelar,log)
     campo=campo_processo(page);campo.fill(processo,timeout=10000)
     if re.sub(r'\D','',campo.input_value())!=re.sub(r'\D','',processo):raise RuntimeError('Número do processo truncado ou alterado pelo campo.')
+    log('Etapa: consultar o processo '+processo)
     unico(page.get_by_role('button',name=re.compile(r'^Consultar$',re.I)),'Consultar').click(timeout=10000)
     def resposta():
         aviso_limite(page)
@@ -323,14 +330,51 @@ def localizar_ordem(page,processo,protocolo,cancelar):
     raise RuntimeError('Protocolo não encontrado após retornar à lista: '+protocolo)
 
 
+def ler_identidade(page):
+    """Extrai valores associados aos rótulos, inclusive inputs que inner_text não lê."""
+    bruto=page.evaluate(r'''()=>{
+      const norm=s=>(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+      const valores=[];
+      for(const el of document.querySelectorAll('input,textarea')){
+        if(!el.getClientRects().length||getComputedStyle(el).visibility==='hidden')continue;
+        const nomes=[el.getAttribute('aria-label'),el.getAttribute('placeholder'),el.name,el.id,...Array.from(el.labels||[]).map(x=>x.innerText)];
+        for(const n of nomes){const nome=norm(n);if(['NUMERODOPROCESSO','NUMEROPROCESSO','NUMERODOPROTOCOLO','NUMEROPROTOCOLO'].includes(nome))valores.push({nome,valor:el.value||''});}
+      }
+      return {texto:document.body.innerText,valores};
+    }''')
+    texto=normalizar(bruto['texto'])
+    processos=set(re.findall(r'NUMERO(?:DO)?PROCESSO([0-9]{20})(?![0-9])',texto))
+    protocolos=set(re.findall(r'NUMERO(?:DO)?PROTOCOLO([0-9]{8,30})(?![0-9])',texto))
+    for campo in bruto['valores']:
+        valor=normalizar(campo['valor'])
+        if campo['nome'] in ('NUMERODOPROCESSO','NUMEROPROCESSO') and re.fullmatch(r'[0-9]{20}',valor):processos.add(valor)
+        if campo['nome'] in ('NUMERODOPROTOCOLO','NUMEROPROTOCOLO') and re.fullmatch(r'[0-9]{8,30}',valor):protocolos.add(valor)
+    return dict(processos=sorted(processos),protocolos=sorted(protocolos))
+
+
 def conferir_identidade(page,processo,protocolo):
-    texto=page.locator('body').inner_text();n=normalizar(texto)
-    if normalizar(processo) not in n:raise RuntimeError('Número do processo não confirmado no detalhamento.')
-    encontrados=re.findall(r'N[uú]mero do Protocolo\s*:\s*(\d+)',texto,re.I)
-    if encontrados!=[protocolo]:raise RuntimeError('Protocolo do detalhamento não corresponde à ordem escolhida.')
+    identidade=ler_identidade(page)
+    if identidade['processos']!=[normalizar(processo)]:
+        raise RuntimeError('Número do processo não confirmado no detalhamento. Esperado: '+processo+'; lido: '+(', '.join(identidade['processos']) or 'ainda não disponível')+'.')
+    if identidade['protocolos']!=[str(protocolo)]:
+        raise RuntimeError('Protocolo não confirmado no detalhamento. Esperado: '+str(protocolo)+'; lido: '+(', '.join(identidade['protocolos']) or 'ainda não disponível')+'.')
+    return True
 
 
-def abrir_ordem(page,processo,ordem,cancelar):
+def aguardar_identidade(page,processo,protocolo,cancelar,segundos=30):
+    fim=time.monotonic()+segundos;desde=None;ultimo='Dados de identificação ainda indisponíveis.'
+    while time.monotonic()<fim:
+        conferir_parada(cancelar);aviso_limite(page)
+        try:
+            conferir_identidade(page,processo,protocolo)
+            if desde is None:desde=time.monotonic()
+            if time.monotonic()-desde>=.3:return True
+        except RuntimeError as exc:ultimo=str(exc);desde=None
+        page.wait_for_timeout(100)
+    raise RuntimeError('A identificação do detalhamento não foi confirmada em '+str(segundos)+' segundos. '+ultimo)
+
+
+def abrir_ordem(page,processo,ordem,cancelar,log=lambda t:None):
     linha,situacao=localizar_ordem(page,processo,ordem['protocolo'],cancelar)
     ordem['situacao']=situacao
     if normalizar(situacao)!='RESPONDIDA':return False
@@ -344,8 +388,8 @@ def abrir_ordem(page,processo,ordem,cancelar):
     if not alvo.count():alvo=page.get_by_text('Detalhar',exact=True)
     unico(alvo,'Detalhar').click(timeout=10000)
     page.wait_for_url(re.compile(r'^https://sisbajud\.cnj\.jus\.br/ordem-judicial/[^/]+/desdobrar/?(?:\?.*)?$'),timeout=20000)
-    aguardar(page,lambda:re.search(r'N[uú]mero do Protocolo\s*:',page.locator('body').inner_text(),re.I),cancelar,'Detalhamento não terminou de carregar.')
-    conferir_identidade(page,processo,ordem['protocolo']);return True
+    log('Etapa: aguardar processo e protocolo no detalhamento da ordem '+ordem['protocolo'])
+    aguardar_identidade(page,processo,ordem['protocolo'],cancelar);return True
 
 
 def ler_valores(page):
@@ -497,13 +541,14 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
     lista=list(dict.fromkeys(r['processo'] for r in dados if r['processo'] in escolhidos))
     if not lista:raise ValueError('Selecione pelo menos um processo.')
     pasta=criar_pasta(pasta_base);evento('pasta',str(pasta.resolve()));motivo='CONCLUIDO';pesquisados=0
+    def etapa(texto):evento('log',texto);evento('fase',texto)
     def salvar():
         exportar_excel(pasta/'RESULTADO.xlsx',dados);salvar_estado(pasta/'estado_execucao.json',dados);evento('linhas',copy.deepcopy(dados))
     def atualizar(processo,reg):
         for r in dados:
             if r['processo']==processo and r is not reg:r.update({k:copy.deepcopy(v) for k,v in reg.items() if k!='linha'})
         salvar()
-    salvar_estado(pasta/'PARAMETROS.json',dict(data_inicial=periodo[0],data_final=periodo[1],limite_irrisorio='150.00',versao='0.1.1'))
+    salvar_estado(pasta/'PARAMETROS.json',dict(data_inicial=periodo[0],data_final=periodo[1],limite_irrisorio='150.00',versao='0.1.2'))
     exportar_excel(pasta/'ENTRADA_CONSULTADA.xlsx',[r for r in dados if r['processo'] in escolhidos]);salvar()
     try:
         for processo in lista:
@@ -511,7 +556,7 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
             reg.update(observacao='',ordens=[],pdf='',estado='EM EXECUCAO',resultado='Consultando ordens...',data_hora=datetime.now().isoformat(timespec='seconds'),data_inicial=periodo[0],data_final=periodo[1]);atualizar(processo,reg)
             evento('log','Consultando '+processo)
             try:
-                primeiras=consultar(page,processo,cancelar,periodo);ordens=coletar_ordens(page,processo,primeiras,cancelar)
+                primeiras=consultar(page,processo,cancelar,periodo,etapa);ordens=coletar_ordens(page,processo,primeiras,cancelar)
                 conferir_periodo_ordens(ordens,periodo)
                 reg['ordens']=ordens;atualizar(processo,reg)
                 for ordem in ordens:
@@ -519,7 +564,7 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
                     if normalizar(ordem['situacao'])!='RESPONDIDA':
                         ordem.update(estado='AGUARDANDO',detalhe=ordem['situacao']);resumir(reg);atualizar(processo,reg);continue
                     try:
-                        if not abrir_ordem(page,processo,ordem,cancelar):
+                        if not abrir_ordem(page,processo,ordem,cancelar,etapa):
                             ordem.update(estado='AGUARDANDO',detalhe=ordem['situacao'])
                         else:
                             ordem.update(aguardar_valores(page,cancelar));resumir(reg);atualizar(processo,reg)
@@ -530,7 +575,7 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
                     except Exception as exc:
                         ordem.update(estado='ERRO',detalhe=str(exc));evento('log','Erro na ordem '+ordem['protocolo']+': '+str(exc))
                         recuperar(page,cancelar,lambda t:evento('log',t))
-                        consultar(page,processo,cancelar,periodo)
+                        consultar(page,processo,cancelar,periodo,etapa)
                     resumir(reg);atualizar(processo,reg)
                 if not any(o['estado']=='ERRO' for o in ordens):reg['pdf']=unir_pdfs(ordens,pasta/(processo+'.pdf'))
                 resumir(reg);atualizar(processo,reg)
@@ -549,4 +594,8 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
         for r in dados:
             if r['estado']=='EM EXECUCAO':r.update(estado='INTERROMPIDO',resultado=motivo)
     finally:salvar()
-    return dict(pasta=pasta,resultado_excel=pasta/'RESULTADO.xlsx',motivo=motivo,total=len(lista),pesquisados=pesquisados)
+    estados={r['processo']:r['estado'] for r in dados if r['processo'] in escolhidos}
+    resumo=dict(concluidos=sum(v=='CONCLUIDO' for v in estados.values()),erros=sum(v=='ERRO' for v in estados.values()),aguardando=sum(v=='AGUARDANDO' for v in estados.values()),sem_ordens=sum(v=='SEM ORDENS' for v in estados.values()))
+    if motivo=='CONCLUIDO' and resumo['erros']:motivo='FINALIZADO COM ERROS'
+    elif motivo=='CONCLUIDO' and resumo['aguardando']:motivo='FINALIZADO COM PENDENCIAS'
+    return dict(resumo=resumo,pasta=pasta,resultado_excel=pasta/'RESULTADO.xlsx',motivo=motivo,total=len(lista),pesquisados=pesquisados)

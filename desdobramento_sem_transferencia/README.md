@@ -1,6 +1,18 @@
-# Desdobramento sem transferência — avulso 0.1.1
+# Desdobramento sem transferência — avulso 0.1.2
 
-## Correção 0.1.1 — calendário e recuperação
+## Correção 0.1.2 — identificação do detalhamento e progresso
+
+A conferência de identidade passa a aguardar até 30 segundos pelos valores completos do processo e protocolo, em vez de conferir imediatamente após aparecer o rótulo do protocolo. Reconhece dados associados aos rótulos no texto e em campos de formulário visíveis (valores de inputs não aparecem em `inner_text`). Aceita o CNJ completo com ou sem máscara. Exige confirmação exata e estável dos dois identificadores antes de ler valores ou exportar PDF; dados ausentes, ambíguos ou diferentes continuam bloqueando a ordem. Se não confirmar, o erro informa esperado e lido.
+
+A tela e o Histórico agora mostram a etapa do calendário (data, ano, mês, dia), a confirmação de cada data, a consulta e a espera pelos identificadores. Uma parada manual durante essas etapas continua registrada como interrupção pelo operador.
+
+O fim do lote informa **FINALIZADO COM ERROS** ou **FINALIZADO COM PENDENCIAS**, quando aplicável, e exibe as contagens. O término do percurso não é apresentado como sucesso das ordens que falharam. A linha de cada processo mantém seu resultado real e os detalhes.
+
+**Atualização:** feche o avulso e substitua `motor.py` e `robo_desdobramento.py`. Não é necessário reinstalar bibliotecas, refazer a planilha ou mudar preferências. Abra pelo mesmo `iniciar_desdobramento.bat`. O programa principal não foi alterado.
+
+Verificação local: 28 testes de regras, calendários, conexão, consulta, PDFs e identidade, mais um teste gráfico no Windows emulado. Casos novos: valor chegando depois do rótulo, número em input somente leitura, CNJ sem máscara, número fora do campo de identidade, processo/protocolo errado, parada durante a confirmação e falha de identidade sem PDF ou mensagem de sucesso. A revisão aguarda validação no Sisbajud real.
+
+## Histórico — correção 0.1.1 — calendário e recuperação
 
 Corrige as falhas “Seletor de ano do calendário: ... encontrei 0”, “element is not stable / detached from the DOM” e a recuperação que procurava a aba de filtros antes de o aplicativo do Sisbajud terminar de carregar.
 
