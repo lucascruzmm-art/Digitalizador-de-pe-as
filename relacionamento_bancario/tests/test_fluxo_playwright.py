@@ -72,15 +72,20 @@ class Fluxo(unittest.TestCase):
  def test_aviso_azul_nao_e_erro(self):
   self.site(aviso='Aviso informativo de cadastro',cor='blue');self.formulario()
   qtd,_=core.consultar(self.pag,D2);self.assertEqual(qtd,3)
- def test_limite_interrompe_sem_marcar_negativo(self):
+ def test_limite_pode_ser_interrompido_sem_marcar_negativo(self):
   self.site(aviso='Excesso de requisições. Aguarde 2 minutos.',cor='red')
-  with tempfile.TemporaryDirectory() as tmp:
-   r=executar_com_pagina(self.pag,[registro(P1,D1,2),registro(P2,D2,3)],tmp)
-   self.assertEqual(r['pesquisados'],0);self.assertIn('Excesso',r['motivo']);self.assertEqual(self.pag.evaluate('window.consultas'),['01234567'])
-   w=load_workbook(r['resultado_excel']);self.assertEqual(w.active['C2'].value,'LIMITE DE REQUISICOES');self.assertEqual(w.active['C3'].value,'PENDENTE');w.close()
+  from unittest.mock import patch
+  parada={'valor':False}
+  def esperar(page,segundos,cancelar,log):
+   self.assertEqual(segundos,120);parada['valor']=True
+   core._esperar_original_teste(page,segundos,cancelar,log)
+  with tempfile.TemporaryDirectory() as tmp,patch.object(core,'_esperar_original_teste',core._esperar_nova_tentativa,create=True),patch.object(core,'_esperar_nova_tentativa',side_effect=esperar):
+   r=executar_com_pagina(self.pag,[registro(P1,D1,2),registro(P2,D2,3)],tmp,cancelar=lambda:parada['valor'])
+   self.assertEqual(r['pesquisados'],0);self.assertIn('INTERROMPIDO',r['motivo'])
+   w=load_workbook(r['resultado_excel']);self.assertEqual(w.active['C2'].value,'INTERROMPIDO');self.assertEqual(w.active['C3'].value,'PENDENTE');w.close()
  def test_rfb_nao_e_negativo(self):
   self.site(aviso='Erro de cadastro na base de dados RFB Receita Federal',cor='red');self.formulario()
-  with self.assertRaises(core.ErroCadastroRFB):core.consultar(self.pag,D2)
+  with self.assertRaises(core.ErroCadastroRFB):core._consultar_uma_vez(self.pag,D2)
  def test_certidao_outro_doc_nao_conclui(self):
   self.site(pdf=base64.b64encode(pdf_bytes('99.999.999')).decode())
   with tempfile.TemporaryDirectory() as tmp:

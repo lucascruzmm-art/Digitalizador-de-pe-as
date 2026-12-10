@@ -31,6 +31,6 @@
   "ultima_verificacao_grafica": "0.1.4; classe da interface preservada por AST",
   "validacao_local_com_pdfs_reais": "rejeição por título reproduzida na 0.1.6; dois anexos aceitos na 0.1.7, protocolo divergente continua bloqueado",
   "versao_integrada": "1.3.36",
-  "integracao_validada_pelo_usuario": false,
+  "integracao_validada_pelo_usuario": true,
   "aprovacao_usuario": "Versão aprovada!"
 }

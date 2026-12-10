@@ -121,7 +121,7 @@ def _reiniciar_pesquisa(page, url_minutas, log=print, cancelar=lambda: False):
     from urllib.parse import urlsplit
     atual, destino = urlsplit(page.url), urlsplit(url_minutas)
     if (atual.scheme, atual.netloc) != (destino.scheme, destino.netloc) or destino.scheme != 'https' or destino.hostname != 'sisbajud.cnj.jus.br' or '/minuta/cadastrar' in destino.path:
-        raise RuntimeError('Endereço de retorno às Minutas Pendentes não confirmado.')
+        raise RecuperacaoInsegura('Endereço de retorno às Minutas Pendentes não confirmado.')
     if cancelar(): raise RuntimeError('Execução interrompida pelo operador.')
     log('Recuperação: retornando às Minutas Pendentes, independentemente da tabela anterior.')
     page.goto(url_minutas, wait_until='domcontentloaded', timeout=30000)
@@ -134,7 +134,7 @@ def _reiniciar_pesquisa(page, url_minutas, log=print, cancelar=lambda: False):
     for _ in range(5):
         if cancelar(): raise RuntimeError('Execução interrompida pelo operador.')
         if linhas.count() or campo.input_value().strip():
-            raise RuntimeError('Nova pesquisa não está vazia; recuperação cancelada.')
+            raise RecuperacaoInsegura('Nova pesquisa não está vazia; recuperação cancelada.')
         page.wait_for_timeout(200)
     log('Recuperação concluída: nova minuta vazia, pronta para consulta.')
 
@@ -168,7 +168,15 @@ def certidao_corresponde(texto, documento):
     return False
 
 
-class ErroCadastroRFB(RuntimeError):
+class AvisoConsulta(RuntimeError):
+    pass
+
+
+class ConsultaSemResposta(RuntimeError):
+    pass
+
+
+class ErroCadastroRFB(AvisoConsulta):
     pass
 
 
@@ -180,15 +188,89 @@ class ConsultaEsgotada(RuntimeError):
     pass
 
 
-def consultar(page, documento, log=print, cancelar=lambda: False, url_minutas=None):
-    if cancelar(): raise RuntimeError('Execução interrompida pelo operador.')
-    return _consultar_uma_vez(page, documento, log, cancelar)
+PADRAO_LIMITE = re.compile(r'excesso de requisi[cç][oõ]es|muitas requisi[cç][oõ]es|too many requests|limite de requisi[cç][oõ]es|\b429\b', re.I)
+PAINEIS_AVISO = 'mat-dialog-container, .mat-mdc-dialog-container, [role="alertdialog"], [role="dialog"], .swal2-popup, mat-snack-bar-container, .mat-mdc-snack-bar-container, [role="alert"]'
 
 
-class LimiteConsultas(RuntimeError):
-    def __init__(self, espera=0):
-        super().__init__("Excesso de requisições")
+class LimiteConsultas(AvisoConsulta):
+    def __init__(self, espera=0, mensagem='Excesso de requisições'):
+        super().__init__(mensagem)
         self.espera = espera
+
+
+def _erro_aviso(texto):
+    if PADRAO_LIMITE.search(texto):
+        espera=0
+        for n,unidade in re.findall(r'(\d+)\s*(segundos?|minutos?|horas?)',texto,re.I):
+            espera=max(espera,int(n)*(3600 if unidade.lower().startswith('hora') else 60 if unidade.lower().startswith('minuto') else 1))
+        return LimiteConsultas(espera,texto.strip())
+    cadastro=bool(re.search(r'\bRFB\b|Receita\s+Federal',texto,re.I) and re.search(r'cadastr|base\s+de\s+dados',texto,re.I))
+    return (ErroCadastroRFB if cadastro else AvisoConsulta)('Aviso SISBAJUD: '+texto.strip())
+
+
+def _fechar_avisos_consulta(page,log=print):
+    """Dispensa apenas confirmações de aviso; nunca escolhe Sim ou ações de ordem."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    for aviso in page.locator(PAINEIS_AVISO).all():
+        if not aviso.is_visible():continue
+        botoes=aviso.get_by_role('button',name=re.compile(r'^\s*(?:OK|Fechar|Entendi|Close)\s*$',re.I))
+        visiveis=[b for b in botoes.all() if b.is_visible() and b.is_enabled()]
+        if len(visiveis)==1:
+            try:
+                visiveis[0].click(timeout=1500)
+                log('Aviso de consulta fechado.')
+            except PlaywrightTimeout:pass
+    # Avisos sem botão seguro desaparecem ao reconstruir a pesquisa, sem aceitar perguntas.
+
+
+def _esperar_nova_tentativa(page,segundos,cancelar,log=print):
+    log(f'Aguardando {segundos:g} segundos antes de repetir o mesmo processo. Parar permanece disponível.')
+    fim=time.monotonic()+segundos
+    while time.monotonic()<fim:
+        if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
+        page.wait_for_timeout(min(200,max(1,(fim-time.monotonic())*1000)))
+    if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
+
+
+def consultar(page, documento, log=print, cancelar=lambda: False, url_minutas=None):
+    """Repete a mesma consulta até resposta válida, com espera e cancelamento cooperativo."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    from urllib.parse import urlsplit
+    documento=documento_consulta(documento)
+    retorno=url_minutas or URL+'minuta'
+    tentativa=0;avisos_nativos=[];reconstruir=False
+    def dialogo(d):
+        avisos_nativos.append(d.message)
+        d.dismiss()  # Cancela confirmações; não aceita ações ou perguntas do sistema.
+    page.on('dialog',dialogo)
+    try:
+        while True:
+            if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
+            u=urlsplit(page.url)
+            if u.scheme!='https' or u.hostname!='sisbajud.cnj.jus.br' or not (u.path.rstrip('/')=='/minuta' or u.path.startswith('/minuta/cadastrar')):
+                raise RecuperacaoInsegura('A consulta saiu da rotina Minutas. Confira o login e a aba antes de retomar.')
+            try:
+                if reconstruir:
+                    try:_reiniciar_pesquisa(page,retorno,log,cancelar)
+                    except RecuperacaoInsegura:raise
+                    except (RuntimeError,PlaywrightTimeout) as falha:
+                        if cancelar():raise RuntimeError('Execução interrompida pelo operador.') from falha
+                        raise ConsultaSemResposta('Pesquisa ainda indisponível: '+str(falha)) from falha
+                    avisos_nativos.clear()
+                return _consultar_uma_vez(page,documento,log,cancelar,avisos_nativos)
+            except (AvisoConsulta,ConsultaSemResposta,PlaywrightTimeout) as exc:
+                if cancelar():raise RuntimeError('Execução interrompida pelo operador.') from exc
+                tentativa+=1
+                log(f'Tentativa {tentativa} sem resultado confirmado: {exc}')
+                try:_fechar_avisos_consulta(page,log)
+                except PlaywrightTimeout:log('Aviso em atualização; a pesquisa será reconstruída.')
+                # Respeita o intervalo informado pelo site e reduz a frequência nas reincidências.
+                intervalo=min(60,10*2**min(tentativa-1,3)) if isinstance(exc,LimiteConsultas) else min(30,3*2**min(tentativa-1,4))
+                if isinstance(exc,LimiteConsultas):intervalo=max(intervalo,exc.espera)
+                _esperar_nova_tentativa(page,intervalo,cancelar,log)
+                reconstruir=True
+    finally:page.remove_listener('dialog',dialogo)
+
 
 def _cor_aviso(aviso):
     """Classifica cores computadas do painel e seus elementos de destaque."""
@@ -213,7 +295,7 @@ def _cor_aviso(aviso):
     }""")
 
 
-def _consultar_uma_vez(page, documento, log=print, cancelar=lambda: False):
+def _consultar_uma_vez(page, documento, log=print, cancelar=lambda: False, avisos_nativos=None):
     documento = documento_consulta(documento)
     campo = page.get_by_placeholder('CPF/CNPJ do réu/executado', exact=True)
     campo.wait_for(state='visible', timeout=15000)
@@ -233,17 +315,18 @@ def _consultar_uma_vez(page, documento, log=print, cancelar=lambda: False):
     tabela = page.locator('table, mat-table, [role="table"]').first
     linhas = tabela.locator('tr.mat-row, mat-row')
     limite = time.monotonic() + 30
-    padrao = re.compile(r'excesso de requisi[cç][oõ]es|muitas requisi[cç][oõ]es|too many requests|limite de requisi[cç][oõ]es', re.I)
     informativos = set()
     while True:
         if cancelar(): raise RuntimeError('Execução interrompida pelo operador.')
-        avisos = page.locator('mat-dialog-container, [role="alertdialog"], [role="dialog"], .swal2-popup, mat-snack-bar-container, [role="alert"]')
+        if avisos_nativos:raise _erro_aviso(avisos_nativos.pop(0))
+        avisos = page.locator(PAINEIS_AVISO)
         for aviso in avisos.all():
             if not aviso.is_visible():
                 continue
             texto_aviso = aviso.inner_text()
             if not texto_aviso.strip():
                 continue
+            if PADRAO_LIMITE.search(texto_aviso):raise _erro_aviso(texto_aviso)
             cor = _cor_aviso(aviso)
             if cor == 'azul':
                 if texto_aviso not in informativos:
@@ -255,20 +338,11 @@ def _consultar_uma_vez(page, documento, log=print, cancelar=lambda: False):
                 if len(visiveis) == 1:
                     visiveis[0].click(timeout=2000)
                 continue
-            cadastro_rfb = bool(re.search(r'\bRFB\b|Receita\s+Federal', texto_aviso, re.I) and re.search(r'cadastr|base\s+de\s+dados', texto_aviso, re.I))
-            if cor != 'vermelho' or not padrao.search(texto_aviso):
-                if texto_aviso.strip():
-                    classe = ErroCadastroRFB if cadastro_rfb else RuntimeError
-                    raise classe('Aviso SISBAJUD: '+texto_aviso.strip())
-                continue
-            espera = 0
-            for n, unidade in re.findall(r'(\d+)\s*(segundos?|minutos?|horas?)', texto_aviso, re.I):
-                espera = max(espera, int(n) * (3600 if unidade.lower().startswith('hora') else 60 if unidade.lower().startswith('minuto') else 1))
-            raise LimiteConsultas(espera)
+            raise _erro_aviso(texto_aviso)
         if linhas.first.is_visible():
             break
         if time.monotonic() >= limite:
-            raise RuntimeError('Tabela de relacionamentos não apareceu no prazo.')
+            raise ConsultaSemResposta('Tabela de relacionamentos não apareceu no prazo.')
         page.wait_for_timeout(350)
     if linhas.count() != 1:
         raise RuntimeError('Quantidade inesperada de linhas na tabela; nao prosseguir.')
@@ -277,7 +351,7 @@ def _consultar_uma_vez(page, documento, log=print, cancelar=lambda: False):
     celula.wait_for(state='visible', timeout=10000)
     texto = celula.locator('button').inner_text().strip()
     if not re.fullmatch(r'\d+', texto):
-        raise RuntimeError('Numero de relacionamentos nao reconhecido.')
+        raise ConsultaSemResposta('Numero de relacionamentos nao reconhecido.')
     return int(texto), linha
 
 def excluir(page, linha):
@@ -435,7 +509,7 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                     linhas=page.locator('table, mat-table, [role="table"]').first.locator('tr.mat-row, mat-row')
                     if linhas.count() or campo.input_value().strip(): raise RecuperacaoInsegura('Minuta não está vazia.')
                     log('Consultando '+c)
-                    qtd,linha=consultar(page,doc,log,cancelar,url_minutas)
+                    qtd,linha=consultar(page,doc,lambda texto:log(c+' | '+texto),cancelar,url_minutas)
                     if qtd==0:
                         menu=linha.locator('td.mat-column-acoes button')
                         if menu.count()!=1: raise RuntimeError('Menu Ações ambíguo.')

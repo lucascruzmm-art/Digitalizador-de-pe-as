@@ -429,6 +429,7 @@ def criar_aplicativo(base, api):
                 while True:
                     tipo,dados=self.rel_fila.get_nowait()
                     if tipo=='log':self.evento('log',str(dados))
+                    elif tipo=='fase':self.estado.set(str(dados))
                     elif tipo=='mensagem':self.estado.set(str(dados));self.evento('log',str(dados))
                     elif tipo=='pasta':
                         self.rel_pasta_atual=str(dados);self.rel_execucao.set('Execução atual: '+Path(dados).name)

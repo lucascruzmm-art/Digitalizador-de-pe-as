@@ -27,10 +27,12 @@ def executar_com_pagina(page,registros,pasta_base,*,processos=None,historicos=()
         aplicar_snapshot(dados,resultados)
         exportar_excel(pasta/'RESULTADO.xlsx',dados)
         evento('linhas',copy.deepcopy(dados))
+    def registrar_log(texto):
+        evento('log',texto);evento('fase',texto)
     with tempfile.TemporaryDirectory(prefix='relacionamento_') as tmp:
         origem=Path(tmp)/'entrada.csv';escrever_csv_core(origem,entrada)
         retorno=core.executar_consultas(page,origem,pasta_base,historicos=historicos,
-            cancelar=cancelar,log=lambda t:evento('log',t),progresso=lambda d:evento('progresso',d),ao_salvar=salvar)
+            cancelar=cancelar,log=registrar_log,progresso=lambda d:evento('progresso',d),ao_salvar=salvar)
     retorno['resultado_excel']=Path(retorno['pasta'])/'RESULTADO.xlsx'
     return retorno
 

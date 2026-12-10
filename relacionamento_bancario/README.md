@@ -1,6 +1,10 @@
-# Verificar relacionamento bancário — avulso 0.1.0
+# Verificar relacionamento bancário — avulso 0.1.1 / integrado 1.3.37
 
-Primeira versão para teste, adaptada do `sisbajud_core (1).py` enviado pelo usuário. Fica separada do integrado 1.3.33; os motores do programa principal não foram alterados.
+Motor compartilhado pelo avulso e pela função Verificar relacionamento do principal. A consulta original foi validada pelo usuário; a revisão de retentativas 0.1.1 / 1.3.37 aguarda teste no Sisbajud real.
+
+## Atualização: avisos e excesso de requisições
+
+Fecha avisos com botão seguro e consulta o mesmo documento novamente até obter resposta numérica. Reconstrói uma minuta vazia antes de repetir. Excesso de requisições usa pausas progressivas de 10–60 segundos; o intervalo maior informado pelo site tem precedência. Outros avisos usam 3–30 segundos. Não há limite automático de tentativas; Parar interrompe inclusive durante a espera. O rodapé e o Histórico informam a etapa. Alertas sem resposta nunca geram SEM RELACIONAMENTO. A geração e validação da certidão continuam obrigatórias quando a quantidade é zero. Perguntas desconhecidas não são aceitas. Não há troca de sessão nem consultas em paralelo.
 
 ## Primeiro teste no Windows
 
@@ -58,7 +62,7 @@ O Excel é atualizado após os resultados. **Exportar Excel** permite salvar out
 
 **Parar** solicita interrupção cooperativa: algumas operações do site precisam terminar ou atingir seu prazo antes de o motor parar. O navegador fica aberto.
 
-Falhas de cadastro/RFB, documento truncado, retorno inesperado, PDF incorreto e erros de consulta não viram SEM RELACIONAMENTO. Erros recuperáveis usam a nova minuta vazia para seguir para o próximo processo. Limite de requisições ou recuperação não confirmada interrompem o lote.
+Avisos de cadastro/RFB e indisponibilidade, excesso de requisições ou falta de resposta numérica provocam novas tentativas do mesmo processo, com pausas. Documento truncado, PDF incorreto e erros técnicos não viram SEM RELACIONAMENTO. Saída da rotina, login não confirmado ou recuperação com dados inesperados interrompem a consulta.
 
 **Retomar pendentes** consulta os casos ainda não concluídos na lista atual, em outra pasta de execução. Depois de fechar/reabrir o programa, carregue a entrada e selecione os **Históricos (opcional)**: relatórios RESULTADO_GERAL.csv do mesmo lote, conferidos por você. O motor aproveita sucessos anteriores, valida/copia suas certidões para a pasta nova e consulta o restante. Novos relatórios também conferem se o documento corresponde ao da entrada. O suporte aos relatórios antigos do motor recebido foi mantido; use-os somente quando tiver conferido que pertencem ao mesmo lote/documentos.
 
@@ -68,6 +72,6 @@ O arquivo recebido está preservado, sem alterações, em `original/sisbajud_cor
 
 A adaptação conserva o fluxo de consulta/certidão e acrescenta a interface, Excel, conexão local ao navegador e relatórios. No core foram ajustados aliases de cabeçalho, callback de resultados, documento no relatório para retomada, cancelamento cooperativo e fechamento do arquivo na conferência do PDF.
 
-Passaram **17 testes automatizados**, com Chromium e páginas simuladas, além do teste da interface com Tk real no Linux e no Windows emulado. Foram verificados: CPF/CNPJ com zeros, raiz, classificação, PDF válido, certidão de outro documento recusada, Excel, múltiplos executados, retomada, cancelamento, RFB, limite de consultas e conexão/desconexão sem fechar o navegador. **Ainda falta o teste na sua sessão real do Sisbajud.**
+Passaram **26 testes automatizados**, com Chromium e páginas simuladas, além do teste da interface com Tk real no Linux e no Windows emulado. Foram verificados: CPF/CNPJ com zeros, raiz, classificação, PDF válido, certidão de outro documento recusada, Excel, múltiplos executados, retomada, cancelamento, RFB, limite de consultas e conexão/desconexão sem fechar o navegador. **Ainda falta o teste na sua sessão real do Sisbajud.**
 
 Testes de desenvolvimento: `python -m unittest discover -s tests -v`. Os testes de navegador usam `/usr/bin/chromium` num ambiente Linux e interceptam as requisições do site. Teste gráfico: `python tests/test_interface.py`, com display disponível.

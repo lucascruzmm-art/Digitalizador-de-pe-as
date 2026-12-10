@@ -1,6 +1,23 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.36
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.37
 
-## Desdobrar ordem — sem transferência
+## Verificar relacionamento — repetir avisos sem pular o processo
+
+A consulta de relacionamento agora fecha avisos do Sisbajud e repete a consulta do **mesmo CPF/CNPJ e processo** enquanto o site não retornar a quantidade de relacionamentos. Excesso de requisições, mensagens de cadastro/RFB, indisponibilidade temporária, alertas do navegador e ausência de resposta não são convertidos em SEM RELACIONAMENTO nem fazem a rotina pular para o próximo processo.
+
+**Como funciona:** o robô dispensa botões inequívocos de aviso (OK, FECHAR, Entendi ou Close), aguarda e abre nova minuta vazia para pesquisar o mesmo documento novamente. A espera por excesso de requisições aumenta de 10 para 20, 40 e até 60 segundos; se o aviso informar um intervalo maior, esse intervalo é respeitado. Outros avisos usam pausas de 3, 6, 12, 24 e até 30 segundos. As consultas continuam na mesma sessão autorizada; não há troca de identidade, paralelização ou envio acelerado de requisições.
+
+Não há limite automático de tentativas para esses avisos. O rodapé e o Histórico mostram o processo, a tentativa e a espera. **Parar** permanece disponível, inclusive durante uma pausa longa; o processo fica pendente de conclusão e pode ser retomado. Login expirado, saída da rotina ou reconstrução de pesquisa com dados não confirmados interrompem a execução para conferência. Documentos inválidos/truncados, PDFs incorretos e falhas técnicas continuam sem gerar resultado negativo.
+
+O resultado só é confirmado pela quantidade numérica retornada pelo site: maior que zero gera COM RELACIONAMENTO; zero exige certidão correspondente ao documento, salva e validada antes de concluir SEM RELACIONAMENTO. Se uma pergunta não tiver botão seguro de fechamento, a pesquisa é reconstruída sem aceitar Sim ou ações de ordem.
+
+**Atualizar a 1.3.36:** com o programa fechado, substitua `robosisbajud_integrado_5func_v1.PY`, `integracao_relacionamento.py` e copie a pasta `relacionamento_bancario/` desta versão. Mantenha os demais módulos, imagens e calibrações. Nenhuma nova biblioteca é necessária. Abra pelo mesmo `iniciar.bat`. O avulso de relacionamento 0.1.1 recebe o mesmo tratamento.
+
+Verificação: 26 testes de regras, PDFs, navegador e retentativas passaram, além de quatro scripts gráficos no Windows emulado, incluindo o botão Parar durante espera, consulta integrada, aparência e regressão do desdobramento. O teste do aviso azul sem resposta aguardou o prazo real de resposta; as pausas entre tentativas foram encurtadas apenas nos testes e seus valores reais foram conferidos. A atualização aguarda validação do usuário no Sisbajud. Detalhes em [docs/VALIDACAO_1_3_37.md](docs/VALIDACAO_1_3_37.md).
+
+A versão 1.3.36 foi aprovada pelo usuário e permanece como referência anterior estável.
+
+## Histórico — Desdobrar ordem integrado na 1.3.36 (aprovada)
+
 
 A função **Rotina Sisbajud → Desdobrar ordem** agora executa o motor **0.1.7 aprovado pelo usuário**. O painel segue o visual das demais rotinas, com conexão ao navegador, datas inicial/final, cartões de andamento, seleção múltipla e tabela **Processo / Observação / Resultado**. A Rotina Sisbajud permanece acima da SAJ e os títulos continuam sem contagens.
 

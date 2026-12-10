@@ -1,4 +1,4 @@
-"""Consulta de relacionamento bancário — versão avulsa 0.1.0."""
+"""Consulta de relacionamento bancário — versão avulsa 0.1.1."""
 import json
 import os
 import queue
@@ -13,7 +13,7 @@ from servico import executar_sessao
 
 BASE=Path(__file__).resolve().parent
 DIR_CONFIG=Path(os.environ.get('LOCALAPPDATA',str(Path.home()/'.config')))/'RoboSisbajudRelacionamento'
-VERSAO='0.1.0'
+VERSAO='0.1.1'
 
 class Aplicativo(tk.Tk):
     def __init__(self):
@@ -222,6 +222,7 @@ class Aplicativo(tk.Tk):
             while True:
                 tipo,dados=self.fila.get_nowait()
                 if tipo=='log':self.registrar(dados)
+                elif tipo=='fase':self.estado.set(str(dados))
                 elif tipo=='pasta':self.pasta_atual=dados;self.registrar('Resultados: '+dados)
                 elif tipo=='linhas':self.registros=dados;self.atualizar_tabela()
                 elif tipo=='progresso':self.atualizar_resumo()
