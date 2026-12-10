@@ -41,7 +41,7 @@ def aguardar(page,funcao,cancelar,mensagem,segundos=30):
 def unico(locator,nome):
     alvos=[v for v in locator.all() if v.is_visible()]
     if len(alvos)!=1:raise RuntimeError(f'{nome}: esperava um alvo visível, encontrei {len(alvos)}. Nenhum clique realizado.')
-    return alvos[0]
+    return locator if locator.count()==1 else alvos[0]
 
 
 def campo_processo(page):
@@ -52,19 +52,69 @@ def campo_processo(page):
     return None
 
 
+def esperar_unico(page,locator,nome,cancelar,segundos=20):
+    def pronto():
+        alvos=[x for x in locator.all() if x.is_visible()]
+        if len(alvos)>1:raise RuntimeError(nome+': mais de um alvo visível.')
+        if len(alvos)==1:return locator if locator.count()==1 else alvos[0]
+        return None
+    return aguardar(page,pronto,cancelar,nome+' não ficou disponível.',segundos)
+
+
+def clicar_estavel(page,locator,nome,cancelar,concluido=lambda:False):
+    """Reconsulta o DOM durante animações; mantém as verificações de ação do Playwright."""
+    from playwright.sync_api import Error
+    fim=time.monotonic()+20;anterior=None;desde=time.monotonic();ultimo=''
+    while time.monotonic()<fim:
+        conferir_parada(cancelar)
+        if concluido():return
+        alvos=[x for x in locator.all() if x.is_visible()]
+        if len(alvos)>1:raise RuntimeError(nome+': mais de um alvo visível.')
+        if not alvos:anterior=None;page.wait_for_timeout(100);continue
+        alvo=locator if locator.count()==1 else alvos[0]
+        try:
+            caixa=alvo.bounding_box(timeout=1000)
+            animando=alvo.evaluate('(e)=>e.getAnimations({subtree:true}).some(a=>a.playState==="running"||a.playState==="pending")')
+            if not caixa or caixa!=anterior or animando:
+                anterior=caixa;desde=time.monotonic();page.wait_for_timeout(100);continue
+            if time.monotonic()-desde<.35:page.wait_for_timeout(100);continue
+            if not habilitado(alvo):raise RuntimeError(nome+' está indisponível.')
+            alvo.click(timeout=2000)
+            return
+        except Error as exc:
+            if page.is_closed():raise
+            ultimo=str(exc).split('Call log:')[0].strip();anterior=None;desde=time.monotonic()
+            page.wait_for_timeout(100)
+    raise RuntimeError(nome+' não ficou estável para o clique.'+(' '+ultimo if ultimo else ''))
+
+
+def fechar_calendario(page,cancelar):
+    if page.locator('mat-calendar:visible').count():
+        page.keyboard.press('Escape')
+        aguardar(page,lambda:page.locator('mat-calendar:visible').count()==0,cancelar,'O calendário anterior não fechou.')
+
+
 def selecionar_filtros(page,cancelar):
     conferir_parada(cancelar)
     if campo_processo(page) is not None:return
-    nome=re.compile(r'^Busca por filtros de pesquisa$',re.I)
-    alvos=page.get_by_role('tab',name=nome)
-    if not alvos.count():alvos=page.get_by_text(nome,exact=True)
-    unico(alvos,'Aba Busca por filtros de pesquisa').click(timeout=10000)
+    nome=re.compile(r'^\s*Busca por filtros de pesquisa\s*$',re.I)
+    def aba_pronta():
+        if campo_processo(page) is not None:return True
+        for loc in (page.get_by_role('tab',name=nome),page.get_by_text(nome,exact=True)):
+            v=[x for x in loc.all() if x.is_visible()]
+            if len(v)>1:raise RuntimeError('Mais de uma aba Busca por filtros de pesquisa.')
+            if len(v)==1:return loc if loc.count()==1 else v[0]
+        return None
+    alvo=aguardar(page,aba_pronta,cancelar,'Aba Busca por filtros de pesquisa não terminou de carregar.')
+    if alvo is not True:clicar_estavel(page,alvo,'Aba Busca por filtros de pesquisa',cancelar,lambda:campo_processo(page) is not None)
     aguardar(page,lambda:campo_processo(page),cancelar,'Campo Número do Processo não apareceu.')
 
 
 def limpar(page,cancelar):
-    conferir_parada(cancelar)
-    unico(page.get_by_role('button',name=re.compile(r'^Limpar$',re.I)),'Limpar').click(timeout=10000)
+    conferir_parada(cancelar);fechar_calendario(page,cancelar)
+    alvo=page.get_by_role('button',name=re.compile(r'^Limpar$',re.I))
+    esperar_unico(page,alvo,'Limpar',cancelar)
+    clicar_estavel(page,alvo,'Limpar',cancelar)
     selecionar_filtros(page,cancelar)
     aguardar(page,lambda:campo_processo(page) is not None and campo_processo(page).input_value().strip()=='',cancelar,'Limpar não esvaziou o número do processo.')
 
@@ -123,47 +173,47 @@ def selecionar_data(page,nome,data,cancelar):
     """Seleciona ano/mês/dia no datepicker Material; não digita no input."""
     from datetime import datetime
     desejada=datetime.strptime(data,'%d/%m/%Y').date()
+    fechar_calendario(page,cancelar)
     campo=campo_data(page,nome);botao=None
     for nivel in range(1,7):
         pai=campo.locator('xpath='+('/'.join(['..']*nivel)))
         loc=pai.locator('mat-datepicker-toggle button,button[aria-label="Abrir calendário"],button[aria-label="Open calendar"]')
         v=[x for x in loc.all() if x.is_visible()]
-        if len(v)==1:botao=v[0];break
+        if len(v)==1:botao=loc if loc.count()==1 else v[0];break
         if len(v)>1:break
     if botao is None:raise RuntimeError('Ícone de calendário da Data '+nome+' não identificado de forma única.')
-    conferir_parada(cancelar);botao.click(timeout=10000)
-    calendario=aguardar(page,lambda:next((x for x in page.locator('mat-calendar').all() if x.is_visible()),None),cancelar,'Calendário não abriu.')
-    unico(calendario.locator('.mat-calendar-period-button'),'Seletor de ano do calendário').click(timeout=10000)
-    celulas=calendario.locator('.mat-calendar-body-cell')
+    clicar_estavel(page,botao,'Ícone do calendário da Data '+nome,cancelar)
+    calendario=page.locator('mat-calendar:visible')
+    ident=campo.get_attribute('data-mat-calendar')
+    if ident and re.fullmatch(r'[A-Za-z0-9_-]+',ident):calendario=page.locator('mat-calendar[id="'+ident+'"]:visible')
+    esperar_unico(page,calendario,'Calendário da Data '+nome,cancelar)
+    celulas=calendario.locator('.mat-calendar-body-cell:visible')
+    def anos_visiveis():
+        return [int(t.strip()) for t in celulas.all_inner_texts() if re.fullmatch(r'\d{4}',t.strip())]
+    cabecalho=calendario.locator('.mat-calendar-period-button:visible')
+    clicar_estavel(page,cabecalho,'Seletor de ano do calendário',cancelar,lambda:bool(anos_visiveis()))
+    aguardar(page,lambda:bool(anos_visiveis()),cancelar,'Grade de anos do calendário não abriu.')
     for _ in range(100):
         conferir_parada(cancelar)
+        anos=aguardar(page,anos_visiveis,cancelar,'A grade de anos ainda não ficou disponível.')
         alvo=celulas.filter(has_text=re.compile(r'^\s*'+str(desejada.year)+r'\s*$'))
-        v=[x for x in alvo.all() if x.is_visible()]
-        if len(v)==1:
-            if not habilitado(v[0]):raise RuntimeError('Ano indisponível no calendário.')
-            v[0].click(timeout=10000);break
-        anos=[]
-        for c in celulas.all():
-            txt=c.inner_text().strip()
-            if re.fullmatch(r'\d{4}',txt):anos.append(int(txt))
-        if not anos:raise RuntimeError('A seleção de anos do calendário não foi reconhecida.')
+        if desejada.year in anos:
+            clicar_estavel(page,alvo,'Ano '+str(desejada.year),cancelar);break
         anterior=desejada.year<min(anos)
         comando=calendario.locator('.mat-calendar-previous-button' if anterior else '.mat-calendar-next-button')
-        b=unico(comando,'Navegação dos anos')
-        if not habilitado(b):raise RuntimeError('Ano fora do período permitido pelo calendário.')
-        antes=calendario.inner_text();b.click(timeout=10000)
+        esperar_unico(page,comando,'Navegação dos anos',cancelar)
+        antes=calendario.inner_text();clicar_estavel(page,comando,'Navegação dos anos',cancelar)
         aguardar(page,lambda:calendario.inner_text()!=antes,cancelar,'Calendário não mudou o intervalo de anos.')
     else:raise RuntimeError('Ano não encontrado no calendário.')
     meses=(('JAN','JANEIRO','JANUARY'),('FEV','FEVEREIRO','FEB','FEBRUARY'),('MAR','MARCO','MARCH'),('ABR','ABRIL','APR','APRIL'),('MAI','MAIO','MAY'),('JUN','JUNHO','JUNE'),('JUL','JULHO','JULY'),('AGO','AGOSTO','AUG','AUGUST'),('SET','SETEMBRO','SEP','SEPTEMBER'),('OUT','OUTUBRO','OCT','OCTOBER'),('NOV','NOVEMBRO','NOVEMBER'),('DEZ','DEZEMBRO','DEC','DECEMBER'))
     def mes_alvo():
-        v=[c for c in celulas.all() if c.is_visible() and normalizar(c.inner_text()) in meses[desejada.month-1]]
-        return v[0] if len(v)==1 else None
+        textos=[t.strip() for t in celulas.all_inner_texts() if normalizar(t) in meses[desejada.month-1]]
+        return celulas.filter(has_text=re.compile(r'^\s*'+re.escape(textos[0])+r'\s*$')) if len(textos)==1 else None
     mes=aguardar(page,mes_alvo,cancelar,'Mês não identificado no calendário.')
-    if not habilitado(mes):raise RuntimeError('Mês indisponível no calendário.')
-    mes.click(timeout=10000)
-    dia=aguardar(page,lambda:next((c for c in celulas.all() if c.is_visible() and c.inner_text().strip()==str(desejada.day)),None),cancelar,'Dia não identificado no calendário.')
-    if not habilitado(dia):raise RuntimeError('Data indisponível no calendário: '+data)
-    dia.click(timeout=10000)
+    clicar_estavel(page,mes,'Mês do calendário',cancelar)
+    dia=celulas.filter(has_text=re.compile(r'^\s*'+str(desejada.day)+r'\s*$'))
+    esperar_unico(page,dia,'Dia do calendário',cancelar)
+    clicar_estavel(page,dia,'Dia '+str(desejada.day),cancelar)
     def confirmado():
         valor=campo.input_value().strip()
         for formato in ('%d/%m/%Y','%Y-%m-%d'):
@@ -173,6 +223,7 @@ def selecionar_data(page,nome,data,cancelar):
         return False
     aguardar(page,confirmado,cancelar,'O calendário não preencheu a Data '+nome+' corretamente.')
 
+    aguardar(page,lambda:page.locator('mat-calendar:visible').count()==0,cancelar,'Calendário não fechou após selecionar a data.')
 
 def aplicar_periodo(page,periodo,cancelar):
     periodo_valido(*periodo)
@@ -452,7 +503,7 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
         for r in dados:
             if r['processo']==processo and r is not reg:r.update({k:copy.deepcopy(v) for k,v in reg.items() if k!='linha'})
         salvar()
-    salvar_estado(pasta/'PARAMETROS.json',dict(data_inicial=periodo[0],data_final=periodo[1],limite_irrisorio='150.00',versao='0.1.0'))
+    salvar_estado(pasta/'PARAMETROS.json',dict(data_inicial=periodo[0],data_final=periodo[1],limite_irrisorio='150.00',versao='0.1.1'))
     exportar_excel(pasta/'ENTRADA_CONSULTADA.xlsx',[r for r in dados if r['processo'] in escolhidos]);salvar()
     try:
         for processo in lista:

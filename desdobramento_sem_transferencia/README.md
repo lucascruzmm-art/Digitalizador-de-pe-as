@@ -1,6 +1,16 @@
-# Desdobramento sem transferência — avulso 0.1.0
+# Desdobramento sem transferência — avulso 0.1.1
 
-Primeira versão para testes, baseada no fluxo informado pelo usuário. Executa consultas e exporta os PDFs no Sisbajud com Playwright. Não integra nem modifica o robô principal. Não usa o protótipo antigo de reconhecimento de imagens da pasta `desdobrar_ordens/`.
+## Correção 0.1.1 — calendário e recuperação
+
+Corrige as falhas “Seletor de ano do calendário: ... encontrei 0”, “element is not stable / detached from the DOM” e a recuperação que procurava a aba de filtros antes de o aplicativo do Sisbajud terminar de carregar.
+
+O robô agora aguarda o cabeçalho, a estabilidade dos controles e cada mudança de etapa (anos, meses, dias). Reconsulta os controles no DOM quando o calendário é recriado. Usa o calendário visível associado ao campo, quando o site informa esse vínculo, e confirma o fechamento antes de abrir o outro calendário. Na recuperação, aguarda o campo ou a aba de filtros aparecerem.
+
+**Atualizar a 0.1.0:** feche o avulso e substitua `motor.py` e `robo_desdobramento.py` pelos arquivos desta versão. Não é preciso reinstalar bibliotecas nem alterar o robô principal, a planilha ou as preferências. Pode também baixar a pasta completa e manter sua `.venv` local. Abra pelo mesmo `iniciar_desdobramento.bat`. Antes de retomar os testes, deixe o Sisbajud na consulta Ordens Judiciais.
+
+Verificação: 18 testes de regressão, 3 testes específicos de calendário atrasado/animado/recriado e recuperação com aplicativo carregando, mais um teste gráfico no Windows emulado passaram. Os testes usam páginas simuladas e não confirmam automaticamente o resultado no Sisbajud real; esta revisão aguarda novo teste do usuário.
+
+Versão avulsa para testes, baseada no fluxo informado pelo usuário. Executa consultas e exporta os PDFs no Sisbajud com Playwright. Não integra nem modifica o robô principal. Não usa o protótipo antigo de reconhecimento de imagens da pasta `desdobrar_ordens/`.
 
 ## Instalação e uso
 

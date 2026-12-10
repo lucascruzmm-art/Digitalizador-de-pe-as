@@ -1,20 +1,30 @@
 {
-  "versao": "0.1.0",
+  "versao": "0.1.1",
   "data": "2026-12-10",
   "nome": "Desdobramento sem transferência",
-  "situacao": "primeira_versao_avulsa_aguardando_validacao",
+  "situacao": "correcao_calendario_aguardando_validacao",
   "integrado_ao_principal": false,
   "automacao": "Playwright CDP local",
   "pagina_inicial": "https://sisbajud.cnj.jus.br/ordem-judicial",
   "entrada": "Processo",
-  "saida": ["Número do Processo", "Observação", "Resultado"],
-  "observacoes": ["NEGATIVO", "IRRISÓRIO", "PARCIAL", "INTEGRAL"],
+  "saida": [
+    "Número do Processo",
+    "Observação",
+    "Resultado"
+  ],
+  "observacoes": [
+    "NEGATIVO",
+    "IRRISÓRIO",
+    "PARCIAL",
+    "INTEGRAL"
+  ],
   "periodo_obrigatorio": true,
   "preenchimento_datas": "calendários do site, seleção de ano/mês/dia e leitura de conferência",
   "irrisorio_menor_que_reais": "150.00",
   "varias_ordens": "classificações separadas por / e PDF consolidado com o número do processo",
   "recalibracao_necessaria": false,
-  "testes_unitarios_e_browser": 18,
+  "testes_unitarios_e_browser": 21,
   "teste_grafico_windows_emulado": 1,
-  "validado_no_sisbajud_real": false
+  "validado_no_sisbajud_real": false,
+  "correcao": "aguardar calendário/cabeçalho, controles estáveis, mudanças de grade e montagem da aba de filtros"
 }
