@@ -1,6 +1,23 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.38
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.39
 
-## Verificar relacionamento — pausa fixa de 5 segundos
+## Desdobrar ordem — Resultado, Transferência e Desbloqueio
+
+A função **Rotina Sisbajud → Desdobrar ordem** agora possui três subopções internas, no mesmo padrão visual das subopções SAJ:
+
+- **Resultado:** executa a consulta já implementada e validada, com classificação e PDFs por ordem.
+- **Transferência:** visível e desabilitada, aguardando desenvolvimento conjunto. Está prevista para resultados PARCIAL e INTEGRAL sem excesso.
+- **Desbloqueio:** visível e desabilitada, aguardando desenvolvimento conjunto. Está previsto para resultados IRRISÓRIO.
+
+Marcar Desdobrar ordem ou sua filha Resultado ativa o mesmo robô existente. A marcação fica sincronizada; desmarcar Resultado desliga esse modo. As opções futuras não são executadas nem selecionadas pelo pai. A consulta atual conserva período obrigatório, classificações, múltiplas ordens, PDFs individuais e retomadas. O título do painel passa a **Desdobrar ordem · Resultado**.
+
+A ordem Sisbajud/SAJ, cores, ícones, fonte e disposição foram mantidas. A lateral continua acessível por rolagem em janelas menores. O relacionamento conserva pausa fixa de 5 segundos e tentativas ilimitadas no mesmo processo.
+
+**Atualização a partir da 1.3.38:** feche o programa e substitua `robosisbajud_integrado_5func_v1.PY` e `integracao_desdobramento.py`. Mantenha os demais arquivos, imagens e calibrações. Abra pelo mesmo iniciador. Não há novas dependências.
+
+Verificação: cinco scripts gráficos passaram no Windows emulado, cobrindo opções disponíveis e futuras, seleção pelo pai e pela filha, bloqueio durante execução, troca de rotinas, consulta simulada com retomadas, aparência e rolagem em três tamanhos. Os motores foram preservados byte a byte. A mudança de interface aguarda validação do usuário. Veja [docs/VALIDACAO_1_3_39.md](docs/VALIDACAO_1_3_39.md).
+
+## Histórico — 1.3.38 — Verificar relacionamento com pausa fixa
+
 
 Por solicitação do usuário, cada nova tentativa após aviso, excesso de requisições ou ausência de resposta usa uma **pausa fixa de 5 segundos**. Não há aumento progressivo nem limite automático de tentativas: a consulta permanece no mesmo processo/documento até obter a resposta de relacionamento do Sisbajud ou o operador clicar em **Parar**.
 

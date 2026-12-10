@@ -70,7 +70,7 @@ def criar_aplicativo(base, api):
             self.des_combo.grid(row=0, column=0, sticky='ew')
             periodo=ttk.Frame(frame,style='Sidebar.TFrame',padding=(10,8))
             periodo.grid(row=2,column=0,sticky='ew',pady=(8,0))
-            ttk.Label(periodo,text='Desdobramento sem transferência',style='Section.TLabel').grid(row=0,column=0,columnspan=5,sticky='w',pady=(0,6))
+            ttk.Label(periodo,text='Desdobrar ordem · Resultado',style='Section.TLabel').grid(row=0,column=0,columnspan=5,sticky='w',pady=(0,6))
             ttk.Label(periodo,text='Data inicial',style='Desdobramento.White.TLabel').grid(row=1,column=0,sticky='w')
             self.des_entrada_inicial=ttk.Entry(periodo,textvariable=self.des_data_inicial,width=12)
             self.des_entrada_inicial.grid(row=1,column=1,sticky='w',padx=(6,18))
@@ -193,7 +193,7 @@ def criar_aplicativo(base, api):
                         self.des_frame.grid(row=0,column=0,rowspan=2,sticky='nsew')
                         for widget,_ in self._des_sidebar:widget.pack_forget()
                         if self._des_pasta_label:self._des_pasta_label.configure(text='Pasta de resultados e PDFs')
-                        self.estado.set('Desdobramento sem transferência: confira a planilha, o período e a conexão com Ordens Judiciais.')
+                        self.estado.set('Resultado: confira a planilha, o período e a conexão com Ordens Judiciais.')
                         self.des_renderizar()
                     else:
                         self.des_entrada=self.planilha.get();self.des_destino=self.pasta.get()
@@ -226,6 +226,8 @@ def criar_aplicativo(base, api):
 
         def validar_acoes_disponiveis(self):
             if self._des_pronto and self._des_modo:
+                if any(self.desdobrar_opcoes_vars[k].get() for k in ('transferencia','desbloqueio')):
+                    raise ValueError('Transferência e Desbloqueio estão em preparação. Use Resultado para consultar as ordens.')
                 if any(self.sisbajud_vars[k].get() for k in ('minutar','relacionamento')):
                     raise ValueError('Selecione somente Desdobrar ordem para executar esta rotina.')
                 return
