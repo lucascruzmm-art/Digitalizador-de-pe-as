@@ -470,21 +470,72 @@ def exportar_pdf(page,processo,protocolo,destino,cancelar):
         if not page.is_closed():page.bring_to_front()
 
 
-def voltar(page,processo,cancelar):
+def consulta_restaurada(page,processo,periodo=None):
+    """Lista só é reutilizada quando processo, período e linhas correspondem."""
+    if not pagina_sisbajud(page.url):return False
+    campo=campo_processo(page)
+    if campo is None or normalizar(campo.input_value())!=normalizar(processo):return False
+    if periodo is not None:
+        from datetime import datetime
+        for nome,esperada in zip(('inicial','final'),periodo):
+            try:valor=campo_data(page,nome).input_value().strip()
+            except RuntimeError:return False
+            confere=False
+            for formato in ('%d/%m/%Y','%Y-%m-%d'):
+                try:confere=confere or datetime.strptime(valor,formato).date()==datetime.strptime(esperada,'%d/%m/%Y').date()
+                except ValueError:pass
+            if not confere:return False
+    try:t=tabela_ordens(page,processo)
+    except RuntimeError:return False
+    return bool(t and t[1])
+
+
+def voltar(page,processo,cancelar,periodo=None,log=lambda t:None):
     conferir_parada(cancelar)
-    if pagina_sisbajud(page.url):return
-    loc=page.locator('[aria-label="Voltar"],[title="Voltar"],[mattooltip="Voltar"]')
-    v=[x for x in loc.all() if x.is_visible()]
-    if not v:
-        loc=page.locator('button,a').filter(has=page.locator('mat-icon').filter(has_text=re.compile(r'^\s*(keyboard_arrow_left|chevron_left|arrow_back)\s*$')))
-        v=[x for x in loc.all() if x.is_visible()]
-    if not v:
-        # Mesmo retorno interno, pelo link do breadcrumb quando a seta não tem nome acessível.
-        loc=page.get_by_role('link',name=re.compile(r'^Ordens Judiciais$',re.I))
-    unico(loc,'Voltar à lista de Ordens Judiciais').click(timeout=10000)
-    page.wait_for_url(URL_ORDENS,timeout=20000)
-    selecionar_filtros(page,cancelar)
-    aguardar(page,lambda:tabela_ordens(page,processo),cancelar,'Lista de ordens não reapareceu após voltar.')
+    u=urlsplit(page.url)
+    if u.scheme!='https' or u.hostname!='sisbajud.cnj.jus.br':raise RecuperacaoInsegura('A aba saiu do Sisbajud ao retornar. Confira a sessão.')
+    if not pagina_sisbajud(page.url):
+        if not re.fullmatch(r'/ordem-judicial/[^/]+/desdobrar/?',u.path):raise RecuperacaoInsegura('Página inesperada no retorno à consulta: '+u.path)
+        log('Etapa: voltar do detalhamento para Ordens Judiciais')
+        # No Sisbajud, seta e breadcrumb podem ser elementos clicáveis sem role de botão/link.
+        opcoes=(
+            page.locator('[aria-label="Voltar"],[title="Voltar"],[mattooltip="Voltar"]'),
+            page.get_by_role('button',name=re.compile(r'^\s*(Voltar|Voltar (?:para|à|a) (?:lista de )?Ordens Judiciais)\s*$',re.I)),
+            page.locator('mat-icon,.material-icons,.material-symbols-outlined').filter(has_text=re.compile(r'^\s*(keyboard_arrow_left|chevron_left|arrow_back|arrow_back_ios|navigate_before)\s*$')),
+            page.locator('i.fa-angle-left,i.fa-chevron-left,i.fa-arrow-left,svg[data-icon="angle-left"],svg[data-icon="chevron-left"],svg[data-icon="arrow-left"]'),
+            page.get_by_role('link',name=re.compile(r'^\s*Ordens Judiciais\s*$',re.I)),
+            page.get_by_text(re.compile(r'^\s*Ordens Judiciais\s*$',re.I),exact=True),
+        )
+        for alvo in opcoes:
+            visiveis=[x for x in alvo.all() if x.is_visible()]
+            if len(visiveis)!=1:continue
+            escolhido=alvo if alvo.count()==1 else visiveis[0]
+            try:
+                clicar_estavel(page,escolhido,'Retorno interno a Ordens Judiciais',cancelar,lambda:pagina_sisbajud(page.url))
+                aguardar(page,lambda:pagina_sisbajud(page.url),cancelar,'Controle de retorno não abriu a consulta.',segundos=8)
+            except Interrompido:raise
+            except Exception as exc:log('Retorno pelo controle não confirmado: '+str(exc))
+            break
+    if pagina_sisbajud(page.url):
+        try:
+            selecionar_filtros(page,cancelar)
+            aguardar(page,lambda:consulta_restaurada(page,processo,periodo),cancelar,'Consulta anterior não foi preservada no retorno.',segundos=4)
+            log('Retorno confirmado: consulta do mesmo processo e período.');return
+        except Interrompido:raise
+        except Exception as exc:log('A consulta anterior precisa ser reconstruída: '+str(exc))
+    conferir_parada(cancelar)
+    if periodo is None:raise RecuperacaoInsegura('É necessário o período original para reconstruir a consulta.')
+    # Navegação apenas à página de consulta conhecida; nenhum controle financeiro é acionado.
+    log('Etapa: reconstruir a consulta do mesmo processo e período para continuar')
+    try:
+        u=urlsplit(page.url)
+        if u.scheme!='https' or u.hostname!='sisbajud.cnj.jus.br':raise RuntimeError('Sessão fora do Sisbajud.')
+        if not pagina_sisbajud(page.url):page.goto(URL_ORDENS,wait_until='domcontentloaded',timeout=30000)
+        if not pagina_sisbajud(page.url):raise RuntimeError('Não retornou à página de Ordens Judiciais. Confira o login.')
+        consultar(page,processo,cancelar,periodo,log)
+        log('Retorno confirmado após reconstruir a consulta.')
+    except (Interrompido,LimiteConsultas):raise
+    except Exception as exc:raise RecuperacaoInsegura('Não foi possível restaurar a consulta para seguir: '+str(exc)) from exc
 
 
 def recuperar(page,cancelar,log):
@@ -548,7 +599,7 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
         for r in dados:
             if r['processo']==processo and r is not reg:r.update({k:copy.deepcopy(v) for k,v in reg.items() if k!='linha'})
         salvar()
-    salvar_estado(pasta/'PARAMETROS.json',dict(data_inicial=periodo[0],data_final=periodo[1],limite_irrisorio='150.00',versao='0.1.2'))
+    salvar_estado(pasta/'PARAMETROS.json',dict(data_inicial=periodo[0],data_final=periodo[1],limite_irrisorio='150.00',versao='0.1.3'))
     exportar_excel(pasta/'ENTRADA_CONSULTADA.xlsx',[r for r in dados if r['processo'] in escolhidos]);salvar()
     try:
         for processo in lista:
@@ -569,15 +620,21 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
                         else:
                             ordem.update(aguardar_valores(page,cancelar));resumir(reg);atualizar(processo,reg)
                             destino=pasta/'ordens'/processo/(ordem['protocolo']+'.pdf')
+                            etapa('Etapa: exportar e salvar PDF da ordem '+ordem['protocolo'])
                             ordem['pdf']=exportar_pdf(page,processo,ordem['protocolo'],destino,cancelar);ordem['estado']='CONCLUIDO'
-                            voltar(page,processo,cancelar)
-                    except (Interrompido,LimiteConsultas):raise
+                            etapa('PDF da ordem salvo e validado: '+ordem['pdf'])
+                            if all(o.get('estado')=='CONCLUIDO' or normalizar(o['situacao'])!='RESPONDIDA' for o in ordens):
+                                reg['pdf']=unir_pdfs(ordens,pasta/(processo+'.pdf'))
+                                etapa('PDF do processo salvo: '+reg['pdf'])
+                            resumir(reg);atualizar(processo,reg)
+                            voltar(page,processo,cancelar,periodo,etapa)
+                    except (Interrompido,LimiteConsultas,RecuperacaoInsegura):raise
                     except Exception as exc:
                         ordem.update(estado='ERRO',detalhe=str(exc));evento('log','Erro na ordem '+ordem['protocolo']+': '+str(exc))
                         recuperar(page,cancelar,lambda t:evento('log',t))
                         consultar(page,processo,cancelar,periodo,etapa)
                     resumir(reg);atualizar(processo,reg)
-                if not any(o['estado']=='ERRO' for o in ordens):reg['pdf']=unir_pdfs(ordens,pasta/(processo+'.pdf'))
+                if not reg.get('pdf') and not any(o['estado']=='ERRO' for o in ordens):reg['pdf']=unir_pdfs(ordens,pasta/(processo+'.pdf'))
                 resumir(reg);atualizar(processo,reg)
                 limpar(page,cancelar)
             except (Interrompido,LimiteConsultas,RecuperacaoInsegura):raise

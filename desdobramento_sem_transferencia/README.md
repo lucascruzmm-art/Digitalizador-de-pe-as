@@ -1,6 +1,18 @@
-# Desdobramento sem transferência — avulso 0.1.2
+# Desdobramento sem transferência — avulso 0.1.3
 
-## Correção 0.1.2 — identificação do detalhamento e progresso
+## Correção 0.1.3 — retorno à lista e PDF final antes de voltar
+
+Corrige a falha “Voltar à lista de Ordens Judiciais: esperava um alvo visível, encontrei 0”. Reconhece ícones de retorno fora de botões, ícones de fonte, links e o texto clicável do breadcrumb, inclusive quando não há `role` de botão/link.
+
+Após retornar, só reutiliza a lista se o processo, as duas datas e as linhas da consulta estiverem confirmados. Se o controle não for identificado, não produzir navegação ou a tela tiver perdido os filtros, reabre a consulta conhecida de Ordens Judiciais e refaz a busca do mesmo processo e período. Isso permite continuar outras ordens do processo e, depois, Limpar e seguir ao próximo. A navegação é restrita ao Sisbajud; sessão fora dele ou reconstrução impossível interrompem o lote.
+
+O PDF individual é registrado após validação. Quando todos os documentos respondidos estão prontos, o PDF final com o número do processo é gravado antes do retorno. Uma falha de navegação deixa assim o documento já gravado disponível. O Histórico mostra gravação do PDF, tentativa de retorno e eventual reconstrução.
+
+**Atualizar:** com o avulso fechado, substitua `motor.py` e `robo_desdobramento.py`. Não é necessário reinstalar bibliotecas ou modificar preferências. O iniciador continua `iniciar_desdobramento.bat`. O principal permanece intacto.
+
+Verificação: 36 casos locais de regras, calendário, consultas, conexão, identidade, PDFs e retorno, mais o teste gráfico no Windows emulado. Os oito casos de retorno cobrem ícone sem botão, ícone de fonte, span sem href, ausência de controle, texto sem ação, filtros perdidos, domínio externo e ciclo completo com múltiplas ordens/PDF/avanço ao próximo processo. No primeiro conjunto, as asserções da conexão passaram, mas a limpeza do perfil temporário do Chromium falhou; o teste passou isoladamente após corrigir o encerramento dos processos privados do próprio teste. Nenhum navegador do usuário é encerrado por essa alteração de teste. A revisão aguarda validação no Sisbajud real.
+
+## Histórico — correção 0.1.2 — identificação do detalhamento e progresso
 
 A conferência de identidade passa a aguardar até 30 segundos pelos valores completos do processo e protocolo, em vez de conferir imediatamente após aparecer o rótulo do protocolo. Reconhece dados associados aos rótulos no texto e em campos de formulário visíveis (valores de inputs não aparecem em `inner_text`). Aceita o CNJ completo com ou sem máscara. Exige confirmação exata e estável dos dois identificadores antes de ler valores ou exportar PDF; dados ausentes, ambíguos ou diferentes continuam bloqueando a ordem. Se não confirmar, o erro informa esperado e lido.
 
