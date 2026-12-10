@@ -18,12 +18,17 @@ def recibo(processo,protocolo,titulo='RECIBO DE PROTOCOLO DE DESBLOQUEIO DE VALO
  b=io.BytesIO();w.write(b);w.close();return base64.b64encode(b.getvalue()).decode()
 
 JS=r'''
+function sugerirJuiz(campo){
+ if(!selecionada.autocomplete)return;
+ setTimeout(()=>{document.querySelector('#sugestoes')?.remove();const lista=document.createElement('div');lista.id='sugestoes';lista.setAttribute('role','listbox');const o=document.createElement('div');o.setAttribute('role','option');o.innerText='MARIA HELENA EXEMPLO';o.onclick=()=>{campo.value=o.innerText;campo.dataset.confirmado='sim';metrica('juiz_opcao');lista.remove();validarSalvar()};lista.appendChild(o);document.body.appendChild(lista)},150);
+}
+
 function metrica(k){sessionStorage.setItem(k,Number(sessionStorage.getItem(k)||0)+1)}
 function formularioFinanceiro(fase='inicial'){
  const o=selecionada;let bancos=(o.bancos||[{nome:'BANCO A',valor:'0,70'},{nome:'BANCO B',valor:'0,60'},{nome:'BANCO SEM SALDO',verde:false}]);
- let corpo=bancos.map((b,i)=>`<mat-expansion-panel ${o.sem_id?'':`id="banco${i}"`} style="display:block;margin-bottom:150px"><mat-expansion-panel-header aria-controls="conteudo${i}" aria-expanded="${b.fechado?'false':'true'}" onclick="this.setAttribute('aria-expanded','true');this.nextElementSibling.style.display='block'">${b.nome}</mat-expansion-panel-header><div id="conteudo${i}" style="display:${b.fechado?'none':'block'}"><table><thead><tr><th>Tipo de Ordem</th><th>Valor</th><th>Resultado</th><th>Saldo Bloqueado Remanescente</th></tr></thead><tbody><tr style="background:${b.verde===false?'#eeeeee':'#e0ffe0'}"><td>Bloqueio de Valores</td><td>R$ ${o.divida}</td><td>${b.verde===false?'(02) Sem saldo positivo':'(03) Cumprida parcialmente'}</td><td>${b.ilegivel?'não usado para classificação':b.valor||'-'}</td></tr></tbody></table>${b.verde===false?'':`<label>Ação<select aria-label="Ação" onchange="acao(${i})"><option value="">Ação</option><option value="U">Desbloquear valor</option><option value="T">Transferir valor</option><option value="TD">Transferir valor e desbloquear saldo remanescente</option></select></label><div id="valor${i}"></div>`}</div></mat-expansion-panel>`).join('');
+ let corpo=bancos.map((b,i)=>`<mat-expansion-panel ${o.sem_id?'':`id="banco${i}"`} style="display:block;margin-bottom:150px"><mat-expansion-panel-header aria-controls="conteudo${i}" aria-expanded="${b.fechado?'false':'true'}" onclick="metrica('abrir_${i}');this.setAttribute('aria-expanded','true');this.nextElementSibling.style.display='block'">${b.nome}</mat-expansion-panel-header><div id="conteudo${i}" style="display:${b.fechado?'none':'block'}"><table><thead><tr><th>Tipo de Ordem</th><th>Valor</th><th>Resultado</th><th>Saldo Bloqueado Remanescente</th></tr></thead><tbody><tr style="background:${b.verde===false?'#eeeeee':'#e0ffe0'}"><td>Bloqueio de Valores</td><td>R$ ${o.divida}</td><td>${b.verde===false?'(02) Sem saldo positivo':'(03) Cumprida parcialmente'}</td><td>${b.ilegivel?'não usado para classificação':b.valor||'-'}</td></tr></tbody></table>${b.verde===false?'':`<label>Ação<select aria-label="Ação" onchange="acao(${i})"><option value="">Ação</option><option value="U">Desbloquear valor</option><option value="T">Transferir valor</option><option value="TD">Transferir valor e desbloquear saldo remanescente</option></select></label><div id="valor${i}"></div>`}</div></mat-expansion-panel>`).join('');
  let barra=fase==='inicial'?`<button id="salvar" ${o.rascunho?'':'disabled'} onclick="salvarFinanceiro()">Salvar</button><button onclick="metrica('exportar');exportar()">Exportar PDF</button>`:fase==='salvo'?'<button onclick="protocolarFinanceiro()">Protocolar</button>':'<button onclick="gerarRecibo()">Gerar Recibo</button>';
- document.querySelector('#app').innerHTML=barra+`<div>Número do Processo: ${o.processo}</div><div>Número do Protocolo: ${o.protocolo}</div><div><b>Juiz Solicitante:</b><span>MARIA HELENA EXEMPLO (protocolado por (NOME DO ASSESSOR))</span></div><label>Juiz Solicitante *<input id="juiz" oninput="this.dataset.confirmado='';validarSalvar()" onkeydown="if(event.key==='Enter'){event.preventDefault();this.dataset.confirmado='sim';metrica('juiz_enter');validarSalvar()}"></label><mat-expansion-panel id="parte"><mat-expansion-panel-header aria-expanded="true">EXECUTADO DE TESTE 00.000.000/0001-00 <span id="total">Valor bloqueado (bloqueio original e reiterações): R$ ${o.bloqueado}</span></mat-expansion-panel-header>${corpo}</mat-expansion-panel>`;
+ document.querySelector('#app').innerHTML=barra+`<div>Número do Processo: ${o.processo}</div><div>Número do Protocolo: ${o.protocolo}</div><div><b>Juiz Solicitante:</b><span>MARIA HELENA EXEMPLO (protocolado por (NOME DO ASSESSOR))</span></div><label>Juiz Solicitante *<input id="juiz" oninput="this.dataset.confirmado='';validarSalvar();sugerirJuiz(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.dataset.confirmado='sim';metrica('juiz_enter');validarSalvar()}"></label><mat-expansion-panel id="parte"><mat-expansion-panel-header aria-expanded="true">EXECUTADO DE TESTE 00.000.000/0001-00 <span id="total">Valor bloqueado (bloqueio original e reiterações): R$ ${o.bloqueado}</span></mat-expansion-panel-header>${corpo}</mat-expansion-panel>`;
 }
 function detalhar(){history.pushState({},'','/ordem-judicial/'+selecionada.protocolo+'/desdobrar');formularioFinanceiro()}
 function acao(i){let banco=(selecionada.bancos||[{valor:'0,70'},{valor:'0,60'}])[i];document.querySelector('#valor'+i).innerHTML=`<label>Valor a desbloquear<input readonly value="R$ ${banco.valor||'0,01'}"></label>`;validarSalvar()}
@@ -59,19 +64,23 @@ class Desbloqueio(unittest.TestCase):
   self.rows=[v for t,v in self.eventos if t=='linhas'][-1];return ret
  def contador(self,nome):return int(self.page.evaluate('(k)=>sessionStorage.getItem(k)||0',nome))
  def test_total_cabecalho_e_todas_verdes_sem_somar_contas(self):
-  o=item(divida='NÃO ANALISADA PELO DESBLOQUEIO',bancos=[dict(nome='BANCO A',valor='0,70',ilegivel=True),dict(nome='BANCO B',valor='0,60',fechado=True),dict(nome='BANCO C',valor='0,01'),dict(nome='SEM BLOQUEIO',verde=False)])
+  o=item(divida='NÃO ANALISADA PELO DESBLOQUEIO',bancos=[dict(nome='BANCO A',valor='0,70',ilegivel=True),dict(nome='BANCO B',valor='0,60',fechado=True),dict(nome='BANCO C',valor='0,01'),dict(nome='SEM BLOQUEIO',verde=False,fechado=True)])
   self.site([o]);ret=self.executar()
   self.assertEqual(ret['motivo'],'CONCLUIDO');self.assertEqual(len(self.planos[0]['contas']),3);self.assertEqual(self.planos[0]['bloqueado'],'1.30')
   self.assertTrue(all('saldo' not in c for c in self.planos[0]['contas']))
   self.assertEqual(self.planos[0]['juiz'],'MARIA HELENA EXEMPLO');self.assertEqual(self.contador('salvar'),1);self.assertEqual(self.contador('confirmar'),1);self.assertEqual(self.contador('exportar'),0)
   arquivo=ret['pasta']/(P1+'.pdf');self.assertEqual(arquivo.read_bytes(),base64.b64decode(o['recibo']));self.assertEqual(len(self.ctx.pages),1)
   self.assertEqual(self.page.evaluate("sessionStorage.getItem('juiz_lido')"),'MARIA HELENA EXEMPLO')
-  self.assertEqual(self.contador('juiz_enter'),1)
+  self.assertEqual(self.contador('juiz_enter'),1);self.assertEqual(self.contador('abrir_3'),0);self.assertEqual(self.contador('abrir_1'),1)
  def test_uma_conta_verde_e_demais_sem_bloqueio(self):
   self.site([item(bancos=[dict(nome='BANCO SEM SALDO A',verde=False),dict(nome='BANCO VERDE',valor='1,30'),dict(nome='BANCO SEM SALDO B',verde=False)])]);ret=self.executar()
   self.assertEqual(ret['motivo'],'CONCLUIDO');self.assertEqual(len(self.planos[0]['contas']),1)
   self.assertEqual(self.contador('juiz_enter'),1);self.assertEqual(self.contador('salvar'),1);self.assertEqual(self.contador('confirmar'),1)
   self.assertEqual(self.contador('exportar'),0);self.assertTrue((ret['pasta']/(P1+'.pdf')).exists())
+ def test_juiz_selecionado_na_sugestao_do_sisbajud(self):
+  self.site([item(autocomplete=True)]);ret=self.executar()
+  self.assertEqual(ret['motivo'],'CONCLUIDO');self.assertEqual(self.contador('juiz_opcao'),1)
+  self.assertEqual(self.contador('juiz_enter'),0);self.assertEqual(self.contador('confirmar'),1)
  def test_resultado_com_desbloqueio_preserva_recibo_na_raiz(self):
   self.site([item()]);ret=self.executar(exportar_resultado=True)
   self.assertEqual(ret['motivo'],'CONCLUIDO');self.assertEqual(self.contador('exportar'),1)

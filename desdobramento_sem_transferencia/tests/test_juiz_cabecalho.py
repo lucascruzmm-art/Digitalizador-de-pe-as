@@ -54,4 +54,11 @@ class JuizCabecalho(unittest.TestCase):
   for valor in ('Valor','R$ 10,00','Ordem sigilosa? Não','MARIA HELENA EXEMPLO 123'):
    with self.subTest(valor=valor),self.assertRaises(ConferenciaNecessaria):extrair_juiz(valor)
 
+ def test_metadados_em_tabela_com_tags_font(self):
+  self.page.set_content('<section><h3>Dados da Ordem Judicial de Bloqueio de Valores</h3><table><tr><td>Número do Protocolo: 20260080000001</td><td>Número do Processo: 1500001-00.2026.8.26.0090</td></tr><tr><td><font>Juiz Solicitante:</font><br><font>MARIA HELENA EXEMPLO (protocolado por ASSESSOR)</font></td><td>Ordem sigilosa?<br>Não</td></tr></table></section>'+LIXO)
+  self.assertEqual(juiz_cabecalho(self.page),'MARIA HELENA EXEMPLO')
+ def test_nome_renderizado_em_linhas_sem_tags_previstas(self):
+  self.page.set_content(INICIO+'<article>Juiz Solicitante:<br>MARIA HELENA<br>EXEMPLO (protocolado por ASSESSOR)<br>Ordem sigilosa?<br>Não</article>'+FIM+LIXO)
+  self.assertEqual(juiz_cabecalho(self.page),'MARIA HELENA EXEMPLO')
+
 if __name__=='__main__':unittest.main(verbosity=2)

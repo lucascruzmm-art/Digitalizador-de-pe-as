@@ -1,4 +1,14 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.42
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.43
+
+## Desbloqueio — juiz e contas verdes (1.3.43)
+
+A leitura do juiz ganhou uma alternativa pelo texto renderizado de **Dados da Ordem Judicial**, inclusive quando os metadados usam tabelas ou tags diferentes. Mantém somente o nome completo, sem “protocolado por” e assessor. Após escrever o nome, aguarda a sugestão do Sisbajud e clica na opção de nome exato; usa Enter como alternativa se não aparecer uma opção acessível.
+
+A rotina deixou de expandir indiscriminadamente os painéis. Contas cinzas são ignoradas; contas verdes identificadas são abertas e preparadas uma a uma. Se o conteúdo de um painel recolhido não estiver disponível para identificar sua cor, a execução pede conferência manual em vez de presumir que não há bloqueio ou abrir uma conta desconhecida.
+
+Continuam o critério pelo total superior (maior que zero e menor que R$ 150), os valores preenchidos pelo site, a revisão humana por ordem, o diário contra reenvio e o recibo PDF. A atualização foi verificada com páginas simuladas; ainda precisa ser conferida no Sisbajud real. Veja [docs/VALIDACAO_1_3_43.md](docs/VALIDACAO_1_3_43.md).
+
+**Atualização a partir da 1.3.42:** feche o programa e substitua `robosisbajud_integrado_5func_v1.PY` e `desdobramento_sem_transferencia/desbloqueio.py`, ou use o pacote completo. Nenhuma biblioteca nova.
 
 ## Desbloqueio — confirmação do juiz com Enter (1.3.42)
 

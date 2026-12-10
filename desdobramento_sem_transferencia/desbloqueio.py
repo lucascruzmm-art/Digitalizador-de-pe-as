@@ -1,4 +1,5 @@
 """Desbloqueio de irrisórios com revisão humana por ordem e diário contra reenvio."""
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 import base64,copy,hashlib,io,json,os,re,time
 from contextlib import contextmanager
 from pathlib import Path
@@ -74,6 +75,20 @@ def extrair_juiz(texto):
  return nome
 
 
+def juiz_texto_cabecalho(texto):
+ """Alternativa por texto renderizado: independe de tags/tabelas usadas no cabeçalho."""
+ titulo=re.search(r'Dados da Ordem Judicial de (?:Desdobramento de )?Bloqueio de Valores',texto,re.I)
+ if not titulo:return []
+ cabecalho=texto[titulo.end():]
+ cabecalho=re.split(r'Juiz\s+Solicitante\s*\*|Valor bloqueado\s*\(',cabecalho,maxsplit=1,flags=re.I)[0]
+ rotulos=r'(?:Situa[cç][aã]o da Solicita[cç][aã]o|N[uú]mero do Protocolo|Data\s*/\s*hora|N[uú]mero do Processo|Tribunal|Vara\s*/\s*Ju[ií]zo|Tipo\s*/\s*Natureza|CPF\s*/\s*CNPJ|Nome do Autor|Ordem sigilosa|Protocolo de bloqueio|Repeti[cç][aã]o programada|Juiz Solicitante)'
+ nomes=[]
+ for m in re.finditer(r'Juiz\s+Solicitante\s*:',cabecalho,re.I):
+  valor=re.split(rotulos,cabecalho[m.end():],maxsplit=1,flags=re.I)[0].strip()
+  if valor:nomes.append(valor)
+ return nomes
+
+
 def juiz_cabecalho(page):
  """Lê o rótulo nos metadados, sem confundir a tabela ou o campo editável."""
  fim=time.monotonic()+3
@@ -130,6 +145,8 @@ def juiz_cabecalho(page):
     }
    }
    return [...new Set(achados)];}''')
+  # O cabeçalho pode usar tags ou tabelas distintas das fixtures de navegador.
+  valores+=juiz_texto_cabecalho(page.locator('body').inner_text())
   nomes=set()
   for valor in valores:
    try:nomes.add(extrair_juiz(valor))
@@ -141,11 +158,33 @@ def juiz_cabecalho(page):
 
 
 def abrir_respostas(page,cancelar):
+ # Examina o conteúdo já presente, inclusive o de painéis recolhidos; cinza não é clicado.
  for _ in range(300):
   consulta.conferir_parada(cancelar)
-  fechados=page.locator('mat-expansion-panel-header[aria-expanded="false"]:visible,.mat-expansion-panel-header[aria-expanded="false"]:visible')
-  if not fechados.count():return
-  consulta.clicar_estavel(page,fechados.first,'Painel de respostas bancárias',cancelar)
+  estado=page.evaluate(r'''()=>{
+   const painel='mat-expansion-panel,.mat-expansion-panel';
+   const verde=linha=>[linha,...linha.querySelectorAll('td,mat-cell,[role="cell"]')].some(el=>{
+    const m=getComputedStyle(el).backgroundColor.match(/^rgba?\(([^)]+)\)$/);
+    if(!m)return false;const [r,g,b,a=1]=m[1].split(',').map(Number);return a>.2&&g>150&&g>r+8&&g>b+8;
+   });
+   for(const h of document.querySelectorAll('mat-expansion-panel-header[aria-expanded="false"],.mat-expansion-panel-header[aria-expanded="false"]')){
+    if(!h.getClientRects().length)continue;
+    const p=h.closest(painel);if(!p)continue;
+    const id=p.id||h.getAttribute('aria-controls');
+    const partes=[...p.querySelectorAll(painel)].filter(e=>e!==p);
+    const linhas=[...p.querySelectorAll('tbody tr,mat-row,[role="row"]')].filter(e=>e.closest(painel)===p&&e.querySelector('td,mat-cell,[role="cell"]'));
+    const abrir=partes.length>0||(/Valor bloqueado/i.test(h.innerText))||(linhas.length&&verde(linhas.at(-1)));
+    if(abrir)return {abrir:id||'',sem_id:!id};
+    if(!linhas.length)return {desconhecido:true};
+   }
+   return {};
+  }''')
+  if estado.get('desconhecido'):raise ConferenciaNecessaria('Painel recolhido sem resposta disponível para conferir a cor; abra-o manualmente e retome. Nenhum desbloqueio enviado.')
+  if estado.get('sem_id'):raise ConferenciaNecessaria('Painel de respostas sem identidade estável.')
+  if not estado.get('abrir'):return
+  p=painel_por_id(page,estado['abrir'])
+  cabecalho=p.locator(':scope > mat-expansion-panel-header,:scope > .mat-expansion-panel-header')
+  consulta.clicar_estavel(page,consulta.unico(cabecalho,'Cabeçalho de resposta verde'),'Painel de respostas com bloqueio',cancelar)
   page.wait_for_timeout(100)
  raise ConferenciaNecessaria('Não foi possível conferir todos os painéis bancários.')
 
@@ -276,7 +315,14 @@ def selecionar_desbloqueios(page,plano,cancelar):
  if not juiz.count():juiz=page.get_by_placeholder(re.compile(r'^Juiz Solicitante\s*\*?$',re.I))
  juiz=consulta.unico(juiz,'Campo Juiz Solicitante')
  # Confirma o nome no campo como no fluxo manual; Salvar continua sendo um clique separado.
- juiz.fill(plano['juiz']);juiz.press('Enter');juiz.press('Tab')
+ juiz.fill(plano['juiz'])
+ # Autocomplete do Sisbajud: selecionar o nome exato quando a opção aparecer.
+ opcoes=page.get_by_role('option',name=plano['juiz'],exact=True)
+ try:opcoes.first.wait_for(state='visible',timeout=3000)
+ except PlaywrightTimeout:pass
+ if opcoes.count() and opcoes.first.is_visible():consulta.unico(opcoes,'Sugestão do juiz').click(timeout=10000)
+ else:juiz.press('Enter')
+ juiz.press('Tab')
  if ' '.join(juiz.input_value().split())!=plano['juiz']:raise ConferenciaNecessaria('Juiz não confirmado no campo.')
  novo,_=criar_plano(page,plano['processo'],plano['protocolo'],cancelar)
  if not novo or novo['assinatura']!=plano['assinatura']:raise ConferenciaNecessaria('Dados da ordem mudaram após a revisão. Revise novamente.')

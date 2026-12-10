@@ -122,3 +122,7 @@ Revisões anteriores: 0.1.1 corrigiu a espera pelos calendários e filtros; 0.1.
 ### Integrado 1.3.42
 
 Confirma o nome do juiz com Enter após selecionar todas as contas verdes. Mantém os valores do site, a revisão por ordem e a captura direta do recibo PDF.
+
+### Integrado 1.3.43
+
+Leitura alternativa do juiz pelo texto do cabeçalho, confirmação da sugestão pelo nome exato e abertura seletiva de contas verdes. Painel sem conteúdo para conferir a cor exige conferência manual.
