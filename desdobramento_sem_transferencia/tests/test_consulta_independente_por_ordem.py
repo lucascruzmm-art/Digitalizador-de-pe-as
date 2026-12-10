@@ -8,6 +8,7 @@ from pypdf.generic import DictionaryObject,NameObject,DecodedStreamObject
 from test_fluxo_playwright import HTML,P1,PERIODO,ordem,registro
 from motor import executar_com_pagina,abrir_ordem,exportar_pdf,voltar
 from navegador import URL_ORDENS
+from test_pdf_titulos import pdf_titulo
 
 
 def outro_pdf(protocolo):
@@ -84,6 +85,14 @@ class ConsultaIndependente(unittest.TestCase):
    self.assertEqual((pasta/'_diagnostico_pdf'/(P1+' (1).pdf')).read_bytes(),base64.b64decode(b['pdf']))
    self.assertIn('PDF rejeitado preservado',dados['resultado'])
    self.assertEqual(len(self.ctx.pages),1)
+ def test_segunda_ordem_com_titulo_de_desdobramento(self):
+  a=ordem(20260080150776,bloqueado='22,73');b=ordem(20260080150777,bloqueado='437,81')
+  b['pdf']=base64.b64encode(pdf_titulo(P1,b['protocolo'])).decode()
+  self.assertEqual(self.executar_e_conferir([a,b]),'IRRISÓRIO/PARCIAL')
+ def test_titulos_mistos_e_tres_ordens_reordenadas(self):
+  a=ordem(20260080150776,bloqueado='0,00');b=ordem(20260080150777,bloqueado='437,81');c=ordem(20260080150778,bloqueado='207.354,40')
+  b['pdf']=base64.b64encode(pdf_titulo(P1,b['protocolo'])).decode()
+  self.assertEqual(self.executar_e_conferir([a,b,c],reordenar=True),'NEGATIVO/PARCIAL/INTEGRAL')
  def test_duas_ordens_consultadas_independentemente(self):
   self.assertEqual(self.executar_e_conferir([ordem(20260080150776,bloqueado='0,00'),ordem(20260080150777)]),'NEGATIVO/PARCIAL')
  def test_tres_ordens_e_lista_reordenada_preservam_protocolos(self):

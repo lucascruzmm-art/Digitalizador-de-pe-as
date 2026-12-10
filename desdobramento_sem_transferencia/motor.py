@@ -496,7 +496,10 @@ def validar_pdf(dados,processo,protocolo):
         if reader.is_encrypted or not reader.pages:raise RuntimeError('PDF vazio ou protegido.')
         texto='\n'.join(p.extract_text() or '' for p in reader.pages)
     n=normalizar(texto)
-    if 'DETALHAMENTODAORDEMJUDICIALDEBLOQUEIODEVALORES' not in n:raise RuntimeError('Título do PDF não corresponde ao detalhamento de bloqueio.')
+    # O Sisbajud usa ambos os títulos, inclusive em ordens com desdobramentos anteriores.
+    titulos=('DETALHAMENTODAORDEMJUDICIALDEBLOQUEIODEVALORES',
+             'DETALHAMENTODAORDEMJUDICIALDEDESDOBRAMENTODEBLOQUEIODEVALORES')
+    if not any(titulo in n for titulo in titulos):raise RuntimeError('Título do PDF não corresponde ao detalhamento de bloqueio.')
     if normalizar(processo) not in n or normalizar(protocolo) not in n:raise RuntimeError('PDF não corresponde ao processo/protocolo consultado.')
 
 
@@ -690,7 +693,7 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
         for r in dados:
             if r['processo']==processo and r is not reg:r.update({k:copy.deepcopy(v) for k,v in reg.items() if k!='linha'})
         salvar()
-    salvar_estado(pasta/'PARAMETROS.json',dict(data_inicial=periodo[0],data_final=periodo[1],limite_irrisorio='150.00',versao='0.1.6'))
+    salvar_estado(pasta/'PARAMETROS.json',dict(data_inicial=periodo[0],data_final=periodo[1],limite_irrisorio='150.00',versao='0.1.7'))
     exportar_excel(pasta/'ENTRADA_CONSULTADA.xlsx',[r for r in dados if r['processo'] in escolhidos]);salvar()
     try:
         for processo in lista:

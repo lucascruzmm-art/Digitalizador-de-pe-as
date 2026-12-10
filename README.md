@@ -1,8 +1,8 @@
 # Robô Sisbajud TJSP — Integrado — Versão 1.3.35
 
-## Novo avulso para testes: Desdobramento sem transferência 0.1.6
+## Novo avulso para testes: Desdobramento sem transferência 0.1.7
 
-Disponível em [desdobramento_sem_transferencia/](desdobramento_sem_transferencia/README.md). Usa Playwright na página Ordens Judiciais, entrada com uma coluna de processos, datas inicial/final obrigatórias selecionadas nos calendários do site, classificações em Observação e PDFs por processo. Execute o instalador e o iniciador da própria pasta. A revisão 0.1.6 mantém consultas independentes e PDFs individuais por ordem, e preserva PDFs rejeitados em uma subpasta de diagnóstico para investigar a falha na segunda ordem. A causa da rejeição ainda está em investigação. Mantém as correções de calendário, identidade e retorno à consulta. Aguarda validação no Sisbajud real; não altera o principal 1.3.35 nem o experimental antigo `desdobrar_ordens/`.
+Disponível em [desdobramento_sem_transferencia/](desdobramento_sem_transferencia/README.md). Usa Playwright na página Ordens Judiciais, entrada com uma coluna de processos, datas inicial/final obrigatórias selecionadas nos calendários do site, classificações em Observação e PDFs por processo. Execute o instalador e o iniciador da própria pasta. A revisão 0.1.7 corrige a rejeição do segundo PDF ao aceitar também o título de detalhamento de desdobramento de bloqueio, confirmado no documento real. Mantém a conferência de processo/protocolo, as consultas independentes e os PDFs individuais por ordem. Mantém as correções de calendário, identidade e retorno à consulta. Aguarda validação no Sisbajud real; não altera o principal 1.3.35 nem o experimental antigo `desdobrar_ordens/`.
 
 ## 1.3.35 — Interface de relacionamento padronizada
 

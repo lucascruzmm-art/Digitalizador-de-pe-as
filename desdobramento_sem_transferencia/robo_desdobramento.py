@@ -14,7 +14,7 @@ from regras import periodo_valido
 
 BASE=Path(__file__).resolve().parent
 DIR_CONFIG=Path(os.environ.get('LOCALAPPDATA',str(Path.home()/'.config')))/'RoboSisbajudDesdobramentoSemTransferencia'
-VERSAO='0.1.6'
+VERSAO='0.1.7'
 
 class Aplicativo(tk.Tk):
     def __init__(self):

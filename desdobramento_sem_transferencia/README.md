@@ -1,8 +1,20 @@
-# Desdobramento sem transferência — avulso 0.1.6
+# Desdobramento sem transferência — avulso 0.1.7
 
 Versão de testes em pasta própria, ainda separada do robô principal. Usa Playwright na página Ordens Judiciais do Sisbajud e preserva a planilha de entrada.
 
-## Atualização 0.1.6 — preservar o PDF recusado para diagnóstico
+## Atualização 0.1.7 — aceitar os dois títulos de detalhamento do Sisbajud
+
+O PDF rejeitado preservado pela 0.1.6 confirmou a causa: o Sisbajud também exporta documentos com o título **DETALHAMENTO DA ORDEM JUDICIAL DE DESDOBRAMENTO DE BLOQUEIO DE VALORES**. A validação anterior aceitava apenas **DETALHAMENTO DA ORDEM JUDICIAL DE BLOQUEIO DE VALORES**. Assim, um documento da ordem correta era recusado antes de receber seu nome final.
+
+Esta revisão aceita expressamente esses dois títulos. Processo e protocolo continuam obrigatórios e devem corresponder à ordem consultada. Documentos com outros títulos, processo errado ou protocolo errado continuam rejeitados e preservados em `_diagnostico_pdf/`.
+
+O ciclo é o mesmo: consultar o processo, abrir Ações > Detalhar da primeira ordem e salvar `processo.pdf`; consultar novamente o mesmo processo/período, abrir Ações > Detalhar da segunda ordem pelo seu protocolo e salvar `processo (1).pdf`. A terceira recebe `processo (2).pdf`. Cada arquivo original é preservado individualmente, e as classificações confirmadas entram em Observação separadas por `/`. Não há mudança de calendário, cálculos ou operações bancárias.
+
+**Atualizar a 0.1.6:** feche o avulso e substitua `motor.py` e `robo_desdobramento.py`. Não precisa reinstalar bibliotecas. Reexecute apenas os processos que falharam; a nova execução criará sua própria pasta de resultados.
+
+Verificação: dez testes de títulos, identidade e preservação de arquivos, mais dois testes de Chromium com duas/três ordens e títulos mistos, consulta independente, lista reordenada, nomes individuais, bytes originais e classificações separadas. Os dois PDFs reais fornecidos foram conferidos localmente: a rejeição do segundo foi reproduzida na 0.1.6 e ambos foram aceitos na 0.1.7 com suas respectivas identidades. O PDF da segunda ordem segue rejeitado quando se espera o protocolo da primeira. Os anexos reais não estão incluídos no repositório ou pacote. Esta revisão aguarda execução no Sisbajud pelo usuário.
+
+## Histórico 0.1.6 — preservar o PDF recusado para diagnóstico
 
 O fluxo permanece: abrir os três pontinhos da primeira ordem, Detalhar, Exportar PDF e salvar `processo.pdf`; fazer nova consulta do mesmo processo/período, localizar o protocolo da segunda ordem, abrir seus três pontinhos, Detalhar, Exportar PDF e salvar `processo (1).pdf`. Cada ordem gera seu próprio arquivo. A seleção usa o protocolo para não confundir ordens quando a lista muda de posição.
 
