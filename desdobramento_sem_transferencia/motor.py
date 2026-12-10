@@ -392,6 +392,24 @@ def abrir_ordem(page,processo,ordem,cancelar,log=lambda t:None):
     aguardar_identidade(page,processo,ordem['protocolo'],cancelar);return True
 
 
+def reconsultar_para_ordem(page,processo,ordem,periodo,cancelar,log=lambda t:None):
+    """Cada ordem seguinte começa com página e consulta reconstruídas do zero."""
+    conferir_parada(cancelar)
+    u=urlsplit(page.url)
+    if u.scheme!='https' or u.hostname!='sisbajud.cnj.jus.br' or not (pagina_sisbajud(page.url) or re.fullmatch(r'/ordem-judicial/[^/]+/desdobrar/?',u.path)):
+        raise RecuperacaoInsegura('A aba saiu da rotina Ordens Judiciais; confira a sessão antes de reconsultar.')
+    log('Etapa: nova consulta independente do processo '+processo+' para a ordem '+ordem['protocolo'])
+    page.goto(URL_ORDENS,wait_until='domcontentloaded',timeout=30000)
+    if not pagina_sisbajud(page.url):raise RecuperacaoInsegura('Não foi possível reabrir Ordens Judiciais. Confira o login.')
+    primeiras=consultar(page,processo,cancelar,periodo,log)
+    novas=coletar_ordens(page,processo,primeiras,cancelar)
+    conferir_periodo_ordens(novas,periodo)
+    alvos=[o for o in novas if o['protocolo']==ordem['protocolo']]
+    if len(alvos)!=1:raise RuntimeError('O protocolo '+ordem['protocolo']+' não foi encontrado de forma única na nova consulta do mesmo processo/período.')
+    ordem['situacao']=alvos[0]['situacao'];ordem['data_protocolo']=alvos[0]['data_protocolo']
+    log('Nova consulta confirmada. Próxima ordem: '+ordem['protocolo'])
+
+
 def valores_divida(page):
     valores=[]
     for t in tabelas(page):
@@ -627,7 +645,7 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
         for r in dados:
             if r['processo']==processo and r is not reg:r.update({k:copy.deepcopy(v) for k,v in reg.items() if k!='linha'})
         salvar()
-    salvar_estado(pasta/'PARAMETROS.json',dict(data_inicial=periodo[0],data_final=periodo[1],limite_irrisorio='150.00',versao='0.1.4'))
+    salvar_estado(pasta/'PARAMETROS.json',dict(data_inicial=periodo[0],data_final=periodo[1],limite_irrisorio='150.00',versao='0.1.5'))
     exportar_excel(pasta/'ENTRADA_CONSULTADA.xlsx',[r for r in dados if r['processo'] in escolhidos]);salvar()
     try:
         for processo in lista:
@@ -645,6 +663,7 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
                     if normalizar(ordem['situacao'])!='RESPONDIDA':
                         ordem.update(estado='AGUARDANDO',detalhe=ordem['situacao']);resumir(reg);atualizar(processo,reg);continue
                     try:
+                        if indice_ordem>0:reconsultar_para_ordem(page,processo,ordem,periodo,cancelar,etapa)
                         if not abrir_ordem(page,processo,ordem,cancelar,etapa):
                             ordem.update(estado='AGUARDANDO',detalhe=ordem['situacao'])
                         else:

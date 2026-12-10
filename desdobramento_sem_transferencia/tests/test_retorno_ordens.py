@@ -24,7 +24,7 @@ class Retorno(unittest.TestCase):
   elif tipo=='texto':controle='<span onclick="voltar()">Ordens Judiciais</span>'
   else:controle='<span>Desdobrar</span>'
   source=source.replace('<button aria-label="Voltar" onclick="voltar()">Voltar</button><a href="/ordem-judicial">Ordens Judiciais</a>',controle)
-  source=source.replace('function voltar(){',"function voltar(){window.cliquesRetorno=(window.cliquesRetorno||0)+1;"+('processo="";ini="";fim="";filtrado=false;tab=false;' if reset else ''))
+  source=source.replace('function voltar(){',"function voltar(){window.cliquesRetorno=(window.cliquesRetorno||0)+1;sessionStorage.setItem('retornos',String(Number(sessionStorage.getItem('retornos')||0)+1));"+('processo="";ini="";fim="";filtrado=false;tab=false;' if reset else ''))
   self.ctx.route('**/*',lambda r:r.fulfill(status=200,content_type='text/html',body=source));self.page.goto(URL_ORDENS)
  def detalhe(self):
   self.page.evaluate('(d)=>{processo=d.processo;ini=d.inicio;fim=d.fim;tab=true;filtrado=true;selecionada=ordens[0];render();detalhar()}',dict(processo=P1,inicio=PERIODO[0],fim=PERIODO[1]))
@@ -63,6 +63,6 @@ class Retorno(unittest.TestCase):
     with Path(caminho).open('rb') as f:self.assertEqual(len(PdfReader(f).pages),1)
    # Cada PDF original já está registrado antes de voltar para buscar outra ordem.
    checkpoints=[d for t,d in eventos if t=='linhas' and d[0].get('pdf') and d[1]['estado']=='PENDENTE']
-   self.assertTrue(checkpoints);self.assertEqual(len(self.ctx.pages),1);self.assertEqual(self.page.evaluate('window.cliquesRetorno'),3)
+   self.assertTrue(checkpoints);self.assertEqual(len(self.ctx.pages),1);self.assertEqual(self.page.evaluate("Number(sessionStorage.getItem('retornos'))"),3)
 
 if __name__=='__main__':unittest.main(verbosity=2)

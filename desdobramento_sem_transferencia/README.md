@@ -1,8 +1,20 @@
-# Desdobramento sem transferência — avulso 0.1.4
+# Desdobramento sem transferência — avulso 0.1.5
 
 Versão de testes em pasta própria, ainda separada do robô principal. Usa Playwright na página Ordens Judiciais do Sisbajud e preserva a planilha de entrada.
 
-## Atualização 0.1.4
+## Atualização 0.1.5 — consultar novamente antes de cada ordem seguinte
+
+Aplica o ciclo solicitado pelo usuário: consulta o processo, detalha e salva a primeira ordem; volta, recarrega a página de Ordens Judiciais, faz uma nova consulta do mesmo processo com o mesmo período e seleciona o protocolo da segunda ordem. Repete a consulta independente para a terceira ordem e as seguintes.
+
+A nova consulta não reaproveita a lista anterior: reconstrói o aplicativo da página e reaplica processo/data inicial/data final. Procura a próxima ordem pelo protocolo original, mesmo se as linhas mudarem de posição. Confere novamente o período e a identidade antes de exportar. Mantém o primeiro PDF e os nomes `processo.pdf`, `processo (1).pdf`, `processo (2).pdf`.
+
+A validação do título, processo e protocolo do PDF foi preservada. Documentos diferentes do esperado continuam bloqueados; o ajuste é refazer a consulta, sem aceitar um PDF incorreto para concluir o lote.
+
+**Atualizar a 0.1.4:** feche o avulso e substitua `motor.py` e `robo_desdobramento.py`. Não precisa reinstalar bibliotecas ou alterar preferências. Abra pelo mesmo iniciador.
+
+Verificação desta revisão: seis testes de Chromium local passaram, incluindo a reprodução de título incorreto quando o exportador reutiliza estado da página, consultas independentes para duas/três ordens, lista reordenada, preservação dos arquivos originais, paginação, avanço ao próximo processo, respostas recolhidas e situação ainda em consolidação. A interface foi preservada por comparação AST, assim como os calendários, leitura/classificação e validação de PDFs. A revisão aguarda teste no Sisbajud real.
+
+## PDFs individuais (desde 0.1.4)
 
 Atende à orientação mais recente do usuário: **um PDF original para cada ordem**, com sufixos sequenciais. A primeira ordem usa `número-do-processo.pdf`; a segunda, `número-do-processo (1).pdf`; a terceira, `número-do-processo (2).pdf`.
 
@@ -31,7 +43,7 @@ A conexão local usa a porta 9223 e o mesmo perfil do robô de relacionamento, p
 - Exporta o PDF na nova aba, valida título/processo/protocolo, salva o original com o nome da ordem e fecha apenas a aba do PDF.
 - Lê o total Valor bloqueado e a dívida na coluna Valor das linhas de Bloqueio de valores. Se necessário, abre painéis de respostas para tornar essas linhas disponíveis. A dívida repetida nos bancos é considerada uma única vez. Dívidas divergentes exigem conferência.
 - Registra a classificação e retorna pela seta ou pelo texto interno Ordens Judiciais. Confere a lista restaurada e, se necessário, reconstrói a consulta com o mesmo processo e período.
-- Faz as demais ordens. Só depois de terminar o processo clica em Limpar e segue ao próximo número.
+- Antes de cada ordem Respondida seguinte, recarrega Ordens Judiciais e consulta novamente o mesmo processo e período. Só depois de terminar todas as ordens do processo clica em Limpar e segue ao próximo número.
 
 Os painéis abertos são cabeçalhos de consulta de respostas. Nenhuma opção de transferência, desbloqueio, depósito, protocolo ou botão Salvar da ordem é acionada.
 
