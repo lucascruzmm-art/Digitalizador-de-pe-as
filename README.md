@@ -1,5 +1,9 @@
 # Robô Sisbajud TJSP — Integrado — Versão 1.3.35
 
+## Novo avulso para testes: Desdobramento sem transferência 0.1.0
+
+Disponível em [desdobramento_sem_transferencia/](desdobramento_sem_transferencia/README.md). Usa Playwright na página Ordens Judiciais, entrada com uma coluna de processos, datas inicial/final obrigatórias selecionadas nos calendários do site, classificações em Observação e PDFs por processo. Execute o instalador e o iniciador da própria pasta. A primeira versão ainda aguarda validação no Sisbajud real; não altera o principal 1.3.35 nem o experimental antigo `desdobrar_ordens/`.
+
 ## 1.3.35 — Interface de relacionamento padronizada
 
 Aplica a prévia aprovada pelo usuário: **Rotina Sisbajud acima de Rotina SAJ**, sem as contagens “3 robôs” e “5 funções” nos títulos. O painel de relacionamento usa o mesmo padrão de cores, fontes Segoe UI, ícones de contorno, caixas de seleção, tabela e botões das rotinas SAJ.
