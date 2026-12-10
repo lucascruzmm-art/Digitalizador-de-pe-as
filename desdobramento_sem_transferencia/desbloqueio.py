@@ -274,20 +274,67 @@ def valores_do_cabecalho(page,cancelar):
  raise ConferenciaNecessaria('O total do cabeçalho não foi identificado e estabilizado; nada será desbloqueado.')
 
 
+def juiz_da_ordem(page,contas):
+ """Prioriza a coluna Juiz Solicitante da última resposta das contas verdes identificadas."""
+ nomes=set()
+ for conta in contas:
+  painel=painel_por_id(page,conta['id'])
+  valores=painel.evaluate(r'''p=>{
+   const saida=[];
+   for(const t of p.querySelectorAll('table,mat-table,[role="table"]')){
+    if(t.closest('mat-expansion-panel,.mat-expansion-panel')!==p||!t.getClientRects().length)continue;
+    const normal=s=>(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z]/g,'');
+    let cab=[...t.querySelectorAll('thead th,thead td,mat-header-cell,[role="columnheader"]')];
+    if(!cab.length){const primeira=t.querySelector('tr');if(primeira)cab=[...primeira.querySelectorAll('th,td')];}
+    const indices=cab.map((e,i)=>normal(e.innerText)==='JUIZSOLICITANTE'?i:-1).filter(i=>i>=0);
+    if(indices.length>1)throw Error('Coluna Juiz Solicitante duplicada na tabela bancária');
+    if(!indices.length)continue;
+    const linhas=[...t.querySelectorAll('tbody tr,mat-row,[role="row"]')].filter(e=>e.querySelector('td,mat-cell,[role="cell"]'));
+    const linha=linhas.at(-1);if(!linha)throw Error('Resposta bancária sem linha de dados do juiz');
+    const celulas=[...linha.querySelectorAll('td,mat-cell,[role="cell"]')];
+    if(!celulas[indices[0]])throw Error('Célula do juiz não encontrada na tabela bancária');
+    saida.push(celulas[indices[0]].innerText||'');
+   }
+   return saida;
+  }''')
+  for valor in valores:
+   try:nomes.add(extrair_juiz(valor))
+   except ConferenciaNecessaria as exc:raise ConferenciaNecessaria('Nome do juiz ilegível na coluna Juiz Solicitante da conta verde; nenhum desbloqueio enviado.') from exc
+ if len(nomes)>1:raise ConferenciaNecessaria('As contas verdes apresentam juízes diferentes; conferir a ordem antes de desbloquear.')
+ if nomes:return nomes.pop()
+ return juiz_cabecalho(page)
+
+
 def criar_plano(page,processo,protocolo,cancelar):
  consulta.conferir_identidade(page,processo,protocolo)
  valores=valores_do_cabecalho(page,cancelar)
  if valores['classificacao']!='IRRISÓRIO':return None,valores
  abrir_respostas(page,cancelar)
  contas=contas_da_ordem(page)
- plano=dict(processo=processo,protocolo=protocolo,juiz=juiz_cabecalho(page),bloqueado=valores['bloqueado'],contas=contas,url=page.url)
+ plano=dict(processo=processo,protocolo=protocolo,juiz=juiz_da_ordem(page,contas),bloqueado=valores['bloqueado'],contas=contas,url=page.url)
  plano['assinatura']=assinatura(plano)
  return plano,valores
 
 
-def selecionar_desbloqueios(page,plano,cancelar):
+def selecionar_desbloqueios(page,plano,cancelar,etapa=lambda t:None):
+ juiz=page.get_by_label(re.compile(r'^Juiz Solicitante\s*\*?$',re.I))
+ if not juiz.count():juiz=page.get_by_placeholder(re.compile(r'^Juiz Solicitante\s*\*?$',re.I))
+ juiz=consulta.unico(juiz,'Campo Juiz Solicitante')
+ etapa('Selecionar juiz solicitante: '+plano['juiz'])
+ # Confirma o nome no campo como no fluxo manual; Salvar continua sendo um clique separado.
+ juiz.fill(plano['juiz'])
+ # Autocomplete do Sisbajud: selecionar o nome exato quando a opção aparecer.
+ opcoes=page.get_by_role('option',name=plano['juiz'],exact=True)
+ try:opcoes.first.wait_for(state='visible',timeout=3000)
+ except PlaywrightTimeout:pass
+ if opcoes.count() and opcoes.first.is_visible():consulta.unico(opcoes,'Sugestão do juiz').click(timeout=10000)
+ else:juiz.press('Enter')
+ juiz.press('Tab')
+ if ' '.join(juiz.input_value().split())!=plano['juiz']:raise ConferenciaNecessaria('Juiz não confirmado no campo.')
+ etapa('Juiz selecionado. Preparando desbloqueio das contas verdes.')
  for conta in plano['contas']:
   consulta.conferir_parada(cancelar)
+  etapa('Selecionar Desbloquear valor no campo Ação: '+conta['banco'])
   painel=painel_por_id(page,conta['id']);acao=campo_acao(painel)
   acao.scroll_into_view_if_needed(timeout=10000)
   if acao.evaluate('el=>el.tagName.toLowerCase()')=='select':acao.select_option(label='Desbloquear valor',timeout=10000)
@@ -311,19 +358,7 @@ def selecionar_desbloqueios(page,plano,cancelar):
   esperado=ident in {c['id'] for c in plano['contas']}
   if esperado and texto!='DESBLOQUEARVALOR' or not esperado and texto not in ('','ACAO'):
    raise ConferenciaNecessaria('Ação não revisada identificada; nenhuma ordem será enviada.')
- juiz=page.get_by_label(re.compile(r'^Juiz Solicitante\s*\*?$',re.I))
- if not juiz.count():juiz=page.get_by_placeholder(re.compile(r'^Juiz Solicitante\s*\*?$',re.I))
- juiz=consulta.unico(juiz,'Campo Juiz Solicitante')
- # Confirma o nome no campo como no fluxo manual; Salvar continua sendo um clique separado.
- juiz.fill(plano['juiz'])
- # Autocomplete do Sisbajud: selecionar o nome exato quando a opção aparecer.
- opcoes=page.get_by_role('option',name=plano['juiz'],exact=True)
- try:opcoes.first.wait_for(state='visible',timeout=3000)
- except PlaywrightTimeout:pass
- if opcoes.count() and opcoes.first.is_visible():consulta.unico(opcoes,'Sugestão do juiz').click(timeout=10000)
- else:juiz.press('Enter')
- juiz.press('Tab')
- if ' '.join(juiz.input_value().split())!=plano['juiz']:raise ConferenciaNecessaria('Juiz não confirmado no campo.')
+
  novo,_=criar_plano(page,plano['processo'],plano['protocolo'],cancelar)
  if not novo or novo['assinatura']!=plano['assinatura']:raise ConferenciaNecessaria('Dados da ordem mudaram após a revisão. Revise novamente.')
 
@@ -453,6 +488,7 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
        else:
         salvar_botao=consulta.unico(page.get_by_role('button',name='Salvar',exact=True),'Salvar')
         if salvar_botao.is_enabled() or page.get_by_role('button',name='Protocolar',exact=True).count():raise ConferenciaNecessaria('Há alterações ou rascunho preexistente na ordem; conferir manualmente.')
+        etapa('Juiz identificado: '+plano['juiz']+' | Contas verdes: '+str(len(plano['contas'])))
         etapa('Aguardando revisão humana do desbloqueio: '+processo+' | '+ordem['protocolo'])
         escolha=revisar(copy.deepcopy(plano))
         if escolha=='parar' or cancelar():raise consulta.Interrompido('Parada solicitada na revisão do desbloqueio.')
@@ -462,7 +498,7 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
          novo,_=criar_plano(page,processo,ordem['protocolo'],cancelar)
          if not novo or novo['assinatura']!=plano['assinatura'] or salvar_botao.is_enabled() or page.get_by_role('button',name='Protocolar',exact=True).count():raise ConferenciaNecessaria('Dados ou alterações mudaram durante a revisão; nenhuma ordem será enviada.')
          diario.gravar(plano,'REVISAO_APROVADA')
-         selecionar_desbloqueios(page,plano,cancelar)
+         selecionar_desbloqueios(page,plano,cancelar,etapa)
          salvar_e_protocolar(page,plano,diario,cancelar,etapa)
          ordem.update(estado='PROTOCOLADO',detalhe='Desbloqueio protocolado; salvando recibo.');atualizar(reg)
          recibo=salvar_recibo(page,plano,destino,cancelar)

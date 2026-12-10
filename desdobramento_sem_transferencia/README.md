@@ -126,3 +126,7 @@ Confirma o nome do juiz com Enter após selecionar todas as contas verdes. Mant�
 ### Integrado 1.3.43
 
 Leitura alternativa do juiz pelo texto do cabeçalho, confirmação da sugestão pelo nome exato e abertura seletiva de contas verdes. Painel sem conteúdo para conferir a cor exige conferência manual.
+
+### Integrado 1.3.44
+
+Prioriza Juiz Solicitante da tabela das contas verdes. Confirma o juiz antes de selecionar Ação/Desbloquear valor em todas as contas verdes. Diário, revisão humana e recibos preservados.

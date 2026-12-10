@@ -1,4 +1,14 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.43
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.44
+
+## Desbloqueio — juiz pela tabela verde (1.3.44)
+
+Prioriza a coluna **Juiz Solicitante** da última resposta bancária nas contas verdes. A coluna é localizada pelo título, sem posição fixa. Remove “protocolado por” e o nome do assessor, incluindo quebras de linha. Se não houver essa coluna nas tabelas verdes, mantém a leitura alternativa no cabeçalho. Juízes divergentes nas contas verdes ou célula de juiz ilegível interrompem o fluxo, sem substituir por um nome presumido.
+
+A sequência passa a ser: identificar o juiz → revisão humana da ordem → preencher e confirmar a sugestão do juiz → rolar até o campo **Ação** abaixo de cada conta verde → selecionar **Desbloquear valor** → Salvar → Protocolar → Confirmar → Gerar Recibo. O histórico informa o juiz encontrado, a quantidade de contas verdes e cada seleção de Ação. Contas cinzas continuam ignoradas; o critério permanece pelo total superior positivo e menor que R$ 150, sem soma de saldos individuais.
+
+Mantém os valores preenchidos pelo site, a revisão por ordem, o diário contra reenvio e o recibo PDF. Testes com páginas simuladas; esta revisão ainda precisa ser validada no Sisbajud real. Detalhes: [docs/VALIDACAO_1_3_44.md](docs/VALIDACAO_1_3_44.md).
+
+**Atualização a partir da 1.3.43:** feche o programa e substitua `robosisbajud_integrado_5func_v1.PY` e `desdobramento_sem_transferencia/desbloqueio.py`, ou use o pacote completo. Nenhuma biblioteca nova.
 
 ## Desbloqueio — juiz e contas verdes (1.3.43)
 
