@@ -67,25 +67,77 @@ class Diario:
 
 def extrair_juiz(texto):
  nome=re.split(r'\(?\s*protocolad[oa]\s+por\b',texto,flags=re.I)[0].strip(' \n\t:()')
- nome=' '.join(nome.split())
- if len(nome.split())<2 or re.search(r'\d',nome) or len(nome)>180:raise ConferenciaNecessaria('Nome completo do juiz não foi identificado no cabeçalho.')
+ nome=re.split(r'\n\s*(?:Ordem sigilosa|Tribunal|Vara\s*/\s*Ju[ií]zo|Tipo\s*/\s*Natureza|N[uú]mero do|Data\s*/\s*hora|Protocolo de bloqueio|Repeti[cç][aã]o programada)\s*[:?]',nome,flags=re.I)[0]
+ nome=' '.join(nome.split());partes=nome.split()
+ if len(partes)<2 or len(nome)>180 or any(not re.fullmatch(r"[^\W\d_]+(?:[-'’][^\W\d_]+)*\.?",parte,re.UNICODE) for parte in partes):
+  raise ConferenciaNecessaria('Nome completo do juiz não foi identificado no cabeçalho.')
  return nome
 
 
 def juiz_cabecalho(page):
- valores=page.evaluate(r'''()=>{
- const norm=s=>(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
- const achados=[];
- for(const e of document.querySelectorAll('label,b,strong,span,div')){
-  if(!e.getClientRects().length||norm(e.innerText)!=='JUIZSOLICITANTE'||(e.innerText||'').includes('*'))continue;
-  let v=e.nextElementSibling;
-  if(v&&v.innerText.trim())achados.push(v.innerText.trim());
-  else if(e.parentElement){const t=e.parentElement.innerText.replace(e.innerText,'').trim();if(t)achados.push(t);}
- }
- return [...new Set(achados)];}''')
- nomes={extrair_juiz(v) for v in valores}
- if len(nomes)!=1:raise ConferenciaNecessaria('Juiz solicitante do cabeçalho ausente ou ambíguo.')
- return nomes.pop()
+ """Lê o rótulo nos metadados, sem confundir a tabela ou o campo editável."""
+ fim=time.monotonic()+3
+ while True:
+  valores=page.evaluate(r'''()=>{
+   const norm=s=>(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+   const visivel=e=>e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden';
+   const titulos=[...document.querySelectorAll('h1,h2,h3,h4,legend,mat-card-title,span,div')].filter(e=>visivel(e)&&/^DADOSDAORDEMJUDICIALDE(?:DESDOBRAMENTODE)?BLOQUEIODEVALORES$/.test(norm(e.innerText)));
+   const grupos=[];
+   for(const titulo of titulos){
+    let p=titulo.parentElement;
+    for(let i=0;p&&i<8;i++,p=p.parentElement){
+     const t=norm(p.innerText);
+     if(t.includes('JUIZSOLICITANTE')&&t.includes('NUMERODOPROTOCOLO')&&t.includes('NUMERODOPROCESSO')){grupos.push(p);break;}
+    }
+   }
+   const escopos=[...new Set(grupos.length?grupos:[document.body])];
+   const ignorar=e=>e.closest('table,mat-table,[role="table"],mat-expansion-panel,.mat-expansion-panel,mat-form-field,.mat-form-field,.mat-mdc-form-field');
+   const outros=['TRIBUNAL','VARAJUIZO','JUIZSOLICITANTE','NUMERODOPROCESSO','NUMERODOPROTOCOLO','DATAHORADOPROTOCOLAMENTO','TIPONATUREZADAACAO','NOMEDOAUTOREXEQUENTEDAACAO','ORDEMSIGILOSA','PROTOCOLODEBLOQUEIOAGENDADO','REPETICAOPROGRAMADA','CPFCNPJDOAUTOREXEQUENTEDAACAO'];
+   const achados=[];
+   for(const grupo of escopos){
+    for(const e of grupo.querySelectorAll('label,b,strong,span,div,p,small,h4,h5,h6,dt,dd')){
+     if(!visivel(e)||ignorar(e))continue;
+     const proprio=e.innerText||'';
+     if(norm(proprio)!=='JUIZSOLICITANTE'){
+      // Há versões do site com rótulo e nome como texto do mesmo DIV.
+      if(/^\s*Juiz\s+Solicitante\s*:\s*\S/i.test(proprio)&&!e.querySelector('input,textarea,select'))achados.push(proprio.replace(/^\s*Juiz\s+Solicitante\s*:\s*/i,''));
+      continue;
+     }
+     if(proprio.includes('*'))continue;
+     const vinculado=e.getAttribute('for')&&document.getElementById(e.getAttribute('for'));
+     if(vinculado&&vinculado.matches('input,textarea,select')){
+      if(vinculado.readOnly&&vinculado.type!=='password')achados.push(vinculado.value||'');
+      continue;
+     }
+     if(e.parentElement&&[...e.parentElement.children].some(x=>x.matches('input:not([readonly]):not([disabled]),textarea,select')))continue;
+     const partes=[];
+     // nextSibling inclui texto solto e BR; nextElementSibling sozinho os perdia.
+     for(let no=e.nextSibling,i=0;no&&i<16;no=no.nextSibling,i++){
+      if(no.nodeType===Node.ELEMENT_NODE){
+       if(!visivel(no)||no.matches('input,textarea,select')||ignorar(no))continue;
+       const t=no.innerText||'';
+       if(outros.some(rotulo=>norm(t).startsWith(rotulo)))break;
+       partes.push(no.tagName==='BR'?'\n':t);
+      }else if(no.nodeType===Node.TEXT_NODE)partes.push(no.textContent||'');
+     }
+     if(partes.join('').trim())achados.push(partes.join(' ').trim());
+     // Fallback local para label/valor dentro do mesmo bloco, sem tabelas/campos.
+     const pai=e.parentElement;
+     if(pai&&!pai.querySelector('input,textarea,select,table,mat-table,[role="table"]')){
+      const t=pai.innerText||'',pos=t.indexOf(e.innerText);
+      if(pos>=0){const valor=t.slice(pos+e.innerText.length).trim();if(valor)achados.push(valor);}
+     }
+    }
+   }
+   return [...new Set(achados)];}''')
+  nomes=set()
+  for valor in valores:
+   try:nomes.add(extrair_juiz(valor))
+   except ConferenciaNecessaria:continue  # Um candidato vazio/colateral não invalida o cabeçalho correto.
+  if len(nomes)==1:return nomes.pop()
+  if len(nomes)>1:raise ConferenciaNecessaria('Há nomes de juiz divergentes nos metadados; confira o cabeçalho.')
+  if time.monotonic()>=fim:raise ConferenciaNecessaria('Juiz solicitante do cabeçalho não identificado; nenhum desbloqueio foi enviado.')
+  page.wait_for_timeout(100)
 
 
 def abrir_respostas(page,cancelar):

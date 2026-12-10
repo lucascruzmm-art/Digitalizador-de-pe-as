@@ -1,6 +1,15 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.40
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.41
 
-## Desdobrar ordem → Desbloqueio de irrisórios — primeira versão
+## Desbloqueio — correção da leitura do juiz no cabeçalho
+
+Corrige a extração do nome do juiz, que podia falhar ou se confundir com o campo editável, a coluna das tabelas e outros rótulos da página. A leitura agora prioriza os metadados da ordem e aceita nome em texto solto após BR, em spans ou no mesmo DIV do rótulo. Remove “protocolado por” e o nome do assessor. Campos editáveis e tabelas bancárias são excluídos; um candidato colateral inválido não invalida o nome correto do cabeçalho. Nomes divergentes continuam impedindo o envio.
+
+**Atualização a partir da 1.3.40:** feche o programa e substitua `robosisbajud_integrado_5func_v1.PY` e `desdobramento_sem_transferencia/desbloqueio.py`. Também é possível copiar a pasta completa desta versão, preservando imagens e calibrações. Nenhuma biblioteca nova é necessária.
+
+O critério continua exclusivamente pelo total do cabeçalho, positivo e menor que R$ 150. A revisão humana por ordem, o preenchimento do juiz sem assessor, o diário contra reenvio e o recibo foram preservados. A correção foi verificada em 12 cenários de leitura do nome e dois fluxos completos simulados, incluindo retomada de recibo sem repetir protocolo. Ainda precisa ser conferida na página real do usuário. Detalhes em [docs/VALIDACAO_1_3_41.md](docs/VALIDACAO_1_3_41.md).
+
+## Histórico — 1.3.40 — Desbloqueio de irrisórios
+
 
 A subopção **Desbloqueio** está disponível para teste. A elegibilidade usa exclusivamente o **valor bloqueado do cabeçalho**, como solicitado pelo usuário: maior que zero e menor que R$ 150,00. Não soma nem classifica valores conta a conta. Nas ordens elegíveis, localiza todas as instituições com bloqueio destacado em verde, abre os painéis necessários e seleciona exatamente **Desbloquear valor** em Ação. Mantém o valor preenchido automaticamente pelo Sisbajud.
 

@@ -2,9 +2,9 @@
 
 Motor 0.1.7 aprovado pelo usuário em 10/12/2026: “Versão aprovada!”. Integrado ao principal 1.3.36 pela função Rotina Sisbajud → Desdobrar ordem, mantendo o iniciador avulso disponível nesta pasta. A integração aguarda validação própria. Usa Playwright na página Ordens Judiciais do Sisbajud e preserva a planilha de entrada. Apenas os imports foram adaptados para uso como pacote; as funções de consulta, classificação e PDF foram preservadas.
 
-## Desbloqueio no integrado 1.3.40
+## Desbloqueio no integrado 1.3.41
 
-O módulo `desbloqueio.py` acrescenta o fluxo de desbloqueio de irrisórios na interface integrada, com revisão humana individual e diário para impedir reenvios. O critério usa somente o total do cabeçalho (positivo e menor que R$ 150), sem somar ou classificar as contas. Seleciona Desbloquear valor nas instituições verdes e conserva os valores automáticos do site. Resultado sem Desbloqueio continua usando o motor 0.1.7 aprovado e o iniciador avulso de sempre. Detalhes de uso e atualização no README da pasta principal.
+A revisão 1.3.41 corrige a leitura do juiz nos metadados da ordem, sem confundir campos editáveis e tabelas. O módulo `desbloqueio.py` acrescenta o fluxo de desbloqueio de irrisórios na interface integrada, com revisão humana individual e diário para impedir reenvios. O critério usa somente o total do cabeçalho (positivo e menor que R$ 150), sem somar ou classificar as contas. Seleciona Desbloquear valor nas instituições verdes e conserva os valores automáticos do site. Resultado sem Desbloqueio continua usando o motor 0.1.7 aprovado e o iniciador avulso de sempre. Detalhes de uso e atualização no README da pasta principal.
 
 ## Atualização 0.1.7 — aceitar os dois títulos de detalhamento do Sisbajud
 
