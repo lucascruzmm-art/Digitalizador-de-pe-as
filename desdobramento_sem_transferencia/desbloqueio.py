@@ -1,0 +1,386 @@
+"""Desbloqueio de irrisórios com revisão humana por ordem e diário contra reenvio."""
+import base64,copy,hashlib,io,json,os,re,time
+from contextlib import contextmanager
+from pathlib import Path
+from decimal import Decimal
+from datetime import datetime
+from urllib.parse import urlsplit
+from pypdf import PdfReader
+if __package__:
+ from . import motor as consulta
+ from .regras import dinheiro,normalizar,periodo_valido
+ from .planilhas import exportar_excel,salvar_estado
+else:
+ import motor as consulta
+ from regras import dinheiro,normalizar,periodo_valido
+ from planilhas import exportar_excel,salvar_estado
+
+class ConferenciaNecessaria(RuntimeError):pass
+
+
+def diretorio_estado():
+ return Path(os.environ.get('LOCALAPPDATA',str(Path.home()/'.config')))/'RoboSisbajudDesbloqueio'
+
+
+@contextmanager
+def diario_exclusivo(pasta):
+ pasta=Path(pasta);pasta.mkdir(parents=True,exist_ok=True)
+ with (pasta/'execucao.lock').open('a+b') as f:
+  f.seek(0,2)
+  if f.tell()==0:f.write(b'0');f.flush()
+  f.seek(0)
+  if os.name=='nt':
+   import msvcrt
+   try:msvcrt.locking(f.fileno(),msvcrt.LK_NBLCK,1)
+   except OSError as exc:raise ConferenciaNecessaria('Já existe um desbloqueio em execução neste perfil.') from exc
+  else:
+   import fcntl
+   try:fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
+   except OSError as exc:raise ConferenciaNecessaria('Já existe um desbloqueio em execução neste perfil.') from exc
+  try:yield Diario(pasta/'ordens.json')
+  finally:
+   if os.name=='nt':
+    f.seek(0);msvcrt.locking(f.fileno(),msvcrt.LK_UNLCK,1)
+   else:fcntl.flock(f,fcntl.LOCK_UN)
+
+
+class Diario:
+ def __init__(self,caminho):
+  self.caminho=Path(caminho)
+  try:self.dados=json.loads(self.caminho.read_text(encoding='utf-8'))
+  except FileNotFoundError:self.dados={}
+  except (ValueError,OSError) as exc:raise ConferenciaNecessaria('Diário de desbloqueios ilegível; confira antes de continuar.') from exc
+  if not isinstance(self.dados,dict):raise ConferenciaNecessaria('Formato do diário de desbloqueios não reconhecido.')
+ def obter(self,processo,protocolo):
+  registro=self.dados.get(processo+'|'+protocolo)
+  if registro:
+   try:
+    plano=registro['plano']
+    if plano['processo']!=processo or plano['protocolo']!=protocolo or plano['assinatura']!=assinatura(plano):raise ValueError('Identidade ou assinatura divergente')
+   except (KeyError,TypeError,ValueError) as exc:raise ConferenciaNecessaria('Registro de desbloqueio inconsistente; conferir manualmente.') from exc
+  return registro
+ def gravar(self,plano,estado,**extra):
+  chave=plano['processo']+'|'+plano['protocolo']
+  valor=dict(self.dados.get(chave,{}));valor.update(plano=copy.deepcopy(plano),estado=estado,data_hora=datetime.now().isoformat(timespec='seconds'),**extra)
+  self.dados[chave]=valor;salvar_estado(self.caminho,self.dados)
+
+
+def extrair_juiz(texto):
+ nome=re.split(r'\(?\s*protocolad[oa]\s+por\b',texto,flags=re.I)[0].strip(' \n\t:()')
+ nome=' '.join(nome.split())
+ if len(nome.split())<2 or re.search(r'\d',nome) or len(nome)>180:raise ConferenciaNecessaria('Nome completo do juiz não foi identificado no cabeçalho.')
+ return nome
+
+
+def juiz_cabecalho(page):
+ valores=page.evaluate(r'''()=>{
+ const norm=s=>(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const achados=[];
+ for(const e of document.querySelectorAll('label,b,strong,span,div')){
+  if(!e.getClientRects().length||norm(e.innerText)!=='JUIZSOLICITANTE'||(e.innerText||'').includes('*'))continue;
+  let v=e.nextElementSibling;
+  if(v&&v.innerText.trim())achados.push(v.innerText.trim());
+  else if(e.parentElement){const t=e.parentElement.innerText.replace(e.innerText,'').trim();if(t)achados.push(t);}
+ }
+ return [...new Set(achados)];}''')
+ nomes={extrair_juiz(v) for v in valores}
+ if len(nomes)!=1:raise ConferenciaNecessaria('Juiz solicitante do cabeçalho ausente ou ambíguo.')
+ return nomes.pop()
+
+
+def abrir_respostas(page,cancelar):
+ for _ in range(300):
+  consulta.conferir_parada(cancelar)
+  fechados=page.locator('mat-expansion-panel-header[aria-expanded="false"]:visible,.mat-expansion-panel-header[aria-expanded="false"]:visible')
+  if not fechados.count():return
+  consulta.clicar_estavel(page,fechados.first,'Painel de respostas bancárias',cancelar)
+  page.wait_for_timeout(100)
+ raise ConferenciaNecessaria('Não foi possível conferir todos os painéis bancários.')
+
+
+def painel_por_id(page,ident):
+ alvo=consulta.unico(page.locator('[id="'+ident.replace('"','\\"')+'"]'),'Painel da instituição')
+ if alvo.evaluate('el=>el.matches("mat-expansion-panel,.mat-expansion-panel")'):return alvo
+ pai=alvo.locator('xpath=ancestor::*[self::mat-expansion-panel or contains(concat(" ",normalize-space(@class)," ")," mat-expansion-panel ")][1]')
+ return consulta.unico(pai,'Painel da instituição pelo conteúdo')
+
+
+def campo_acao(painel):
+ alvo=painel.get_by_role('combobox',name=re.compile(r'^A[cç][aã]o\s*$',re.I))
+ if not alvo.count():
+  campos=painel.locator('mat-form-field').filter(has=painel.get_by_text(re.compile(r'^A[cç][aã]o\s*$',re.I)))
+  alvo=campos.locator('mat-select,select,[role="combobox"]')
+ return consulta.unico(alvo,'Ação da conta bancária')
+
+
+def contas_da_ordem(page):
+ """Localiza os painéis verdes com Ação; a classificação usa somente o total do cabeçalho."""
+ brutos=page.evaluate(r'''()=>{
+ const saida=[];
+ const verde=linha=>{
+  for(const el of [linha,...linha.querySelectorAll('td,mat-cell,[role="cell"]')]){
+   let atual=el;
+   while(atual&&atual!==linha.parentElement){
+    const m=getComputedStyle(atual).backgroundColor.match(/^rgba?\(([^)]+)\)$/);
+    if(m){const [r,g,b,a=1]=m[1].split(',').map(Number);if(a>.2&&g>150&&g>r+8&&g>b+8)return true;}
+    atual=atual.parentElement;
+   }
+  }
+  return false;
+ };
+ for(const t of document.querySelectorAll('table,mat-table,[role="table"]')){
+  if(!t.getClientRects().length)continue;
+  const linhas=Array.from(t.querySelectorAll('tbody tr,mat-row,[role="row"]')).filter(e=>e.querySelectorAll('td,mat-cell,[role="cell"]').length);
+  if(!linhas.length||!verde(linhas.at(-1)))continue;
+  const p=t.closest('mat-expansion-panel,.mat-expansion-panel');if(!p)throw Error('Painel bancário não identificado');
+  let header=Array.from(p.children).find(e=>e.matches('mat-expansion-panel-header,.mat-expansion-panel-header'));
+  if(!header)throw Error('Cabeçalho bancário não identificado');
+  const id=p.id||header.getAttribute('aria-controls');if(!id)throw Error('Painel bancário sem identidade estável');
+  let dono=p.parentElement;let executado='';
+  while(dono){
+   if(dono.matches('mat-expansion-panel,.mat-expansion-panel')){let eh=Array.from(dono.children).find(e=>e.matches('mat-expansion-panel-header,.mat-expansion-panel-header'));if(eh){executado=eh.innerText.trim();break;}}
+   dono=dono.parentElement;
+  }
+  saida.push({id,banco:header.innerText.trim(),executado});
+ }
+ return saida;}''')
+ vistos=set();contas=[]
+ for c in brutos:
+  if c['id'] in vistos:raise ConferenciaNecessaria('Mais de uma tabela verde no mesmo painel; conferir manualmente.')
+  vistos.add(c['id'])
+  if not c['executado'] or not re.search(r'\d',c['executado']):raise ConferenciaNecessaria('Executado da instituição não identificado.')
+  painel=painel_por_id(page,c['id'])
+  acao=campo_acao(painel)
+  if not acao.is_enabled():raise ConferenciaNecessaria('Ação indisponível em instituição com bloqueio verde.')
+  contas.append(dict(id=c['id'],banco=' '.join(c['banco'].split()),executado=' '.join(c['executado'].split())))
+ return contas
+
+
+def assinatura(plano):
+ # IDs Angular podem mudar ao navegar; o consentimento corresponde às partes, contas e valores.
+ dados={k:plano[k] for k in ('processo','protocolo','juiz','bloqueado')}
+ dados['contas']=[{k:c[k] for k in ('banco','executado')} for c in plano['contas']]
+ return hashlib.sha256(json.dumps(dados,ensure_ascii=False,sort_keys=True).encode()).hexdigest()
+
+
+def valores_do_cabecalho(page,cancelar):
+ """Somente o total superior; não consulta a coluna Valor nem saldos individuais."""
+ fim=time.monotonic()+15;anterior=None;desde=None
+ while time.monotonic()<fim:
+  consulta.conferir_parada(cancelar);consulta.aviso_limite(page)
+  if consulta.carregando(page):page.wait_for_timeout(100);continue
+  texto=page.locator('body').inner_text()
+  totais=re.findall(r'Valor bloqueado\s*\(bloqueio original e reitera[cç][oõ]es\)\s*:?\s*(?:R\$\s*)?(-?'+consulta.MOEDA+r')',texto,re.I)
+  if len(totais)>1:raise ConferenciaNecessaria('Mais de um total de cabeçalho na ordem; conferir os executados manualmente antes de desbloquear.')
+  if totais:
+   total=dinheiro(totais[0])
+   if total<0:raise ConferenciaNecessaria('Total do cabeçalho negativo; conferir manualmente.')
+   if total!=anterior:anterior=total;desde=time.monotonic()
+   elif desde is not None and time.monotonic()-desde>=.6:
+    categoria='NEGATIVO' if total==0 else 'IRRISÓRIO' if total<Decimal('150') else ''
+    return dict(bloqueado=str(total),divida='',classificacao=categoria,detalhe='')
+  page.wait_for_timeout(100)
+ raise ConferenciaNecessaria('O total do cabeçalho não foi identificado e estabilizado; nada será desbloqueado.')
+
+
+def criar_plano(page,processo,protocolo,cancelar):
+ consulta.conferir_identidade(page,processo,protocolo)
+ valores=valores_do_cabecalho(page,cancelar)
+ if valores['classificacao']!='IRRISÓRIO':return None,valores
+ abrir_respostas(page,cancelar)
+ contas=contas_da_ordem(page)
+ plano=dict(processo=processo,protocolo=protocolo,juiz=juiz_cabecalho(page),bloqueado=valores['bloqueado'],contas=contas,url=page.url)
+ plano['assinatura']=assinatura(plano)
+ return plano,valores
+
+
+def selecionar_desbloqueios(page,plano,cancelar):
+ for conta in plano['contas']:
+  consulta.conferir_parada(cancelar)
+  painel=painel_por_id(page,conta['id']);acao=campo_acao(painel)
+  acao.scroll_into_view_if_needed(timeout=10000)
+  if acao.evaluate('el=>el.tagName.toLowerCase()')=='select':acao.select_option(label='Desbloquear valor',timeout=10000)
+  else:
+   acao.click(timeout=10000)
+   consulta.unico(page.get_by_role('option',name='Desbloquear valor',exact=True),'Opção Desbloquear valor').click(timeout=10000)
+  if normalizar(acao.input_value() if acao.evaluate('el=>el.tagName.toLowerCase()')=='select' else acao.inner_text()) not in ('DESBLOQUEARVALOR','DESBLOQUEAR','DESBLOQUEIO'):
+   # Em select nativo, o value pode ser uma chave; conferir também a opção selecionada.
+   if acao.evaluate('el=>el.tagName.toLowerCase()')!='select' or normalizar(acao.locator('option:checked').inner_text())!='DESBLOQUEARVALOR':raise ConferenciaNecessaria('Ação de desbloqueio não confirmada.')
+  campo=painel.get_by_label(re.compile(r'^Valor a desbloquear',re.I))
+  if not campo.count():campo=painel.get_by_placeholder(re.compile(r'^Valor a desbloquear',re.I))
+  campo=consulta.unico(campo,'Valor a desbloquear da conta')
+  if not campo.evaluate('el=>el.value.trim().length>0'):raise ConferenciaNecessaria('Sisbajud não preencheu automaticamente o valor a desbloquear.')
+ # Não permite ações de transferência ou seleções fora das instituições revisadas.
+ for acao in page.get_by_role('combobox',name=re.compile(r'^A[cç][aã]o\s*$',re.I)).all():
+  if not acao.is_visible():continue
+  ident=acao.evaluate('el=>{const p=el.closest("mat-expansion-panel,.mat-expansion-panel");if(!p)return "";const h=Array.from(p.children).find(e=>e.matches("mat-expansion-panel-header,.mat-expansion-panel-header"));return p.id||h?.getAttribute("aria-controls")||""}')
+  nativo=acao.evaluate('el=>el.tagName.toLowerCase()')=='select'
+  texto=acao.locator('option:checked').inner_text() if nativo else acao.inner_text()
+  texto=normalizar(texto)
+  esperado=ident in {c['id'] for c in plano['contas']}
+  if esperado and texto!='DESBLOQUEARVALOR' or not esperado and texto not in ('','ACAO'):
+   raise ConferenciaNecessaria('Ação não revisada identificada; nenhuma ordem será enviada.')
+ juiz=page.get_by_label(re.compile(r'^Juiz Solicitante\s*\*?$',re.I))
+ if not juiz.count():juiz=page.get_by_placeholder(re.compile(r'^Juiz Solicitante\s*\*?$',re.I))
+ juiz=consulta.unico(juiz,'Campo Juiz Solicitante')
+ juiz.fill(plano['juiz']);juiz.press('Tab')
+ if ' '.join(juiz.input_value().split())!=plano['juiz']:raise ConferenciaNecessaria('Juiz não confirmado no campo.')
+ novo,_=criar_plano(page,plano['processo'],plano['protocolo'],cancelar)
+ if not novo or novo['assinatura']!=plano['assinatura']:raise ConferenciaNecessaria('Dados da ordem mudaram após a revisão. Revise novamente.')
+
+
+def salvar_e_protocolar(page,plano,diario,cancelar,log=lambda t:None):
+ consulta.conferir_parada(cancelar);consulta.conferir_identidade(page,plano['processo'],plano['protocolo'])
+ diario.gravar(plano,'SALVAMENTO_SOLICITADO')
+ consulta.unico(page.get_by_role('button',name='Salvar',exact=True),'Salvar desbloqueio').click(timeout=10000)
+ protocolo=page.get_by_role('button',name='Protocolar',exact=True)
+ protocolo.wait_for(state='visible',timeout=20000)
+ protocolo=consulta.unico(protocolo,'Protocolar desbloqueio')
+ diario.gravar(plano,'RASCUNHO_SALVO')
+ consulta.conferir_parada(cancelar);protocolo.click(timeout=10000)
+ page.locator('mat-dialog-container,[role="dialog"]').filter(has=page.get_by_text('Protocolar',exact=True)).first.wait_for(state='visible',timeout=15000)
+ modal=page.get_by_role('dialog').filter(has=page.get_by_text('Protocolar',exact=True))
+ if not modal.count():modal=page.locator('mat-dialog-container').filter(has=page.get_by_text('Protocolar',exact=True))
+ modal=consulta.unico(modal,'Janela Protocolar')
+ senha=consulta.unico(modal.locator('input[type="password"]'),'Senha preenchida pelo navegador')
+ if not senha.evaluate('el=>el.value.length>0'):raise ConferenciaNecessaria('Senha não preenchida no Sisbajud. Confira a ordem e autentique no próprio site; nada foi enviado.')
+ consulta.conferir_parada(cancelar)
+ diario.gravar(plano,'PROTOCOLO_SOLICITADO')
+ consulta.unico(modal.get_by_role('button',name='Confirmar',exact=True),'Confirmar protocolo revisado').click(timeout=10000)
+ page.wait_for_url(re.compile(r'^https://sisbajud\.cnj\.jus\.br/ordem-judicial/[^/]+/detalhar/?(?:\?.*)?$'),timeout=30000)
+ consulta.aguardar_identidade(page,plano['processo'],plano['protocolo'],cancelar)
+ page.get_by_role('button',name='Gerar Recibo',exact=True).wait_for(state='visible',timeout=20000)
+ consulta.unico(page.get_by_role('button',name='Gerar Recibo',exact=True),'Gerar Recibo')
+ diario.gravar(plano,'PROTOCOLADO',url_recibo=page.url)
+ log('Protocolo confirmado. Próxima etapa: salvar o recibo, sem reenviar a ordem.')
+
+
+def validar_recibo(dados,processo,protocolo):
+ if not dados.startswith(b'%PDF-'):raise ConferenciaNecessaria('O recibo recebido não é PDF.')
+ reader=PdfReader(io.BytesIO(dados))
+ if reader.is_encrypted or not reader.pages:raise ConferenciaNecessaria('Recibo vazio ou protegido.')
+ texto=normalizar('\n'.join(p.extract_text() or '' for p in reader.pages))
+ if not any(t in texto for t in ('RECIBO','COMPROVANTE')) or 'DESBLOQUE' not in texto:raise ConferenciaNecessaria('Título/ação do recibo não identificado; conferir o PDF preservado.')
+ if normalizar(processo) not in texto or normalizar(protocolo) not in texto:raise ConferenciaNecessaria('Recibo não corresponde ao processo/protocolo.')
+
+
+def salvar_recibo(page,plano,destino,cancelar):
+ aba=None
+ try:
+  consulta.conferir_parada(cancelar)
+  with page.context.expect_page(timeout=20000) as evento:consulta.unico(page.get_by_role('button',name='Gerar Recibo',exact=True),'Gerar Recibo').click(timeout=10000)
+  aba=evento.value;aba.wait_for_url('blob:https://sisbajud.cnj.jus.br/**',timeout=20000)
+  codigo="""async url=>{const r=await fetch(url);if(!r.ok)throw Error('Falha no recibo');const a=new Uint8Array(await r.arrayBuffer());let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(s)}"""
+  dados=None;erros=[]
+  for origem in (page,aba):
+   try:dados=base64.b64decode(origem.evaluate(codigo,aba.url),validate=True);break
+   except Exception as exc:erros.append(str(exc))
+  if dados is None:raise ConferenciaNecessaria('Ordem já protocolada; falha ao obter recibo: '+' | '.join(erros))
+  try:validar_recibo(dados,plano['processo'],plano['protocolo'])
+  except Exception as exc:
+   caminho=consulta.preservar_pdf_rejeitado(dados,plano['processo'],plano['protocolo'],destino,exc)
+   raise ConferenciaNecessaria('Ordem já protocolada; recibo não validado. Não repetir protocolo. Diagnóstico: '+str(caminho)+' | '+str(exc)) from exc
+  destino=Path(destino);destino.parent.mkdir(parents=True,exist_ok=True)
+  if destino.exists():
+   if destino.read_bytes()!=dados:raise ConferenciaNecessaria('Recibo existente diferente; não será sobrescrito.')
+  else:
+   temporario=destino.with_suffix('.parcial.pdf')
+   try:
+    with temporario.open('xb') as f:f.write(dados);f.flush();os.fsync(f.fileno())
+    os.replace(temporario,destino)
+   finally:temporario.unlink(missing_ok=True)
+  return str(destino.resolve())
+ finally:
+  if aba is not None:aba.close()
+  if not page.is_closed():page.bring_to_front()
+
+
+def retomar_recibo(page,entrada,destino,diario,cancelar):
+ plano=entrada['plano'];estado=entrada['estado']
+ if estado not in ('PROTOCOLADO','RECIBO_SALVO'):
+  raise ConferenciaNecessaria('Ordem com etapa anterior '+estado+'. Confira-a no Sisbajud antes de continuar; o robô não repetirá Salvar/Protocolar/Confirmar.')
+ anterior=Path(entrada.get('recibo',''))
+ if estado=='RECIBO_SALVO' and anterior.is_file():
+  validar_recibo(anterior.read_bytes(),plano['processo'],plano['protocolo']);return str(anterior.resolve())
+ url=entrada.get('url_recibo','');u=urlsplit(url)
+ if u.scheme!='https' or u.hostname!='sisbajud.cnj.jus.br' or not re.fullmatch(r'/ordem-judicial/[^/]+/detalhar/?',u.path):raise ConferenciaNecessaria('Endereço do recibo não confirmado no diário.')
+ consulta.conferir_parada(cancelar);page.goto(url,wait_until='domcontentloaded',timeout=30000)
+ consulta.aguardar_identidade(page,plano['processo'],plano['protocolo'],cancelar)
+ recibo=salvar_recibo(page,plano,destino,cancelar);diario.gravar(plano,'RECIBO_SALVO',recibo=recibo);return recibo
+
+
+def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cancelar=lambda:False,evento=lambda t,d:None,revisar=None,exportar_resultado=False,estado_base=None):
+ """Revisar deve obter aprovação humana individual do plano mostrado; nunca aprovação global."""
+ if revisar is None:raise ValueError('O desbloqueio exige revisão humana por ordem antes do protocolo.')
+ periodo_valido(*periodo);consulta.preparar_pagina(page);page.set_default_timeout(10000)
+ dados=copy.deepcopy(registros);escolhidos=set(processos) if processos is not None else {r['processo'] for r in dados}
+ lista=list(dict.fromkeys(r['processo'] for r in dados if r['processo'] in escolhidos))
+ if not lista:raise ValueError('Nenhum processo selecionado.')
+ pasta=consulta.criar_pasta(Path(pasta_base));evento('pasta',str(pasta.resolve()));motivo='CONCLUIDO';pesquisados=0
+ def etapa(t):evento('log',t);evento('fase',t)
+ def salvar():
+  exportar_excel(pasta/'RESULTADO.xlsx',dados);salvar_estado(pasta/'estado_execucao.json',dados);evento('linhas',copy.deepcopy(dados))
+ def atualizar(reg):
+  for r in dados:
+   if r is not reg and r['processo']==reg['processo']:r.update({k:copy.deepcopy(v) for k,v in reg.items() if k!='linha'})
+  salvar()
+ exportar_excel(pasta/'ENTRADA_CONSULTADA.xlsx',[r for r in dados if r['processo'] in escolhidos])
+ salvar_estado(pasta/'PARAMETROS.json',dict(rotina='desbloqueio_irrisorios',data_inicial=periodo[0],data_final=periodo[1],limite_exclusivo='150.00',revisao_humana_por_ordem=True,exportar_resultado=bool(exportar_resultado)))
+ with diario_exclusivo(estado_base or diretorio_estado()) as diario:
+  try:
+   for processo in lista:
+    consulta.conferir_parada(cancelar);reg=next(r for r in dados if r['processo']==processo)
+    reg.update(estado='EM EXECUCAO',observacao='',resultado='Consultando para desbloqueio...',ordens=[],pdf='',pdfs=[],data_inicial=periodo[0],data_final=periodo[1]);atualizar(reg)
+    primeiras=consulta.consultar(page,processo,cancelar,periodo,etapa);ordens=consulta.coletar_ordens(page,processo,primeiras,cancelar);consulta.conferir_periodo_ordens(ordens,periodo);reg['ordens']=ordens
+    for indice,ordem in enumerate(ordens):
+     ordem.update(sequencia=indice+1,arquivo=consulta.nome_pdf_ordem(processo,indice))
+     destino=pasta/ordem['arquivo'];anterior=diario.obter(processo,ordem['protocolo'])
+     if anterior:
+      ordem.update(classificacao='IRRISÓRIO',bloqueado=anterior['plano']['bloqueado'])
+      ordem['pdf']=retomar_recibo(page,anterior,destino,diario,cancelar)
+      ordem.update(estado='CONCLUIDO',detalhe='Recibo de ordem já protocolada; nenhum reenvio.')
+     elif normalizar(ordem['situacao'])!='RESPONDIDA':ordem.update(estado='AGUARDANDO',detalhe=ordem['situacao'])
+     else:
+      # Reconstrói a lista para cada ordem, inclusive após salvar/protocolar a anterior.
+      if indice:consulta.reconsultar_para_ordem(page,processo,ordem,periodo,cancelar,etapa)
+      if not consulta.abrir_ordem(page,processo,ordem,cancelar,etapa):ordem.update(estado='AGUARDANDO',detalhe=ordem['situacao'])
+      else:
+       plano,valores=criar_plano(page,processo,ordem['protocolo'],cancelar)
+       if exportar_resultado and valores['classificacao']=='':valores=consulta.ler_valores_da_ordem(page,cancelar,etapa)
+       ordem.update(valores)
+       if exportar_resultado:ordem['pdf_resultado']=consulta.exportar_pdf(page,processo,ordem['protocolo'],pasta/'resultados'/ordem['arquivo'],cancelar)
+       if plano is None:ordem.update(estado='CONCLUIDO',detalhe='Não é irrisório: nenhum desbloqueio realizado.')
+       elif not plano['contas']:ordem.update(estado='CONCLUIDO',detalhe='Sem instituição com bloqueio verde selecionável: nenhum desbloqueio enviado.')
+       else:
+        salvar_botao=consulta.unico(page.get_by_role('button',name='Salvar',exact=True),'Salvar')
+        if salvar_botao.is_enabled() or page.get_by_role('button',name='Protocolar',exact=True).count():raise ConferenciaNecessaria('Há alterações ou rascunho preexistente na ordem; conferir manualmente.')
+        etapa('Aguardando revisão humana do desbloqueio: '+processo+' | '+ordem['protocolo'])
+        escolha=revisar(copy.deepcopy(plano))
+        if escolha=='parar' or cancelar():raise consulta.Interrompido('Parada solicitada na revisão do desbloqueio.')
+        if escolha!=plano['assinatura']:ordem.update(estado='AGUARDANDO',detalhe='Desbloqueio não aprovado pelo operador; nada enviado.')
+        else:
+         # A aprovação é vinculada aos dados desta ordem. Mudanças exigem nova revisão.
+         novo,_=criar_plano(page,processo,ordem['protocolo'],cancelar)
+         if not novo or novo['assinatura']!=plano['assinatura'] or salvar_botao.is_enabled() or page.get_by_role('button',name='Protocolar',exact=True).count():raise ConferenciaNecessaria('Dados ou alterações mudaram durante a revisão; nenhuma ordem será enviada.')
+         diario.gravar(plano,'REVISAO_APROVADA')
+         selecionar_desbloqueios(page,plano,cancelar)
+         salvar_e_protocolar(page,plano,diario,cancelar,etapa)
+         ordem.update(estado='PROTOCOLADO',detalhe='Desbloqueio protocolado; salvando recibo.');atualizar(reg)
+         recibo=salvar_recibo(page,plano,destino,cancelar)
+         diario.gravar(plano,'RECIBO_SALVO',recibo=recibo)
+         ordem.update(pdf=recibo,estado='CONCLUIDO',detalhe='Desbloqueio protocolado após revisão; recibo salvo e validado.')
+     consulta.atualizar_arquivos(reg);consulta.resumir(reg);atualizar(reg)
+     if indice+1<len(ordens):page.goto(consulta.URL_ORDENS,wait_until='domcontentloaded',timeout=30000)
+    consulta.atualizar_arquivos(reg);consulta.resumir(reg);atualizar(reg);pesquisados+=1
+    page.goto(consulta.URL_ORDENS,wait_until='domcontentloaded',timeout=30000)
+  except Exception as exc:
+   estado='INTERROMPIDO' if isinstance(exc,consulta.Interrompido) or cancelar() else 'ERRO'
+   motivo=estado+': '+str(exc);etapa(motivo)
+   if 'reg' in locals():
+    if 'ordem' in locals():ordem.update(estado=estado,detalhe=str(exc))
+    consulta.atualizar_arquivos(reg);consulta.resumir(reg);reg.update(estado=estado,resultado=motivo);atualizar(reg)
+  finally:salvar()
+ estados={r['processo']:r['estado'] for r in dados if r['processo'] in escolhidos}
+ resumo=dict(concluidos=sum(v=='CONCLUIDO' for v in estados.values()),erros=sum(v=='ERRO' for v in estados.values()),aguardando=sum(v=='AGUARDANDO' for v in estados.values()),sem_ordens=sum(v=='SEM ORDENS' for v in estados.values()))
+ if motivo=='CONCLUIDO' and resumo['aguardando']:motivo='FINALIZADO COM PENDENCIAS'
+ return dict(motivo=motivo,resumo=resumo,pasta=pasta,resultado_excel=pasta/'RESULTADO.xlsx',total=len(lista),pesquisados=pesquisados)

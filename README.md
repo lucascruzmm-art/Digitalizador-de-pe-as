@@ -1,6 +1,27 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.39
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.40
 
-## Desdobrar ordem — Resultado, Transferência e Desbloqueio
+## Desdobrar ordem → Desbloqueio de irrisórios — primeira versão
+
+A subopção **Desbloqueio** está disponível para teste. A elegibilidade usa exclusivamente o **valor bloqueado do cabeçalho**, como solicitado pelo usuário: maior que zero e menor que R$ 150,00. Não soma nem classifica valores conta a conta. Nas ordens elegíveis, localiza todas as instituições com bloqueio destacado em verde, abre os painéis necessários e seleciona exatamente **Desbloquear valor** em Ação. Mantém o valor preenchido automaticamente pelo Sisbajud.
+
+**Uso:** selecione Desbloqueio, confira a planilha de processos, informe o período e escolha a pasta dos recibos. Faça login no navegador do robô e verifique a aba de Ordens Judiciais. Inicie o lote. O pai Desdobrar ordem continua ativando somente Resultado; o desbloqueio exige marcar explicitamente sua própria subopção. Transferência continua indisponível.
+
+**Revisão humana por ordem:** antes de salvar e enviar, a interface mostra processo, protocolo, total do cabeçalho, instituições/executados e nome do juiz. O operador pode **Aprovar e protocolar esta ordem**, **Pular esta ordem** ou **Parar lote**. Não há aprovação global do lote. Dados alterados durante a revisão exigem nova conferência; a aprovação não vale para outra ordem. Essa revisão acompanha a emissão de ordem judicial que libera valores.
+
+Após a aprovação individual, o robô seleciona Desbloquear valor nas instituições verdes, preenche Juiz Solicitante com somente o nome completo extraído do cabeçalho (sem “protocolado por”), clica em Salvar e Protocolar e confirma a janela do site se a senha já estiver preenchida. A senha permanece no navegador: não é extraída, armazenada ou registrada em log. Se não estiver preenchida, a rotina para para conferência do rascunho, sem confirmar o protocolo.
+
+Em seguida, aguarda a página de detalhamento com Gerar Recibo, abre o PDF, confere seu tipo/ação, processo e protocolo e salva **`processo.pdf`**, **`processo (1).pdf`** etc. As ações bancárias são selecionadas em seus próprios painéis, com rolagem até as instituições fora da área visível. Valores zero ou iguais/superiores a R$ 150 não são desbloqueados. Se houver mais de um total de cabeçalho na mesma ordem, a primeira versão pede conferência manual, sem somar os executados nem enviar o desbloqueio.
+
+**PDFs:** somente Desbloqueio não aciona Exportar PDF do resultado. Se Resultado também estiver marcado, os PDFs da consulta ficam em `resultados/` e os recibos na raiz da execução, preservando os nomes por processo e ordem. O Excel de acompanhamento continua sendo salvo. O formato do recibo real ainda precisa ser validado no teste do usuário; se não for reconhecido, é preservado para diagnóstico e a ordem não é reenviada.
+
+**Retomada:** um diário persistente em `%LOCALAPPDATA%/RoboSisbajudDesbloqueio/` registra a revisão, a solicitação de salvamento, o rascunho, a solicitação de protocolo, o protocolo confirmado e o recibo salvo. Há trava de execução no mesmo perfil. Se o protocolo foi confirmado e só faltou o recibo, a retomada abre o documento sem repetir a ordem. Se houve interrupção numa etapa cujo efeito não foi confirmado, a rotina bloqueia o reenvio e pede conferência no Sisbajud. O diário é separado da pasta de saída para preservar esse controle entre execuções.
+
+**Atualização a partir da 1.3.39:** com o programa fechado, substitua `robosisbajud_integrado_5func_v1.PY`, `integracao_desdobramento.py` e copie a pasta completa `desdobramento_sem_transferencia/`. Mantenha os demais módulos, imagens e calibrações. Abra pelo mesmo iniciador. Não há novas dependências. O avulso de Resultado permanece disponível; o novo Desbloqueio é acessado pela interface integrada.
+
+Verificação: 15 cenários de motor com Chromium e páginas simuladas, dois testes de serviço com CDP real e quatro scripts gráficos no Windows emulado passaram. Cobrem total do cabeçalho sem soma por instituição, todas as instituições verdes, limiares, revisão obrigatória, juiz, dados alterados, senha ausente, dois protocolos/recibos, retomada de recibo e prevenção de reenvio após resposta incerta. As rotinas existentes foram preservadas. **Esta é a primeira versão de Desbloqueio e aguarda teste no Sisbajud real.** Veja [docs/VALIDACAO_1_3_40.md](docs/VALIDACAO_1_3_40.md).
+
+## Histórico — 1.3.39 — Subopções de Desdobrar ordem
+
 
 A função **Rotina Sisbajud → Desdobrar ordem** agora possui três subopções internas, no mesmo padrão visual das subopções SAJ:
 

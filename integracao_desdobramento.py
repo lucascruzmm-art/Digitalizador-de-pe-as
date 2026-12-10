@@ -70,7 +70,8 @@ def criar_aplicativo(base, api):
             self.des_combo.grid(row=0, column=0, sticky='ew')
             periodo=ttk.Frame(frame,style='Sidebar.TFrame',padding=(10,8))
             periodo.grid(row=2,column=0,sticky='ew',pady=(8,0))
-            ttk.Label(periodo,text='Desdobrar ordem · Resultado',style='Section.TLabel').grid(row=0,column=0,columnspan=5,sticky='w',pady=(0,6))
+            self.des_titulo=ttk.Label(periodo,text='Desdobrar ordem · Resultado',style='Section.TLabel')
+            self.des_titulo.grid(row=0,column=0,columnspan=5,sticky='w',pady=(0,6))
             ttk.Label(periodo,text='Data inicial',style='Desdobramento.White.TLabel').grid(row=1,column=0,sticky='w')
             self.des_entrada_inicial=ttk.Entry(periodo,textvariable=self.des_data_inicial,width=12)
             self.des_entrada_inicial.grid(row=1,column=1,sticky='w',padx=(6,18))
@@ -164,6 +165,9 @@ def criar_aplicativo(base, api):
             if not self._des_pronto:return super().atualizar_opcoes()
             if self._des_mudando or self.executando or self.des_operando or self.rel_operando:return
             desejado=self.sisbajud_vars['desdobrar'].get()
+            if desejado and not any(v.get() for v in self.desdobrar_opcoes_vars.values()):self.desdobrar_opcoes_vars['resultado'].set(True)
+            desbloqueio=self.desdobrar_opcoes_vars['desbloqueio'].get()
+            self.des_titulo.configure(text='Desdobrar ordem · Desbloqueio de irrisórios' if desbloqueio else 'Desdobrar ordem · Resultado')
             novas={k:v.get() for k,v in self.acoes_vars.items()}
             if self._des_modo and (any(novas.values()) or self.sisbajud_vars['relacionamento'].get()):desejado=False
             if desejado!=self._des_modo:
@@ -198,6 +202,7 @@ def criar_aplicativo(base, api):
                     else:
                         self.des_entrada=self.planilha.get();self.des_destino=self.pasta.get()
                         self._des_modo=False;self.sisbajud_vars['desdobrar'].set(False)
+                        for v in self.desdobrar_opcoes_vars.values():v.set(False)
                         for w,text in self._des_botoes:w.configure(text=text)
                         saved=self._des_saj
                         self.planilha.set(saved['planilha']);self.pasta.set(saved['pasta'])
@@ -226,8 +231,8 @@ def criar_aplicativo(base, api):
 
         def validar_acoes_disponiveis(self):
             if self._des_pronto and self._des_modo:
-                if any(self.desdobrar_opcoes_vars[k].get() for k in ('transferencia','desbloqueio')):
-                    raise ValueError('Transferência e Desbloqueio estão em preparação. Use Resultado para consultar as ordens.')
+                if self.desdobrar_opcoes_vars['transferencia'].get():
+                    raise ValueError('Transferência está em preparação. Use Resultado e/ou Desbloqueio.')
                 if any(self.sisbajud_vars[k].get() for k in ('minutar','relacionamento')):
                     raise ValueError('Selecione somente Desdobrar ordem para executar esta rotina.')
                 return
@@ -329,17 +334,51 @@ def criar_aplicativo(base, api):
                 self.des_config_dir.mkdir(parents=True,exist_ok=True)
                 (self.des_config_dir/'preferencias.json').write_text(json.dumps(dict(pasta=str(pasta),porta=self.des_porta,data_inicial=periodo[0],data_final=periodo[1]),ensure_ascii=False),encoding='utf-8')
                 dados=copy.deepcopy(self.des_dados)
+                desbloquear=self.desdobrar_opcoes_vars['desbloqueio'].get()
+                extras=dict(desbloquear_irrisorios=True,revisar=self.des_revisar_desbloqueio,exportar_resultado=self.desdobrar_opcoes_vars['resultado'].get()) if desbloquear else {}
             except Exception as exc:messages.showerror('Preparação',str(exc),parent=self.root);return
             self.parar.clear();self.retomando=bool(retomar);self.definir_executando(True);self.retomando=False
-            self.estado.set('Consultando e exportando ordens, sem transferência...')
+            self.estado.set('Conferindo irrisórios para revisão do desbloqueio...' if desbloquear else 'Consultando e exportando ordens, sem transferência...')
             def trabalho():
                 retorno=None
                 try:
                     retorno=servico.executar_sessao(f'http://127.0.0.1:{self.des_porta}',identificador,dados,pasta,
-                        processos=processos,periodo=periodo,cancelar=self.parar.is_set,evento=lambda t,d:self.des_fila.put((t,d)))
+                        processos=processos,periodo=periodo,cancelar=self.parar.is_set,evento=lambda t,d:self.des_fila.put((t,d)),**extras)
                 except Exception as exc:self.des_fila.put(('mensagem','Erro de execução: '+str(exc)))
                 finally:self.des_fila.put(('fim',(retorno,time.monotonic())))
             threading.Thread(target=trabalho,daemon=True).start()
+
+        def des_revisar_desbloqueio(self,plano):
+            pedido=dict(plano=plano,concluido=threading.Event(),resposta='parar')
+            self.des_fila.put(('revisao_desbloqueio',pedido))
+            while not pedido['concluido'].wait(.1):
+                if self.parar.is_set():return 'parar'
+            return pedido['resposta']
+
+        def des_mostrar_revisao(self,pedido):
+            if self.parar.is_set():pedido['concluido'].set();return
+            self.root.deiconify()
+            plano=pedido['plano'];janela=tk.Toplevel(self.root)
+            janela.title('Revisar desbloqueio desta ordem');janela.geometry('900x520');janela.transient(self.root)
+            quadro=ttk.Frame(janela,padding=14);quadro.pack(fill='both',expand=True)
+            ttk.Label(quadro,text='Revise os dados antes de protocolar o desbloqueio',style='Section.TLabel').pack(anchor='w')
+            resumo='Processo: '+plano['processo']+'\nProtocolo: '+plano['protocolo']+'\nJuiz: '+plano['juiz']+'\nBloqueio original: R$ '+plano['bloqueado']
+            ttk.Label(quadro,text=resumo,justify='left',wraplength=850).pack(anchor='w',pady=12)
+            painel_contas=ttk.Frame(quadro);painel_contas.pack(fill='both',expand=True)
+            painel_contas.rowconfigure(0,weight=1);painel_contas.columnconfigure(0,weight=1)
+            tabela=ttk.Treeview(painel_contas,columns=('parte','banco','valor'),show='headings',height=9)
+            for k,t,w in (('parte','Executado',340),('banco','Instituição',300),('valor','Ação',140)):
+                tabela.heading(k,text=t);tabela.column(k,width=w,anchor='w')
+            for conta in plano['contas']:tabela.insert('','end',values=(conta['executado'],conta['banco'],'Desbloquear valor'))
+            tabela.grid(row=0,column=0,sticky='nsew');scroll=ttk.Scrollbar(painel_contas,orient='vertical',command=tabela.yview);scroll.grid(row=0,column=1,sticky='ns');tabela.configure(yscrollcommand=scroll.set)
+            ttk.Label(quadro,text='A aprovação vale somente para esta ordem e estes valores. A senha permanece no Sisbajud.',wraplength=850).pack(anchor='w',pady=10)
+            botoes=ttk.Frame(quadro);botoes.pack(fill='x')
+            def decidir(resposta):
+                pedido['resposta']=resposta;pedido['concluido'].set();janela.grab_release();janela.destroy()
+            ttk.Button(botoes,text='Parar lote',command=lambda:decidir('parar')).pack(side='left')
+            ttk.Button(botoes,text='Pular esta ordem',command=lambda:decidir('pular')).pack(side='left',padx=8)
+            ttk.Button(botoes,text='Aprovar e protocolar esta ordem',command=lambda:decidir(plano['assinatura'])).pack(side='right')
+            janela.protocol('WM_DELETE_WINDOW',lambda:decidir('parar'));janela.grab_set()
 
         def des_renderizar(self):
             existentes=set(self.des_tabela.get_children());selecionados=set(self.des_tabela.selection())
@@ -454,7 +493,8 @@ def criar_aplicativo(base, api):
             try:
                 while True:
                     tipo,dados=self.des_fila.get_nowait()
-                    if tipo=='log':self.evento('log',str(dados))
+                    if tipo=='revisao_desbloqueio':self.des_mostrar_revisao(dados)
+                    elif tipo=='log':self.evento('log',str(dados))
                     elif tipo in ('mensagem','fase'):self.estado.set(str(dados))
                     elif tipo=='pasta':
                         self.des_pasta_atual=str(dados);self.des_execucao.set('Execução atual: '+Path(dados).name)
