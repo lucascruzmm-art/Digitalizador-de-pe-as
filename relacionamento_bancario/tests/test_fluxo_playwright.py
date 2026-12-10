@@ -77,7 +77,7 @@ class Fluxo(unittest.TestCase):
   from unittest.mock import patch
   parada={'valor':False}
   def esperar(page,segundos,cancelar,log):
-   self.assertEqual(segundos,120);parada['valor']=True
+   self.assertEqual(segundos,5);parada['valor']=True
    core._esperar_original_teste(page,segundos,cancelar,log)
   with tempfile.TemporaryDirectory() as tmp,patch.object(core,'_esperar_original_teste',core._esperar_nova_tentativa,create=True),patch.object(core,'_esperar_nova_tentativa',side_effect=esperar):
    r=executar_com_pagina(self.pag,[registro(P1,D1,2),registro(P2,D2,3)],tmp,cancelar=lambda:parada['valor'])

@@ -1,4 +1,4 @@
-"""Retentativas no mesmo documento com avisos de tipos diferentes e pausas cooperativas."""
+"""Retentativas no mesmo documento com avisos de tipos diferentes e espera fixa cooperativa."""
 import base64,copy,json,sys,tempfile,time,unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -56,7 +56,7 @@ class Retentativas(unittest.TestCase):
   ret,rows=self.executar([registro(P1,D1,2),registro(P2,D2,3)])
   self.assertEqual(ret['pesquisados'],2);self.assertEqual([r['resultado'] for r in rows],['COM RELACIONAMENTO']*2)
   self.assertEqual(self.page.evaluate('window.consultas'),['01234567']*4+[D2])
-  self.assertEqual(self.esperas,[10,20,40]);self.assertEqual(self.page.evaluate("sessionStorage.getItem('fechados')"),'3')
+  self.assertEqual(self.esperas,[5,5,5]);self.assertEqual(self.page.evaluate("sessionStorage.getItem('fechados')"),'3')
   self.assertTrue(any(t=='fase' and P1 in d for t,d in self.eventos))
   for t,d in self.eventos:
    if t=='linhas':self.assertTrue(all(r['resultado']!='SEM RELACIONAMENTO' for r in d))
@@ -65,12 +65,12 @@ class Retentativas(unittest.TestCase):
   ret,rows=self.executar([registro(P1,D1,2)])
   self.assertEqual(ret['sem_relacionamento'],1);self.assertEqual(rows[0]['resultado'],'SEM RELACIONAMENTO')
   self.assertEqual(self.page.evaluate('window.consultas'),['01234567']*5)
-  self.assertEqual(self.esperas,[3,6,12,24]);self.assertEqual(self.page.evaluate("sessionStorage.getItem('fechados')"),'3')
+  self.assertEqual(self.esperas,[5,5,5,5]);self.assertEqual(self.page.evaluate("sessionStorage.getItem('fechados')"),'3')
   self.assertEqual(len(list(Path(ret['pasta']).glob('*.pdf'))),1);core.validar_certidao(Path(ret['pasta'])/(P1+'.pdf'),D1)
   self.assertEqual(len(self.ctx.pages),1);self.assertEqual(self.page.listener_count('dialog') if hasattr(self.page,'listener_count') else 0,0)
- def test_excesso_azul_respeita_tempo_informado(self):
+ def test_excesso_azul_tambem_usa_espera_fixa(self):
   self.site({D2:[dict(texto='Excesso de requisições. Aguarde 2 minutos.',cor='blue'),dict(qtd=1)]})
-  ret,rows=self.executar([registro(P1,D2,2)]);self.assertEqual(self.esperas,[120]);self.assertEqual(rows[0]['resultado'],'COM RELACIONAMENTO')
+  ret,rows=self.executar([registro(P1,D2,2)]);self.assertEqual(self.esperas,[5]);self.assertEqual(rows[0]['resultado'],'COM RELACIONAMENTO')
  def test_limite_persistente_so_para_quando_operador_pede(self):
   self.site({'01234567':[dict(texto='Excesso de requisições',snack=True)]})
   cancelar=lambda:len(self.page.evaluate('window.consultas'))>=3
@@ -97,7 +97,7 @@ class Retentativas(unittest.TestCase):
    if len(tentativas)<3:raise RuntimeError('Minutas temporariamente indisponíveis')
    return real(*args,**kw)
   with patch.object(core,'_reiniciar_pesquisa',side_effect=reconstruir):ret,rows=self.executar([registro(P1,D2,2)])
-  self.assertEqual(len(tentativas),3);self.assertEqual(self.esperas,[3,6,12]);self.assertEqual(rows[0]['resultado'],'COM RELACIONAMENTO')
+  self.assertEqual(len(tentativas),3);self.assertEqual(self.esperas,[5,5,5]);self.assertEqual(rows[0]['resultado'],'COM RELACIONAMENTO')
  def test_fora_da_rotina_interrompe_sem_reconsultar(self):
   self.site({});self.page.goto('https://sisbajud.cnj.jus.br/login')
   with self.assertRaises(core.RecuperacaoInsegura):core.consultar(self.page,D2,lambda t:None)

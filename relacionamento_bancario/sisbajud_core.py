@@ -264,10 +264,8 @@ def consultar(page, documento, log=print, cancelar=lambda: False, url_minutas=No
                 log(f'Tentativa {tentativa} sem resultado confirmado: {exc}')
                 try:_fechar_avisos_consulta(page,log)
                 except PlaywrightTimeout:log('Aviso em atualização; a pesquisa será reconstruída.')
-                # Respeita o intervalo informado pelo site e reduz a frequência nas reincidências.
-                intervalo=min(60,10*2**min(tentativa-1,3)) if isinstance(exc,LimiteConsultas) else min(30,3*2**min(tentativa-1,4))
-                if isinstance(exc,LimiteConsultas):intervalo=max(intervalo,exc.espera)
-                _esperar_nova_tentativa(page,intervalo,cancelar,log)
+                # Espera fixa por solicitação do usuário; o laço continua até resposta ou Parar.
+                _esperar_nova_tentativa(page,5,cancelar,log)
                 reconstruir=True
     finally:page.remove_listener('dialog',dialogo)
 

@@ -1,4 +1,4 @@
-"""Consulta de relacionamento bancário — versão avulsa 0.1.1."""
+"""Consulta de relacionamento bancário — versão avulsa 0.1.2."""
 import json
 import os
 import queue
@@ -13,7 +13,7 @@ from servico import executar_sessao
 
 BASE=Path(__file__).resolve().parent
 DIR_CONFIG=Path(os.environ.get('LOCALAPPDATA',str(Path.home()/'.config')))/'RoboSisbajudRelacionamento'
-VERSAO='0.1.1'
+VERSAO='0.1.2'
 
 class Aplicativo(tk.Tk):
     def __init__(self):

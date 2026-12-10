@@ -1,6 +1,17 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.37
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.38
 
-## Verificar relacionamento — repetir avisos sem pular o processo
+## Verificar relacionamento — pausa fixa de 5 segundos
+
+Por solicitação do usuário, cada nova tentativa após aviso, excesso de requisições ou ausência de resposta usa uma **pausa fixa de 5 segundos**. Não há aumento progressivo nem limite automático de tentativas: a consulta permanece no mesmo processo/documento até obter a resposta de relacionamento do Sisbajud ou o operador clicar em **Parar**.
+
+O robô continua fechando avisos e reconstruindo uma minuta vazia antes da nova consulta. Um aviso não é resultado negativo. COM RELACIONAMENTO exige quantidade positiva; SEM RELACIONAMENTO exige zero e certidão correspondente salva e validada. O rodapé informa a espera e Parar funciona durante a pausa. As conferências de documento, sessão e recuperação da pesquisa permanecem.
+
+**Atualizar a 1.3.37:** com o programa fechado, substitua o arquivo principal `robosisbajud_integrado_5func_v1.PY` e copie a pasta `relacionamento_bancario/` desta versão. Abra pelo mesmo iniciador. Não há novas bibliotecas nem recalibração. O avulso de relacionamento passa a 0.1.2 com a mesma pausa fixa.
+
+Dez testes focados passaram: avisos repetidos, mensagens variadas antes da certidão, excesso de requisições, resposta inválida, recuperação temporária, interrupção manual e conferência de 5 segundos em todas as tentativas. As funções SAJ e de desdobramento foram preservadas. A 1.3.37 foi validada pelo usuário; a alteração de intervalo da 1.3.38 aguarda seu teste. Detalhes em [docs/VALIDACAO_1_3_38.md](docs/VALIDACAO_1_3_38.md).
+
+## Histórico — 1.3.37 — Verificar relacionamento validado
+
 
 A consulta de relacionamento agora fecha avisos do Sisbajud e repete a consulta do **mesmo CPF/CNPJ e processo** enquanto o site não retornar a quantidade de relacionamentos. Excesso de requisições, mensagens de cadastro/RFB, indisponibilidade temporária, alertas do navegador e ausência de resposta não são convertidos em SEM RELACIONAMENTO nem fazem a rotina pular para o próximo processo.
 
