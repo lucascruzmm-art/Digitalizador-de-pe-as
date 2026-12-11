@@ -163,10 +163,22 @@ def abrir_respostas(page,cancelar):
   consulta.conferir_parada(cancelar)
   estado=page.evaluate(r'''()=>{
    const painel='mat-expansion-panel,.mat-expansion-panel';
-   const verde=linha=>[linha,...linha.querySelectorAll('td,mat-cell,[role="cell"]')].some(el=>{
-    const m=getComputedStyle(el).backgroundColor.match(/^rgba?\(([^)]+)\)$/);
-    if(!m)return false;const [r,g,b,a=1]=m[1].split(',').map(Number);return a>.2&&g>150&&g>r+8&&g>b+8;
-   });
+   const verde=linha=>{
+ const limite=linha.closest('mat-expansion-panel,.mat-expansion-panel');
+ const celulas=[...linha.querySelectorAll('td,mat-cell,[role="cell"]')];
+ return (celulas.length?celulas:[linha]).some(celula=>{
+  const camadas=[];
+  for(let e=celula;e&&e!==limite;e=e.parentElement){
+   const m=getComputedStyle(e).backgroundColor.match(/^rgba?\(([^)]+)\)$/);
+   if(!m)continue;
+   const v=m[1].trim().split(/[,\s/]+/).filter(Boolean).map(x=>x.endsWith('%')?parseFloat(x)/100:parseFloat(x));
+   const [r,g,b,a=1]=v;if([r,g,b,a].every(Number.isFinite)&&a>0)camadas.push([r,g,b,a]);
+  }
+  let cor=[255,255,255];
+  for(const [r,g,b,a] of camadas.reverse())cor=[r*a+cor[0]*(1-a),g*a+cor[1]*(1-a),b*a+cor[2]*(1-a)];
+  return cor[1]>150&&cor[1]>cor[0]+6&&cor[1]>cor[2]+6;
+ });
+ };
    for(const h of document.querySelectorAll('mat-expansion-panel-header[aria-expanded="false"],.mat-expansion-panel-header[aria-expanded="false"]')){
     if(!h.getClientRects().length)continue;
     const p=h.closest(painel);if(!p)continue;
@@ -209,15 +221,20 @@ def contas_da_ordem(page):
  brutos=page.evaluate(r'''()=>{
  const saida=[];
  const verde=linha=>{
-  for(const el of [linha,...linha.querySelectorAll('td,mat-cell,[role="cell"]')]){
-   let atual=el;
-   while(atual&&atual!==linha.parentElement){
-    const m=getComputedStyle(atual).backgroundColor.match(/^rgba?\(([^)]+)\)$/);
-    if(m){const [r,g,b,a=1]=m[1].split(',').map(Number);if(a>.2&&g>150&&g>r+8&&g>b+8)return true;}
-    atual=atual.parentElement;
-   }
+ const limite=linha.closest('mat-expansion-panel,.mat-expansion-panel');
+ const celulas=[...linha.querySelectorAll('td,mat-cell,[role="cell"]')];
+ return (celulas.length?celulas:[linha]).some(celula=>{
+  const camadas=[];
+  for(let e=celula;e&&e!==limite;e=e.parentElement){
+   const m=getComputedStyle(e).backgroundColor.match(/^rgba?\(([^)]+)\)$/);
+   if(!m)continue;
+   const v=m[1].trim().split(/[,\s/]+/).filter(Boolean).map(x=>x.endsWith('%')?parseFloat(x)/100:parseFloat(x));
+   const [r,g,b,a=1]=v;if([r,g,b,a].every(Number.isFinite)&&a>0)camadas.push([r,g,b,a]);
   }
-  return false;
+  let cor=[255,255,255];
+  for(const [r,g,b,a] of camadas.reverse())cor=[r*a+cor[0]*(1-a),g*a+cor[1]*(1-a),b*a+cor[2]*(1-a)];
+  return cor[1]>150&&cor[1]>cor[0]+6&&cor[1]>cor[2]+6;
+ });
  };
  for(const t of document.querySelectorAll('table,mat-table,[role="table"]')){
   if(!t.getClientRects().length)continue;
@@ -282,12 +299,16 @@ def juiz_da_ordem(page,contas,cancelar=lambda:False):
  except RuntimeError as exc:raise ConferenciaNecessaria('Leitura OCR do juiz: '+str(exc)) from exc
 
 
-def criar_plano(page,processo,protocolo,cancelar):
+def criar_plano(page,processo,protocolo,cancelar,etapa=lambda t:None):
  consulta.conferir_identidade(page,processo,protocolo)
  valores=valores_do_cabecalho(page,cancelar)
+ etapa('Total do cabeçalho: R$ '+valores['bloqueado']+' | Classificação: '+(valores['classificacao'] or 'NÃO IRRISÓRIO'))
  if valores['classificacao']!='IRRISÓRIO':return None,valores
  abrir_respostas(page,cancelar)
  contas=contas_da_ordem(page)
+ etapa('Contas verdes identificadas: '+str(len(contas)))
+ if not contas:raise ConferenciaNecessaria('Total irrisório positivo, mas nenhuma conta verde selecionável foi identificada. Conferir a página; o robô não avançará como concluído.')
+ etapa('Ler juiz por OCR local (seis nomes cadastrados).')
  plano=dict(processo=processo,protocolo=protocolo,juiz=juiz_da_ordem(page,contas,cancelar),bloqueado=valores['bloqueado'],contas=contas,url=page.url)
  plano['assinatura']=assinatura(plano)
  return plano,valores
@@ -429,7 +450,7 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
  if not lista:raise ValueError('Nenhum processo selecionado.')
  pasta=consulta.criar_pasta(Path(pasta_base));evento('pasta',str(pasta.resolve()));motivo='CONCLUIDO';pesquisados=0
  def etapa(t):evento('log',t);evento('fase',t)
- etapa('Motor de desbloqueio 1.3.45 | OCR local com seis juízes | '+str(Path(__file__).resolve()))
+ etapa('Motor de desbloqueio 1.3.46 | OCR local com seis juízes | '+str(Path(__file__).resolve()))
  def salvar():
   exportar_excel(pasta/'RESULTADO.xlsx',dados);salvar_estado(pasta/'estado_execucao.json',dados);evento('linhas',copy.deepcopy(dados))
  def atualizar(reg):
@@ -448,21 +469,25 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
      ordem.update(sequencia=indice+1,arquivo=consulta.nome_pdf_ordem(processo,indice))
      destino=pasta/ordem['arquivo'];anterior=diario.obter(processo,ordem['protocolo'])
      if anterior:
+      etapa('Ordem '+ordem['protocolo']+' já registrada: '+anterior['estado']+'; conferir/salvar recibo sem reenviar desbloqueio.')
       ordem.update(classificacao='IRRISÓRIO',bloqueado=anterior['plano']['bloqueado'])
       ordem['pdf']=retomar_recibo(page,anterior,destino,diario,cancelar)
       ordem.update(estado='CONCLUIDO',detalhe='Recibo de ordem já protocolada; nenhum reenvio.')
-     elif normalizar(ordem['situacao'])!='RESPONDIDA':ordem.update(estado='AGUARDANDO',detalhe=ordem['situacao'])
+     elif normalizar(ordem['situacao'])!='RESPONDIDA':
+      ordem.update(estado='AGUARDANDO',detalhe=ordem['situacao']);etapa('Ordem '+ordem['protocolo']+' aguardando: '+ordem['situacao'])
      else:
       # Reconstrói a lista para cada ordem, inclusive após salvar/protocolar a anterior.
       if indice:consulta.reconsultar_para_ordem(page,processo,ordem,periodo,cancelar,etapa)
       if not consulta.abrir_ordem(page,processo,ordem,cancelar,etapa):ordem.update(estado='AGUARDANDO',detalhe=ordem['situacao'])
       else:
-       plano,valores=criar_plano(page,processo,ordem['protocolo'],cancelar)
+       plano,valores=criar_plano(page,processo,ordem['protocolo'],cancelar,etapa)
        if exportar_resultado and valores['classificacao']=='':valores=consulta.ler_valores_da_ordem(page,cancelar,etapa)
        ordem.update(valores)
        if exportar_resultado:ordem['pdf_resultado']=consulta.exportar_pdf(page,processo,ordem['protocolo'],pasta/'resultados'/ordem['arquivo'],cancelar)
-       if plano is None:ordem.update(estado='CONCLUIDO',detalhe='Não é irrisório: nenhum desbloqueio realizado.')
-       elif not plano['contas']:ordem.update(estado='CONCLUIDO',detalhe='Sem instituição com bloqueio verde selecionável: nenhum desbloqueio enviado.')
+       if plano is None:
+        ordem.update(estado='CONCLUIDO',detalhe='Não é irrisório: nenhum desbloqueio realizado.')
+        etapa('Ordem '+ordem['protocolo']+' ignorada: total do cabeçalho fora da faixa maior que zero e menor que R$ 150.')
+       elif not plano['contas']:raise ConferenciaNecessaria('Nenhuma conta verde identificada no plano; conferir a ordem antes de continuar.')
        else:
         salvar_botao=consulta.unico(page.get_by_role('button',name='Salvar',exact=True),'Salvar')
         if salvar_botao.is_enabled() or page.get_by_role('button',name='Protocolar',exact=True).count():raise ConferenciaNecessaria('Há alterações ou rascunho preexistente na ordem; conferir manualmente.')
@@ -487,12 +512,12 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
     consulta.atualizar_arquivos(reg);consulta.resumir(reg);atualizar(reg);pesquisados+=1
     page.goto(consulta.URL_ORDENS,wait_until='domcontentloaded',timeout=30000)
   except Exception as exc:
-   if isinstance(exc,ConferenciaNecessaria) and 'juiz' in str(exc).lower():
+   if isinstance(exc,ConferenciaNecessaria):
     try:
      if __package__:from .diagnostico_juiz import salvar_diagnostico
      else:from diagnostico_juiz import salvar_diagnostico
-     etapa('Diagnóstico local do juiz: '+str(salvar_diagnostico(page,pasta,exc,__file__)))
-    except Exception as diagnostico_erro:etapa('Não foi possível gravar o diagnóstico do juiz: '+str(diagnostico_erro))
+     etapa('Diagnóstico local de leitura da ordem: '+str(salvar_diagnostico(page,pasta,exc,__file__)))
+    except Exception as diagnostico_erro:etapa('Não foi possível gravar o diagnóstico de leitura: '+str(diagnostico_erro))
    estado='INTERROMPIDO' if isinstance(exc,consulta.Interrompido) or cancelar() else 'ERRO'
    motivo=estado+': '+str(exc);etapa(motivo)
    if 'reg' in locals():

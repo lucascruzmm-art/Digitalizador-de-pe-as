@@ -134,3 +134,7 @@ Prioriza Juiz Solicitante da tabela das contas verdes. Confirma o juiz antes de 
 ### Integrado 1.3.45
 
 OCR local da imagem superior do desdobramento, com seis nomes pré-cadastrados em ocr_juiz.py. Apenas correspondência única permite preparar a ordem. Atualize a pasta completa; novos módulos ocr_juiz.py e diagnostico_juiz.py são necessários.
+
+### Integrado 1.3.46
+
+Detecção da cor verde exibida, com transparência e camadas de fundo. Total irrisório positivo sem conta detectada interrompe com diagnóstico; histórico informa total, classificação e contagem. OCR e ações financeiras preservados.

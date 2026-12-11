@@ -2,7 +2,7 @@
 import hashlib,json
 from pathlib import Path
 from urllib.parse import urlsplit
-VERSAO='1.3.45'
+VERSAO='1.3.46'
 
 def salvar_diagnostico(page,pasta,erro,motor):
  dados=page.evaluate(r'''()=>{

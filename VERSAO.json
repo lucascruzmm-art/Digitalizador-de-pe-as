@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.45",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.46",
   "data": "2026-12-11",
-  "revisao": "ocr_local_juiz_lista_seis",
-  "situacao": "1_3_45_ocr_aguardando_validacao_real",
+  "revisao": "cores_verdes_compostas_e_parada_sem_contas",
+  "situacao": "1_3_46_aguardando_validacao_real",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -408,5 +408,13 @@
     "imagens_sem_envio_externo": true,
     "testes_automatizados": 11,
     "ocr_windows_real_validado": false
+  },
+  "desbloqueio_1_3_46": {
+    "cor_exibida_com_transparencia": true,
+    "considerar_fundo_ancestrais": true,
+    "irrisorio_sem_contas_detectadas_interrompe": true,
+    "total_e_contas_no_historico": true,
+    "testes": 17,
+    "validado_no_sisbajud_real": false
   }
 }

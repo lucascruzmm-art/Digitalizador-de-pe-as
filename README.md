@@ -1,4 +1,14 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.45
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.46
+
+## Desbloqueio — detecção do verde e histórico (1.3.46)
+
+Corrige dois defeitos concretos: o detector desconsiderava verde com transparência baixa e fundo aplicado em tbody/table/contêiner; e um plano sem contas detectadas era marcado como concluído. Agora calcula a cor exibida pelas camadas CSS de cada célula, respeitando fundo cinza opaco sobre verde. O fundo da linha escondido por células opacas não é usado como evidência de conta verde.
+
+O histórico informa o total superior lido, a classificação e quantas contas verdes foram localizadas. Com total irrisório positivo e nenhuma conta detectada, **para na ordem**, registra erro e salva diagnóstico local em `_diagnostico_juiz`. Não trata uma falha de detecção como ausência de bloqueio nem como desbloqueio concluído. Também explicita ordens fora da faixa, situação ainda não Respondida e retomada apenas de recibo de ordem já registrada.
+
+O critério permanece exclusivamente pelo total superior, maior que zero e menor que R$ 150. Parciais e integrais ficam fora do desbloqueio automático. OCR com seis nomes, revisão humana, seleção Ação/Desbloquear valor, diário e recibo permanecem como antes.
+
+**Atualização:** use a pasta completa da versão. Testes com páginas simuladas; a causa exata na página real ainda precisa ser confirmada pelo histórico/diagnóstico. Detalhes: [docs/VALIDACAO_1_3_46.md](docs/VALIDACAO_1_3_46.md).
 
 ## Desbloqueio — OCR local e seis juízes (1.3.45)
 
