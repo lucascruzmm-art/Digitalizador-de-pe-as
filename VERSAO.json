@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.48",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.49",
   "data": "2026-12-11",
-  "revisao": "encaminhar_para_aprovacao_final_sem_modal_intermediario",
-  "situacao": "1_3_48_encaminhamento_aguardando_validacao_real",
+  "revisao": "confirmar_habilitado_sem_acessar_senha",
+  "situacao": "1_3_49_aguardando_validacao_real",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -431,6 +431,14 @@
     "aprovar_protocolo_automaticamente": false,
     "sem_botao_salva_recibo_e_interrompe": true,
     "testes": 20,
+    "validado_no_sisbajud_real": false
+  },
+  "desbloqueio_1_3_49": {
+    "ler_senha": false,
+    "preencher_senha": false,
+    "confirmar_conforme_habilitacao_sisbajud": true,
+    "nao_aprovar_protocolo_final": true,
+    "testes": 6,
     "validado_no_sisbajud_real": false
   }
 }

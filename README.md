@@ -1,4 +1,14 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.48
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.49
+
+## Desbloqueio — Confirmar sem acessar senha (1.3.49)
+
+Remove a verificação do conteúdo do campo de senha na janela Protocolar. O robô não lê, preenche nem valida esse campo: utiliza o botão **Confirmar** quando o próprio Sisbajud o habilita. Se o botão continuar desabilitado durante dez segundos, interrompe sem enviar clique de confirmação. Não contorna autenticação ou desabilitação do site.
+
+Mantém a confirmação da página/identidade após o envio e a etapa **Aprovar Protocolo** reservada ao escrevente. Recibo, limite irrisório, OCR, contas verdes e diário de prevenção de reenvio permanecem como antes.
+
+O histórico recebido mostrou que a ordem foi salva antes da falha de leitura da senha. Rascunhos já registrados como RASCUNHO_SALVO continuam protegidos: esta correção não apaga o diário nem refaz automaticamente esses desdobramentos. A confirmação do rascunho existente pode ser concluída na janela já aberta do Sisbajud, sem criar outra ordem.
+
+**Atualização:** use a pasta completa da 1.3.49. Nenhuma biblioteca nova. Testes simulados aprovados; validar na página real. Detalhes: [docs/VALIDACAO_1_3_49.md](docs/VALIDACAO_1_3_49.md).
 
 ## Desbloqueio — encaminhar para aprovação final (1.3.48)
 

@@ -40,7 +40,7 @@ function menuMaterial(i,combo){
 }
 function validarSalvar(){const b=document.querySelector('#salvar');if(b)b.disabled=!(document.querySelector('#juiz').value==='MARIA HELENA EXEMPLO'&&document.querySelector('#juiz').dataset.confirmado==='sim'&&[...document.querySelectorAll('select')].every(s=>s.value==='U')&&[...document.querySelectorAll('mat-select')].every(s=>s.innerText==='Desbloquear valor'))}
 function salvarFinanceiro(){if([...document.querySelectorAll('select')].some(s=>s.value!=='U')||[...document.querySelectorAll('mat-select')].some(s=>s.innerText!=='Desbloquear valor'))throw Error('Ação incorreta');metrica('salvar');sessionStorage.setItem('juiz_lido',document.querySelector('#juiz').value);formularioFinanceiro('salvo')}
-function protocolarFinanceiro(){const el=document.createElement('div');el.setAttribute('role','dialog');el.innerHTML='<h2>Protocolar</h2><label>Senha<input type="password" value="'+(selecionada.sem_senha?'':'segredo_apenas_do_navegador')+'"></label><button onclick="confirmarFinanceiro()">Confirmar</button><button onclick="this.parentElement.remove()">Cancelar</button>';document.body.appendChild(el)}
+function protocolarFinanceiro(){const el=document.createElement('div');el.setAttribute('role','dialog');el.innerHTML='<h2>Protocolar</h2><label>Senha<input type="password" value="'+(selecionada.sem_senha?'':'segredo_apenas_do_navegador')+'"></label><button '+(selecionada.confirmar_desabilitado?'disabled':'')+' onclick="confirmarFinanceiro()">Confirmar</button><button onclick="this.parentElement.remove()">Cancelar</button>';document.body.appendChild(el)}
 function confirmarFinanceiro(){metrica('confirmar');document.querySelector('[role=dialog]').remove();history.pushState({},'','/ordem-judicial/'+selecionada.protocolo+'/detalhar');formularioFinanceiro('enviado')}
 function gerarRecibo(){metrica('recibo');const bytes=Uint8Array.from(atob(selecionada.recibo),c=>c.charCodeAt(0));window.open(URL.createObjectURL(new Blob([bytes],{type:'application/pdf'})))}
 if(location.pathname.endsWith('/detalhar')){selecionada=ordens.find(o=>location.pathname.includes(o.protocolo));formularioFinanceiro('enviado')}
@@ -131,8 +131,8 @@ class Desbloqueio(unittest.TestCase):
   self.site([item()])
   with self.assertRaisesRegex(ValueError,'revisão humana'):d.executar_com_pagina(self.page,[registro(P1)],self.base,periodo=PERIODO)
   self.assertEqual(self.contador('salvar'),0)
- def test_senha_ausente_nao_confirma_nem_repete_salvar(self):
-  self.site([item(sem_senha=True)]);ret=self.executar();self.assertIn('ERRO',ret['motivo']);self.assertEqual(self.contador('salvar'),1);self.assertEqual(self.contador('confirmar'),0)
+ def test_confirmar_desabilitado_nao_confirma_nem_repete_salvar(self):
+  self.site([item(confirmar_desabilitado=True)]);ret=self.executar();self.assertIn('ERRO',ret['motivo']);self.assertEqual(self.contador('salvar'),1);self.assertEqual(self.contador('confirmar'),0)
   self.page.goto(URL_ORDENS);ret=self.executar();self.assertIn('RASCUNHO_SALVO',ret['motivo']);self.assertEqual(self.contador('salvar'),1)
  def test_recibo_rejeitado_retoma_sem_reenviar_ordem(self):
   o=item();o['recibo']=recibo(P1,o['protocolo'],titulo='OUTRO DOCUMENTO');self.site([o]);ret=self.executar()

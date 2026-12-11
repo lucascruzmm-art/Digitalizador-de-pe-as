@@ -146,3 +146,7 @@ Campo Ação suporta Material listbox e host único sem nome acessível dentro d
 ### Integrado 1.3.48
 
 Encaminha para aprovação humana final no Sisbajud, sem janela intermediária. Nunca clica Aprovar Protocolo. Salva recibo; se a etapa de aprovação não for identificada, preserva o PDF e para antes de novos protocolos. Motor legado sem encaminhar_aprovacao continua exigindo revisar.
+
+### Integrado 1.3.49
+
+Não consulta o campo de senha. Aguarda Confirmar habilitado pelo site; desabilitado por dez segundos interrompe sem clique. Aprovar Protocolo continua reservado ao humano. Rascunhos registrados não são reenviados.

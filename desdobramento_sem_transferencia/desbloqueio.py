@@ -395,11 +395,17 @@ def salvar_e_protocolar(page,plano,diario,cancelar,log=lambda t:None,encaminhar_
  modal=page.get_by_role('dialog').filter(has=page.get_by_text('Protocolar',exact=True))
  if not modal.count():modal=page.locator('mat-dialog-container').filter(has=page.get_by_text('Protocolar',exact=True))
  modal=consulta.unico(modal,'Janela Protocolar')
- senha=consulta.unico(modal.locator('input[type="password"]'),'Senha preenchida pelo navegador')
- if not senha.evaluate('el=>el.value.length>0'):raise ConferenciaNecessaria('Senha não preenchida no Sisbajud. Confira a ordem e autentique no próprio site; nada foi enviado.')
+ confirmar=consulta.unico(modal.get_by_role('button',name='Confirmar',exact=True),'Confirmar encaminhamento')
+ # O Sisbajud decide se a confirmação está disponível; não acessar o campo de senha.
+ limite=time.monotonic()+10
+ while not confirmar.is_enabled():
+  consulta.conferir_parada(cancelar)
+  if time.monotonic()>=limite:raise ConferenciaNecessaria('Confirmar permanece desabilitado pelo Sisbajud. Confira a janela no site; nenhum clique de confirmação foi enviado.')
+  page.wait_for_timeout(100)
  consulta.conferir_parada(cancelar)
+ log('Confirmar habilitado pelo Sisbajud; prosseguindo sem acessar a senha.')
  diario.gravar(plano,'PROTOCOLO_SOLICITADO')
- consulta.unico(modal.get_by_role('button',name='Confirmar',exact=True),'Confirmar protocolo revisado').click(timeout=10000)
+ confirmar.click(timeout=10000)
  page.wait_for_url(re.compile(r'^https://sisbajud\.cnj\.jus\.br/ordem-judicial/[^/]+/detalhar/?(?:\?.*)?$'),timeout=30000)
  consulta.aguardar_identidade(page,plano['processo'],plano['protocolo'],cancelar)
  page.get_by_role('button',name='Gerar Recibo',exact=True).wait_for(state='visible',timeout=20000)
@@ -483,7 +489,7 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
  if not lista:raise ValueError('Nenhum processo selecionado.')
  pasta=consulta.criar_pasta(Path(pasta_base));evento('pasta',str(pasta.resolve()));motivo='CONCLUIDO';pesquisados=0
  def etapa(t):evento('log',t);evento('fase',t)
- etapa('Motor de desbloqueio 1.3.48 | OCR local com seis juízes | '+str(Path(__file__).resolve()))
+ etapa('Motor de desbloqueio 1.3.49 | OCR local com seis juízes | '+str(Path(__file__).resolve()))
  def salvar():
   exportar_excel(pasta/'RESULTADO.xlsx',dados);salvar_estado(pasta/'estado_execucao.json',dados);evento('linhas',copy.deepcopy(dados))
  def atualizar(reg):
