@@ -30,7 +30,7 @@
   "testes_disponiveis_unitarios_e_browser": 56,
   "ultima_verificacao_grafica": "0.1.4; classe da interface preservada por AST",
   "validacao_local_com_pdfs_reais": "rejeição por título reproduzida na 0.1.6; dois anexos aceitos na 0.1.7, protocolo divergente continua bloqueado",
-  "versao_integrada": "1.3.56",
+  "versao_integrada": "1.3.57",
   "integracao_validada_pelo_usuario": true,
   "aprovacao_usuario": "Versão aprovada!",
   "desbloqueio_irrisorios": {
@@ -64,5 +64,13 @@
     "local": "pasta de resultados escolhida, fora de Execucao_NNN",
     "removivel_pelo_operador": true,
     "importar_historico_global_antigo": false
+  },
+  "nao_respostas": {
+    "acao": "Cancelar",
+    "resposta_atual": "(98) Não-Resposta",
+    "modos": "Desbloqueio e/ou Transferência",
+    "somente_resultado_altera": false,
+    "excesso_altera": false,
+    "validado_no_sisbajud_real": false
   }
 }

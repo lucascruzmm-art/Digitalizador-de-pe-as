@@ -80,6 +80,18 @@ def conferir_conta_salva(page,plano):
 def estado_campo(el):
  return el.evaluate('e=>({tag:e.tagName,id:e.id,tipo:e.type,nome:e.name,placeholder:e.getAttribute("placeholder"),maximo:e.maxLength,valor:e.type==="password"?null:e.value,readonly:e.readOnly,desabilitado:e.disabled,classes_campo:e.closest("mat-form-field,.mat-form-field,.mat-mdc-form-field")?.className,classes_formulario:e.closest("form")?.className})')
 
+def vincular_minuta_salva(page,plano,url_origem):
+ prova=plano.get('confirmacao_deposito')
+ if not prova:return
+ if __package__:from . import motor as consulta
+ else:import motor as consulta
+ consulta.conferir_identidade(page,plano['processo'],plano['protocolo'])
+ u=urlsplit(page.url);v=urlsplit(url_origem)
+ if (prova.get('url')!=url_origem or prova.get('assinatura')!=plano.get('assinatura') or prova.get('processo')!=plano.get('processo') or prova.get('protocolo')!=plano.get('protocolo') or prova.get('agencia')!=AGENCIA_DEPOSITO or prova.get('modal_confirmado') is not True or u.scheme!=v.scheme or u.scheme!='https' or u.hostname!=v.hostname or u.hostname!='sisbajud.cnj.jus.br' or not re.fullmatch(r'/ordem-judicial/[^/]+/(?:desdobrar|detalhar)/?',u.path)):
+  raise erro('Confirmação do depósito não corresponde à minuta salva.')
+ prova.setdefault('url_deposito',url_origem);prova['url']=page.url
+
+
 def preencher(campos,cancelar,consulta):
  if not campos:raise erro('Campo Agência para depósito não localizado na janela.')
  if len(campos)!=1:raise erro('Mais de um campo de agência na janela; nenhum preenchimento realizado.')
@@ -166,14 +178,17 @@ def preparar_conta_judicial(page,plano,cancelar,etapa,antes_confirmar=lambda:Non
  if tipo_agencia:
   if not all(plano.get(k) for k in ('processo','protocolo','assinatura')):raise erro('Ordem não identificada para confirmar agência de depósito.')
   consulta.conferir_identidade(page,plano['processo'],plano['protocolo'])
-  protocolo=page.get_by_role('button',name='Protocolar',exact=True)
-  protocolo.wait_for(state='visible',timeout=20000)
-  protocolo=consulta.unico(protocolo,'Protocolar após depósito')
-  fim=time.monotonic()+10
-  while not protocolo.is_enabled():
+  # Confirmar pode salvar a minuta ou apenas registrar o depósito. Neste último
+  # caso Salvar permanece ativo e será acionado uma única vez pelo fluxo normal.
+  limite=time.monotonic()+10
+  while time.monotonic()<limite:
    consulta.conferir_parada(cancelar)
-   if time.monotonic()>=fim:raise erro('Protocolar não foi habilitado após confirmar a agência.')
+   ativos=[e for e in page.get_by_role('button',name='Protocolar',exact=True).all() if e.is_visible() and e.is_enabled()]
+   if len(ativos)==1:break
+   salvar=[e for e in page.get_by_role('button',name='Salvar',exact=True).all() if e.is_visible() and e.is_enabled()]
+   if time.monotonic()>=limite-5 and len(salvar)==1 and not consulta.carregando(page):break
    page.wait_for_timeout(100)
+  else:raise erro('Nem Salvar nem Protocolar ficou disponível após confirmar a agência.')
   plano['confirmacao_deposito']=dict(agencia=AGENCIA_DEPOSITO,processo=plano['processo'],protocolo=plano['protocolo'],assinatura=plano['assinatura'],url=page.url,modal_confirmado=True)
  conferir_conta_salva(page,plano)
  etapa('Agência para depósito confirmada: 1897' if tipo_agencia else 'Dados para depósito confirmados: 1897')

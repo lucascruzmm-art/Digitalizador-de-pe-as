@@ -199,11 +199,11 @@ def juiz_cabecalho(page):
   page.wait_for_timeout(100)
 
 
-def abrir_respostas(page,cancelar):
+def abrir_respostas(page,cancelar,incluir_nao_respostas=False):
  # Examina o conteúdo já presente, inclusive o de painéis recolhidos; cinza não é clicado.
  for _ in range(300):
   consulta.conferir_parada(cancelar)
-  estado=page.evaluate(r'''()=>{
+  estado=page.evaluate(r'''incluir=>{
    const painel='mat-expansion-panel,.mat-expansion-panel';
    const verde=linha=>{
  const limite=linha.closest('mat-expansion-panel,.mat-expansion-panel');
@@ -224,15 +224,15 @@ def abrir_respostas(page,cancelar):
    for(const h of document.querySelectorAll('mat-expansion-panel-header[aria-expanded="false"],.mat-expansion-panel-header[aria-expanded="false"]')){
     if(!h.getClientRects().length)continue;
     const p=h.closest(painel);if(!p)continue;
-    const id=p.id||h.getAttribute('aria-controls');
+    const id=p.id||h.getAttribute('aria-controls')||p.querySelector(':scope > .mat-expansion-panel-content[id],:scope > [role="region"][id]')?.id;
     const partes=[...p.querySelectorAll(painel)].filter(e=>e!==p);
     const linhas=[...p.querySelectorAll('tbody tr,mat-row,[role="row"]')].filter(e=>e.closest(painel)===p&&e.querySelector('td,mat-cell,[role="cell"]'));
-    const abrir=partes.length>0||(/Valor bloqueado/i.test(h.innerText))||(linhas.length&&verde(linhas.at(-1)));
+    const abrir=partes.length>0||(/Valor bloqueado/i.test(h.innerText))||(linhas.length&&(verde(linhas.at(-1))||(incluir&&/\(98\)\s*N[aã]o[\s-]*Resposta/i.test(linhas.at(-1).textContent))));
     if(abrir)return {abrir:id||'',sem_id:!id};
     if(!linhas.length)return {desconhecido:true};
    }
    return {};
-  }''')
+  }''',incluir_nao_respostas)
   if estado.get('desconhecido'):raise ConferenciaNecessaria('Painel recolhido sem resposta disponível para conferir a cor; abra-o manualmente e retome. Nenhum desbloqueio enviado.')
   if estado.get('sem_id'):raise ConferenciaNecessaria('Painel de respostas sem identidade estável.')
   if not estado.get('abrir'):return
@@ -244,8 +244,12 @@ def abrir_respostas(page,cancelar):
 
 
 def painel_por_id(page,ident):
- alvo=consulta.unico(page.locator('[id="'+ident.replace('"','\\"')+'"]'),'Painel da instituição')
- if alvo.evaluate('el=>el.matches("mat-expansion-panel,.mat-expansion-panel")'):return alvo
+ alvos=page.locator('[id="'+ident.replace('"','\\"')+'"]').all()
+ if len(alvos)!=1:raise ConferenciaNecessaria('Painel da instituição sem identidade única; nenhum clique realizado.')
+ # O ID pode pertencer ao corpo recolhido do Material. Resolve seu painel
+ # antes de exigir visibilidade; somente o cabeçalho/painel será clicado.
+ alvo=alvos[0]
+ if alvo.evaluate('el=>el.matches("mat-expansion-panel,.mat-expansion-panel")'):return consulta.unico(alvo,'Painel da instituição')
  pai=alvo.locator('xpath=ancestor::*[self::mat-expansion-panel or contains(concat(" ",normalize-space(@class)," ")," mat-expansion-panel ")][1]')
  return consulta.unico(pai,'Painel da instituição pelo conteúdo')
 
@@ -305,7 +309,7 @@ def contas_da_ordem(page):
   const p=t.closest('mat-expansion-panel,.mat-expansion-panel');if(!p)throw Error('Painel bancário não identificado');
   let header=Array.from(p.children).find(e=>e.matches('mat-expansion-panel-header,.mat-expansion-panel-header'));
   if(!header)throw Error('Cabeçalho bancário não identificado');
-  const id=p.id||header.getAttribute('aria-controls');if(!id)throw Error('Painel bancário sem identidade estável');
+  const id=p.id||header.getAttribute('aria-controls')||p.querySelector(':scope > .mat-expansion-panel-content[id],:scope > [role="region"][id]')?.id;if(!id)throw Error('Painel bancário sem identidade estável');
   let dono=p.parentElement;let executado='';
   while(dono){
    if(dono.matches('mat-expansion-panel,.mat-expansion-panel')){let eh=Array.from(dono.children).find(e=>e.matches('mat-expansion-panel-header,.mat-expansion-panel-header'));if(eh){executado=eh.innerText.trim();break;}}
@@ -331,6 +335,8 @@ def assinatura(plano):
  dados={k:plano[k] for k in ('processo','protocolo','juiz','bloqueado')}
  if plano.get('assinatura_juiz_normalizada'):dados['juiz']=chave_nome(plano['juiz'])
  if plano.get('operacao')=='transferencia':dados.update(operacao='transferencia',conta_judicial=plano['conta_judicial'],divida=plano['divida'])
+ if plano.get('operacao')=='cancelamento_nao_respostas':dados['operacao']='cancelamento_nao_respostas'
+ if plano.get('nao_respostas'):dados['nao_respostas']=[{k:c[k] for k in ('banco','executado')} for c in plano['nao_respostas']]
  dados['contas']=[{k:c[k] for k in ('banco','executado')} for c in plano['contas']]
  return hashlib.sha256(json.dumps(dados,ensure_ascii=False,sort_keys=True).encode()).hexdigest()
 
@@ -380,15 +386,22 @@ def criar_plano(page,processo,protocolo,cancelar,etapa=lambda t:None):
    abrir_respostas(page,cancelar)
    valores=consulta.aguardar_valores(page,cancelar,segundos=3)
   except Exception as exc:exc.valores_ordem=copy.deepcopy(valores);raise
+ if valores.get('divida') and Decimal(valores['bloqueado'])>Decimal(valores['divida']):return None,valores
+ if __package__:from . import nao_respostas
+ else:import nao_respostas
+ nao_respondidas=nao_respostas.listar(page)
  operacao=operacao_elegivel(valores)
+ if not operacao and nao_respondidas:operacao=nao_respostas.OPERACAO
  if not operacao:return None,valores
  try:
-  abrir_respostas(page,cancelar)
-  contas=contas_da_ordem(page)
+  abrir_respostas(page,cancelar,incluir_nao_respostas=True)
+  contas=contas_da_ordem(page) if operacao!=nao_respostas.OPERACAO else []
+  nao_respondidas=nao_respostas.listar(page)
   etapa('Contas verdes identificadas: '+str(len(contas)))
-  if not contas:raise ConferenciaNecessaria('Total positivo elegível, mas nenhuma conta verde selecionável foi identificada. Conferir a página; o robô não avançará como concluído.')
+  if not contas and operacao!=nao_respostas.OPERACAO:raise ConferenciaNecessaria('Total positivo elegível, mas nenhuma conta verde selecionável foi identificada. Conferir a página; o robô não avançará como concluído.')
   etapa('Identificar juiz da ordem com o cadastro local e OCR.')
   plano=dict(assinatura_juiz_normalizada=True,processo=processo,protocolo=protocolo,juiz=juiz_da_ordem(page,contas,cancelar,etapa),bloqueado=valores['bloqueado'],contas=contas,url=page.url)
+  if nao_respondidas:plano['nao_respostas']=nao_respondidas
   plano.update(operacao=operacao,divida=valores.get('divida',''),classificacao=valores['classificacao'])
   if operacao=='transferencia':plano['conta_judicial']='1897'
   plano['assinatura']=assinatura(plano)
@@ -422,7 +435,7 @@ def selecionar_desbloqueios(page,plano,cancelar,etapa=lambda t:None,diario=None)
  opcoes[0].click(timeout=10000)
  juiz.press('Tab')
  if chave_nome(juiz.input_value())!=chave_nome(plano['juiz']):raise ConferenciaNecessaria('Juiz não confirmado no campo.')
- etapa('Juiz selecionado. Preparando '+rotulo+' nas contas verdes.')
+ etapa('Juiz selecionado. Preparando cancelamento das não-respostas.' if plano.get('operacao')=='cancelamento_nao_respostas' else 'Juiz selecionado. Preparando '+rotulo+' nas contas verdes.')
  for conta in plano['contas']:
   consulta.conferir_parada(cancelar)
   etapa('Selecionar '+rotulo+' no campo Ação: '+conta['banco'])
@@ -439,16 +452,20 @@ def selecionar_desbloqueios(page,plano,cancelar,etapa=lambda t:None,diario=None)
   if not campo.count():campo=painel.get_by_placeholder(re.compile('^'+campo_rotulo,re.I))
   campo=consulta.unico(campo,campo_rotulo+' da conta')
   if not campo.evaluate('el=>el.value.trim().length>0'):raise ConferenciaNecessaria('Sisbajud não preencheu automaticamente o valor a desbloquear.')
+ if plano.get('nao_respostas'):
+  if __package__:from . import nao_respostas
+  else:import nao_respostas
+  nao_respostas.selecionar(page,plano,cancelar,etapa)
  # Só permite a ação escolhida nas instituições revisadas.
  for acao in page.locator(':is(mat-expansion-panel,.mat-expansion-panel) :is(mat-select,select,[role="combobox"],[role="listbox"],button[aria-haspopup="listbox"])').all():
   if not acao.is_visible():continue
   if acao.evaluate('e=>!!e.parentElement?.closest("mat-select,select,[role=combobox],[role=listbox],button[aria-haspopup=listbox]")'):continue
-  ident=acao.evaluate('el=>{const p=el.closest("mat-expansion-panel,.mat-expansion-panel");if(!p)return "";const h=Array.from(p.children).find(e=>e.matches("mat-expansion-panel-header,.mat-expansion-panel-header"));return p.id||h?.getAttribute("aria-controls")||""}')
+  ident=acao.evaluate('el=>{const p=el.closest("mat-expansion-panel,.mat-expansion-panel");if(!p)return "";const h=Array.from(p.children).find(e=>e.matches("mat-expansion-panel-header,.mat-expansion-panel-header"));return p.id||h?.getAttribute("aria-controls")||p.querySelector(":scope > .mat-expansion-panel-content[id],:scope > [role=region][id]")?.id||""}')
   nativo=acao.evaluate('el=>el.tagName.toLowerCase()')=='select'
   texto=acao.locator('option:checked').inner_text() if nativo else acao.inner_text()
   texto=normalizar(texto)
-  esperado=ident in {c['id'] for c in plano['contas']}
-  if esperado and texto!=normalizar(rotulo) or not esperado and texto not in ('','ACAO'):
+  esperado=normalizar(rotulo) if ident in {c['id'] for c in plano['contas']} else 'CANCELAR' if ident in {c['id'] for c in plano.get('nao_respostas',[])} else None
+  if esperado and texto!=esperado or not esperado and texto not in ('','ACAO'):
    raise ConferenciaNecessaria('Ação não revisada identificada; nenhuma ordem será enviada.')
 
  novo,_=criar_plano(page,plano['processo'],plano['protocolo'],cancelar)
@@ -469,11 +486,20 @@ def salvar_e_protocolar(page,plano,diario,cancelar,log=lambda t:None,encaminhar_
   diario.gravar(plano,'RASCUNHO_SALVO',url_rascunho=page.url)
   log('Depósito confirmado e Protocolar ativo; prosseguindo sem clicar Salvar novamente.')
   return protocolar_salvo(page,plano,diario,cancelar,log,encaminhar_aprovacao)
+ if plano.get('operacao')=='transferencia' and plano.get('confirmacao_deposito'):
+  if __package__:from .transferencia import conferir_conta_salva
+  else:from transferencia import conferir_conta_salva
+  conferir_conta_salva(page,plano)
+ url_antes_salvar=page.url
  diario.gravar(plano,'SALVAMENTO_SOLICITADO')
  consulta.unico(page.get_by_role('button',name='Salvar',exact=True),'Salvar desdobramento').click(timeout=10000)
  protocolo=page.get_by_role('button',name='Protocolar',exact=True)
  protocolo.wait_for(state='visible',timeout=20000)
  protocolo=consulta.unico(protocolo,'Protocolar desdobramento')
+ if plano.get('operacao')=='transferencia':
+  if __package__:from .transferencia import vincular_minuta_salva
+  else:from transferencia import vincular_minuta_salva
+  vincular_minuta_salva(page,plano,url_antes_salvar)
  diario.gravar(plano,'RASCUNHO_SALVO',url_rascunho=page.url)
  return protocolar_salvo(page,plano,diario,cancelar,log,encaminhar_aprovacao)
 
@@ -521,7 +547,7 @@ def validar_recibo(dados,processo,protocolo,operacao=None):
  reader=PdfReader(io.BytesIO(dados))
  if reader.is_encrypted or not reader.pages:raise ConferenciaNecessaria('Recibo vazio ou protegido.')
  texto=normalizar('\n'.join(p.extract_text() or '' for p in reader.pages))
- acao='TRANSFER' if operacao=='transferencia' else 'DESBLOQUE' if operacao=='desbloqueio' else None
+ acao='CANCEL' if operacao=='cancelamento_nao_respostas' else 'TRANSFER' if operacao=='transferencia' else 'DESBLOQUE' if operacao=='desbloqueio' else None
  if not any(t in texto for t in ('RECIBO','COMPROVANTE')) or (acao not in texto if acao else not any(t in texto for t in ('DESBLOQUE','TRANSFER'))):raise ConferenciaNecessaria('Título/ação do recibo não identificado; conferir o PDF preservado.')
  if normalizar(processo) not in texto or normalizar(protocolo) not in texto:raise ConferenciaNecessaria('Recibo não corresponde ao processo/protocolo.')
 
@@ -600,11 +626,17 @@ def etapa_aprovacao_visivel(page):
 
 
 def concluir_recibo(page,plano,ordem,destino,diario,cancelar,etapa,encaminhar_aprovacao,pendente):
- recibo=salvar_recibo(page,plano,destino,cancelar)
+ if __package__:from . import nao_respostas
+ else:import nao_respostas
+ admin=plano.get('operacao')==nao_respostas.OPERACAO
+ recibo=salvar_recibo(page,plano,nao_respostas.destino_recibo(destino) if admin else destino,cancelar)
  estado=('RECIBO_SALVO_PENDENTE_APROVACAO' if pendente else 'RECIBO_SALVO_APROVACAO_NAO_IDENTIFICADA') if encaminhar_aprovacao else 'RECIBO_SALVO'
  diario.gravar(plano,estado,recibo=recibo,encaminhar_aprovacao=bool(encaminhar_aprovacao),aprovacao_final_pendente=bool(pendente))
  ordem.update(pdf=recibo,operacao=plano.get('operacao','desbloqueio'),recibo_encaminhamento_confirmado=True,estado='AGUARDANDO' if encaminhar_aprovacao else 'CONCLUIDO',detalhe='Pendente de aprovação humana. '+('Etapa identificada no perfil atual.' if pendente else 'Etapa de aprovação não identificada neste perfil; recibo preservado.') if encaminhar_aprovacao else 'Recibo salvo e validado.')
- etapa(('Valor transferido | Recibo Salvo | Pendente de conferência' if plano.get('operacao')=='transferencia' else OBS_ENCAMINHADO)+' | '+plano['processo'])
+ if admin:
+  nao_respostas.aplicar_resultado(ordem,plano,recibo,destino)
+  diario.gravar(plano,estado,recibo=recibo)
+ etapa(('Não-respostas canceladas | Resultado Salvo' if admin else 'Valor transferido | Recibo Salvo | Pendente de conferência' if plano.get('operacao')=='transferencia' else OBS_ENCAMINHADO)+' | '+plano['processo'])
 
 
 def abrir_existente_na_lista(page,processo,ordem,cancelar):
@@ -636,7 +668,8 @@ def rascunho_ou_existente(page,entrada,processo,ordem,destino,diario,cancelar,et
   ordem.update(estado='AGUARDANDO',detalhe='Etapa anterior '+entrada['estado']+' sem recibo disponível; nenhum reenvio.');return
  if entrada:
   acao=entrada['plano'].get('operacao','desbloqueio')
-  if not opcoes()['transferir' if acao=='transferencia' else 'desbloquear']:
+  habilitada=(opcoes()['desbloquear'] or opcoes()['transferir']) if acao=='cancelamento_nao_respostas' else opcoes()['transferir' if acao=='transferencia' else 'desbloquear']
+  if not habilitada:
    ordem.update(estado='AGUARDANDO',detalhe='Função do rascunho não selecionada; nenhum reenvio.');return
  if not encaminhar_aprovacao:
   ordem.update(estado='AGUARDANDO',detalhe='Retomada automática exige encaminhamento para a aprovação humana final.');return
@@ -651,10 +684,10 @@ def rascunho_ou_existente(page,entrada,processo,ordem,destino,diario,cancelar,et
   preparar_ordem_aberta(page,processo,ordem,destino,diario,cancelar,etapa,None,exportar_resultado,True,plano=plano);return
  if len(protocolar)==1 and protocolar[0].is_enabled() and not salvar and entrada and entrada['estado']=='RASCUNHO_SALVO':
   plano=entrada['plano'];valores=valores_do_cabecalho(page,cancelar)
-  if plano.get('operacao')!='transferencia' and valores['classificacao']!='IRRISÓRIO':raise ConferenciaNecessaria('Total atual fora da faixa irrisória.')
+  if plano.get('operacao') not in ('transferencia','cancelamento_nao_respostas') and valores['classificacao']!='IRRISÓRIO':raise ConferenciaNecessaria('Total atual fora da faixa irrisória.')
   if Decimal(valores['bloqueado'])!=Decimal(plano['bloqueado']):raise ConferenciaNecessaria('Total atual não confirma o rascunho irrisório registrado.')
   if chave_nome(juiz_da_ordem(page,[],cancelar,etapa))!=chave_nome(plano['juiz']):raise ConferenciaNecessaria('Juiz atual difere do rascunho registrado.')
-  for conta in plano['contas']:
+  for conta in plano['contas']+plano.get('nao_respostas',[]):
    cabecalhos=[h for h in page.locator('mat-expansion-panel-header,.mat-expansion-panel-header').all() if h.is_visible() and normalizar(h.inner_text())==normalizar(conta['banco'])]
    if len(cabecalhos)!=1:raise ConferenciaNecessaria('Instituição do rascunho não localizada de forma única para conferir.')
    if cabecalhos[0].get_attribute('aria-expanded')=='false':consulta.clicar_estavel(page,cabecalhos[0],'Conferir instituição registrada',cancelar)
@@ -667,16 +700,18 @@ def rascunho_ou_existente(page,entrada,processo,ordem,destino,diario,cancelar,et
     }
     return textos;
    }''')
-   if any(('DESBLOQUE' if plano.get('operacao')=='transferencia' else 'TRANSFER') in normalizar(t) for t in operacoes):raise ConferenciaNecessaria('Rascunho contém operação de transferência; não será protocolado pelo desbloqueio de irrisórios.')
+   if conta in plano.get('nao_respostas',[]):
+    if not any('CANCEL' in normalizar(t) for t in operacoes):raise ConferenciaNecessaria('Rascunho não comprova Cancelar na instituição com Não-Resposta.')
+   elif any(('DESBLOQUE' if plano.get('operacao')=='transferencia' else 'TRANSFER') in normalizar(t) for t in operacoes):raise ConferenciaNecessaria('Rascunho contém operação de transferência; não será protocolado pelo desbloqueio de irrisórios.')
   if plano.get('operacao')=='transferencia':
    # Os painéis registrados já foram abertos acima; não presume a dívida de tabelas ocultas.
    valores=consulta.aguardar_valores(page,cancelar,segundos=3)
    if operacao_elegivel(valores)!='transferencia' or valores['divida']!=plano['divida']:raise ConferenciaNecessaria('Dívida/total atual não confirma transferência registrada.')
   texto=page.locator('body').evaluate('e=>{const c=e.cloneNode(true);c.querySelectorAll("script,style,input,textarea,select,mat-select,[role=option]").forEach(x=>x.remove());return c.textContent||""}')
-  if ('TRANSFER' if plano.get('operacao')=='transferencia' else 'DESBLOQUE') not in normalizar(texto):raise ConferenciaNecessaria('Resumo salvo não comprova operação de desbloqueio; conferir rascunho.')
-  for conta in plano['contas']:
+  if ('CANCEL' if plano.get('operacao')=='cancelamento_nao_respostas' else 'TRANSFER' if plano.get('operacao')=='transferencia' else 'DESBLOQUE') not in normalizar(texto):raise ConferenciaNecessaria('Resumo salvo não comprova as ações registradas; conferir rascunho.')
+  for conta in plano['contas']+plano.get('nao_respostas',[]):
    if normalizar(conta['banco']) not in normalizar(texto):raise ConferenciaNecessaria('Instituição do rascunho não confirmada na página atual.')
-  if not plano['contas']:raise ConferenciaNecessaria('Rascunho sem instituições registradas para conferir.')
+  if not (plano['contas'] or plano.get('nao_respostas')):raise ConferenciaNecessaria('Rascunho sem instituições registradas para conferir.')
   etapa('Protocolar ativo no rascunho existente; retomando sem clicar Salvar novamente.')
   pendente=protocolar_salvo(page,plano,diario,cancelar,etapa,True)
   ordem.update(classificacao=plano.get('classificacao','IRRISÓRIO'),bloqueado=plano['bloqueado'],divida=plano.get('divida',''),operacao=plano.get('operacao','desbloqueio'))
@@ -692,6 +727,9 @@ def preparar_ordem_aberta(page,processo,ordem,destino,diario,cancelar,etapa,revi
  if plano is None and (exportar_resultado or valores['classificacao']=='NEGATIVO' or valores.get('divida') and Decimal(valores['bloqueado'])>Decimal(valores['divida'])):
   ordem['pdf']=consulta.exportar_pdf(page,processo,ordem['protocolo'],destino,cancelar)
   ordem['pdf_resultado']=ordem['pdf']
+ if plano and plano.get('operacao')=='cancelamento_nao_respostas':
+  plano['pdf_resultado']=consulta.exportar_pdf(page,processo,ordem['protocolo'],destino,cancelar)
+  ordem.update(pdf_resultado=plano['pdf_resultado'],cancelamentos_sem_valor=True)
  if plano is None:
   if not ordem.get('pdf'):
    ordem.update(estado='AGUARDANDO',detalhe='Função não selecionada; resultado não exportado.');return
@@ -730,7 +768,7 @@ def _executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,canc
  if not lista:raise ValueError('Nenhum processo selecionado.')
  pasta=consulta.criar_pasta(Path(pasta_base));evento('pasta',str(pasta.resolve()));motivo='CONCLUIDO';pesquisados=0
  def etapa(t):evento('log',t);evento('fase',t)
- etapa('Motor de desdobramento 1.3.56 | Resultado, desbloqueio e transferência | Cadastro local de juízes | '+str(Path(__file__).resolve()))
+ etapa('Motor de desdobramento 1.3.57 | Resultado, desbloqueio e transferência | Cadastro local de juízes | '+str(Path(__file__).resolve()))
  def salvar():
   exportar_excel(pasta/'RESULTADO.xlsx',dados);salvar_estado(pasta/'estado_execucao.json',dados);evento('linhas',copy.deepcopy(dados))
  def atualizar(reg):
@@ -774,7 +812,13 @@ def _executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,canc
       if anterior:
        ordem.update(classificacao=anterior['plano'].get('classificacao','IRRISÓRIO'),bloqueado=anterior['plano']['bloqueado'],divida=anterior['plano'].get('divida',''),operacao=anterior['plano'].get('operacao','desbloqueio'))
        if anterior['estado'].startswith(('PROTOCOLADO','RECIBO_SALVO')) and anterior.get('url_recibo'):
-        ordem['pdf']=retomar_recibo(page,anterior,destino,diario,cancelar);ordem.update(recibo_recuperado=True,recibo_encaminhamento_confirmado=True,estado='AGUARDANDO' if anterior.get('encaminhar_aprovacao') else 'CONCLUIDO',detalhe='Recibo existente preservado; pendente de conferência humana. Nenhum novo protocolo.')
+        if __package__:from . import nao_respostas
+        else:import nao_respostas
+        admin=anterior['plano'].get('operacao')==nao_respostas.OPERACAO
+        ordem['pdf']=retomar_recibo(page,anterior,nao_respostas.destino_recibo(destino) if admin else destino,diario,cancelar);ordem.update(recibo_recuperado=True,recibo_encaminhamento_confirmado=True,estado='AGUARDANDO' if anterior.get('encaminhar_aprovacao') else 'CONCLUIDO',detalhe='Recibo existente preservado; pendente de conferência humana. Nenhum novo protocolo.')
+        if admin:
+         nao_respostas.aplicar_resultado(ordem,anterior['plano'],ordem['pdf'],destino)
+         diario.gravar(anterior['plano'],anterior['estado'],recibo=ordem['pdf_cancelamento'])
        else:
         abrir_registro(page,anterior,cancelar)
         rascunho_ou_existente(page,anterior,processo,ordem,destino,diario,cancelar,etapa,encaminhar_aprovacao,exportar_resultado)

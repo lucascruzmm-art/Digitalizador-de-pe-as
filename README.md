@@ -1,4 +1,26 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.56
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.57
+
+## Cancelar não-respostas — versão 1.3.57
+
+Com **Desbloqueio e/ou Transferência selecionados**, o robô escolhe **Cancelar** no campo Ação de cada instituição cuja resposta atual é **(98) Não-Resposta**. Abre os painéis correspondentes e percorre a página. Não escolhe Retirar nem usa o Cancelar da ordem inteira.
+
+- Irrisório: desbloqueia as contas verdes quando Desbloqueio está selecionado e cancela as não-respostas.
+- Parcial/integral sem excesso: transfere as contas verdes quando Transferência está selecionada e cancela as não-respostas.
+- Negativo, ou categoria cuja função financeira correspondente está desmarcada: cancela/protocola apenas as não-respostas, sem desbloquear/transferir valores. Preserva o PDF original na pasta da execução e salva o recibo administrativo em `recibos_cancelamento/`.
+- **Integral com excesso:** somente PDF do resultado; não escolhe Cancelar, Desbloquear nem Transferir.
+- **Somente Resultado:** continua apenas consultando e salvando o PDF, sem cancelar/protocolar. Esse limite foi confirmado pelo usuário.
+
+As ações são conferidas antes de salvar/protocolar. A identificação usa o resultado atual da instituição, não apenas a cor: não cancela uma resposta antiga 98 quando a linha mais recente já trouxe outra resposta. Mantém cinzas fora das ações. As não-respostas canceladas entram na assinatura e no histórico da mesma ordem.
+
+A agência continua **1897**, digitada pelo teclado. Se Confirmar depósito já liberar Protocolar, segue sem novo Salvar. Se a página mantiver Salvar habilitado após apenas registrar os dados, salva a minuta uma vez e depois protocola.
+
+Textos e cores permanecem os combinados. Cancelamentos sem operação de valor mantêm **Resultado Salvo**, **Resultado Salvo | Sem Desbloqueio** ou **Resultado Salvo | Sem Transferência**, conforme a classificação. Não usa Valor desbloqueado/transferido para um cancelamento administrativo. Aprovar Protocolo permanece reservado ao humano.
+
+**Para refazer a lista de testes:** com o robô parado e as ordens anteriores canceladas no site, exclua `HISTORICO_DESDOBRAMENTO.json` da pasta de resultados e use **Iniciar lote**. O histórico não é apagado automaticamente ao atualizar.
+
+53 cenários direcionados aprovados, com dados fictícios. Duas estruturas recebidas também foram inspecionadas localmente: cinco não-respostas identificadas na ordem que as continha. Nenhuma ação foi enviada à sessão real. A nova etapa aguarda validação do usuário no Sisbajud. Atualize a **pasta completa da 1.3.57**. Detalhes em [docs/VALIDACAO_1_3_57.md](docs/VALIDACAO_1_3_57.md).
+
+As seções seguintes registram as versões anteriores.
 
 ## Agência pelo teclado e histórico removível — versão 1.3.56
 

@@ -35,6 +35,9 @@ def pendencia_curta(ordem):
 
 def texto_ordem(o):
  if o.get('texto_resultado'):return o['texto_resultado']
+ if o.get('cancelamentos_sem_valor') and o.get('recibo_encaminhamento_confirmado') and o.get('pdf'):
+  c=categoria(o)
+  return 'Resultado Salvo' if c=='NEGATIVO' else 'Resultado Salvo | Sem Desbloqueio' if c=='IRRISÓRIO' else 'Resultado Salvo | Sem Transferência'
  if o.get('recibo_recuperado') and o.get('pdf'):return 'Recibo Salvo | Pendente de conferência'
  if o.get('recibo_encaminhamento_confirmado') and o.get('pdf'):
   verbo='transferido' if o.get('operacao')=='transferencia' else 'desbloqueado'

@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.56",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.57",
   "data": "2026-12-11",
-  "revisao": "agencia_teclado_e_historico_removivel_na_pasta_resultados",
-  "situacao": "1_3_56_aguardando_validacao_transferencia",
+  "revisao": "cancelar_nao_respostas_98_nos_modos_financeiros",
+  "situacao": "1_3_57_aguardando_validacao_nao_respostas",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -529,6 +529,21 @@
     "reteste_autorizado": "Usuário cancelou as ordens de desbloqueio para reutilizar a mesma planilha",
     "testes_distintos": 26,
     "estruturas_de_modal_inspecionadas": 2,
+    "validado_no_sisbajud_real": false
+  },
+  "aprovacao_parcial_1_3_56": {
+    "data": "2026-12-11",
+    "escopo": "Usuário confirmou digitação da agência; protocolo de transferência ainda bloqueado pelas não-respostas",
+    "transferencia_completa_validada": false
+  },
+  "nao_respostas_1_3_57": {
+    "resposta": "(98) Não-Resposta",
+    "acao": "Cancelar",
+    "somente_com_desbloqueio_ou_transferencia": true,
+    "cancelar_no_modo_somente_resultado": false,
+    "alterar_integrais_com_excesso": false,
+    "aprovacao_final_humana": true,
+    "testes_distintos": 53,
     "validado_no_sisbajud_real": false
   }
 }
