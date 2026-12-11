@@ -30,22 +30,29 @@
   "testes_disponiveis_unitarios_e_browser": 56,
   "ultima_verificacao_grafica": "0.1.4; classe da interface preservada por AST",
   "validacao_local_com_pdfs_reais": "rejeição por título reproduzida na 0.1.6; dois anexos aceitos na 0.1.7, protocolo divergente continua bloqueado",
-  "versao_integrada": "1.3.52",
+  "versao_integrada": "1.3.53",
   "integracao_validada_pelo_usuario": true,
   "aprovacao_usuario": "Versão aprovada!",
   "desbloqueio_irrisorios": {
-    "versao": "0.1.12",
+    "versao": "0.1.13",
     "disponivel_no_integrado": true,
     "validado_no_sisbajud_real": false,
     "revisao_humana_por_ordem": false,
     "criterio": "total do cabeçalho positivo e menor que 150 reais",
     "sem_soma_por_instituicao": true,
     "diario_persistente": true,
-    "correcao": "juiz da própria ordem sem cadastro prévio; opção oficial correspondente; preservar valor e classificação em ocorrências",
+    "correcao": "cadastro editável de juízes; textos curtos; classificação preservada; cor por maior resultado",
     "aprovacao_final_humana": true,
     "aprovar_protocolo_automaticamente": false,
     "observacao_sucesso": "Valor desbloqueado | Recibo Salvo | Pendente de conferência",
-    "lista_previa_obrigatoria": false,
+    "lista_previa_obrigatoria": true,
     "testes_distintos_1_3_52": 53
+  },
+  "transferencia": {
+    "disponivel_no_integrado": true,
+    "conta_judicial": "1897",
+    "parcial_e_integral_sem_excesso": true,
+    "aprovar_protocolo_automaticamente": false,
+    "validado_no_sisbajud_real": false
   }
 }

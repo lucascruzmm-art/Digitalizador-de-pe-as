@@ -1,4 +1,43 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.52
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.53
+
+## Desdobramento integrado — versão 1.3.53
+
+### Cadastro de juízes
+
+Em **Configurações**, ou no botão **Juízes** do desdobramento, adicione/exclua nomes completos e clique em **Salvar lista**. Os seis nomes informados pelo usuário são o cadastro inicial. A lista fica em `%LOCALAPPDATA%/RoboSisbajudDesdobramentoSemTransferencia/juizes.json`, fora da pasta do programa, e sobrevive às atualizações. Cancelar não altera a lista. Duplicatas por acento/espaçamento são rejeitadas; cadastro inválido não é sobrescrito automaticamente.
+
+O juiz precisa ser encontrado na própria ordem e corresponder a um nome cadastrado. Usa o texto do campo nos dados da ordem quando acessível, com OCR local como alternativa; exclui a identificação do protocolador. Seleciona a sugestão oficial correspondente no Sisbajud antes das ações bancárias. Sem correspondência única, registra pendência e segue o lote.
+
+### Funções
+
+- **Resultado:** consulta, classifica e salva o PDF do resultado, sem operação financeira. Preserva a consulta de múltiplos executados do motor aprovado.
+- **Desbloqueio:** total do cabeçalho positivo e abaixo de R$150. Seleciona Desbloquear valor em todas as contas verdes, ignora as cinzas, salva/protocola/confirma e salva o recibo. Com a operação selecionada, não exporta antes o resultado original.
+- **Transferência:** total a partir de R$150 e abaixo da dívida (parcial), ou exatamente igual à dívida (integral). Seleciona Transferir valor nas contas verdes e confirma a conta judicial **1897** antes do protocolo. Conta ausente/divergente, dívida não comprovada ou controles não reconhecidos geram pendência. Não seleciona a opção de transferir e desbloquear saldo remanescente.
+- **Integral com excesso:** total acima da dívida. Salva somente o resultado; não transfere. Negativos também sempre seguem apenas para PDF.
+
+Na combinação Resultado/Desbloqueio/Transferência, cada ordem segue o caminho aplicável. Somente as funções marcadas podem preparar operações. Ordens já encaminhadas podem ter o recibo recuperado sem reenvio. Aprovar Protocolo permanece reservado ao humano, em etapa posterior.
+
+### Textos e cores
+
+A coluna **Observação** preserva as classificações. A coluna **Resultado** usa:
+
+| Situação | Resultado |
+|---|---|
+| Negativo | Resultado Salvo |
+| Irrisório sem desbloqueio | Resultado Salvo \| Sem Desbloqueio |
+| Parcial/integral sem transferência | Resultado Salvo \| Sem Transferência |
+| Desbloqueio e recibo validado | Valor desbloqueado \| Recibo Salvo \| Pendente de conferência |
+| Transferência e recibo validado | Valor transferido \| Recibo Salvo \| Pendente de conferência |
+| Excesso | Valor excedente \| Resultado Salvo \| Pendente de conferência |
+| Recibo recuperado de ordem anterior | Recibo Salvo \| Pendente de conferência |
+
+Uma ordem não recebe contagem 0/1 ou 1/1. Duas ou mais recebem Concluído X/Y; encaminhamento com recibo validado conta como tarefa do robô concluída, mesmo aguardando conferência/aprovação humana. Estados no diário continuam preservando essa pendência. Detalhes completos ficam no histórico, diagnóstico local e aba Ordens; a tabela mostra pendências curtas sem afirmar salvamento não realizado.
+
+Fundos na Observação, tanto na tela quanto no Excel: **negativo vermelho; irrisório laranja; parcial amarelo; integral verde; excesso azul**. Para resultados combinados prevalece excesso > integral > parcial > irrisório > negativo. A cor continua ligada à classificação após desbloquear/transferir.
+
+O lote continua após ocorrências locais, recuperando a consulta. Parada do operador, sessão/navegador irrecuperável e diário inconsistente/não gravável interrompem a execução. Tentativas de envio com resposta incerta nunca são reenviadas automaticamente. Atualize a **pasta completa da 1.3.53**; nenhuma dependência nova.
+
+70 cenários distintos e uma verificação da interface Windows emulada, com dados fictícios. **Validação no Sisbajud real permanece pendente**, especialmente o formato da etapa da conta judicial. Não foi emitida ordem real. Consulte [docs/VALIDACAO_1_3_53.md](docs/VALIDACAO_1_3_53.md). As seções abaixo são histórico de versões anteriores; esta seção descreve o comportamento atual.
 
 ## Juiz da própria ordem, sem lista prévia (1.3.52)
 

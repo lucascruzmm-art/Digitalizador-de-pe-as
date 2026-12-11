@@ -37,7 +37,7 @@ class CoresRespostas(unittest.TestCase):
  def test_total_zero_ou_150_e_explicitado_sem_ocr(self):
   for total,categoria in (('0.00','NEGATIVO'),('150.00','')):
    eventos=[];valores=dict(classificacao=categoria,bloqueado=total,divida='',detalhe='')
-   with patch.object(d.consulta,'conferir_identidade'),patch.object(d,'valores_do_cabecalho',return_value=valores),patch.object(d,'juiz_da_ordem') as juiz:
+   with patch.object(d.consulta,'conferir_identidade'),patch.object(d,'valores_do_cabecalho',return_value=valores),patch.object(d,'juiz_da_ordem') as juiz,patch.object(d.consulta,'aguardar_valores',return_value=dict(valores,classificacao='PARCIAL',divida='1000.00')):
     plano,_=d.criar_plano(self.page,'PROCESSO FICTÍCIO','PROTOCOLO FICTÍCIO',lambda:False,eventos.append)
    self.assertIsNone(plano);juiz.assert_not_called();self.assertTrue(any(total in t for t in eventos))
 

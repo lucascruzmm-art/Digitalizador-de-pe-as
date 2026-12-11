@@ -53,12 +53,19 @@ def exportar_excel(caminho,registros):
     caminho=Path(caminho);wb=Workbook();ws=wb.active;ws.title='Resultado'
     ws.append(['Número do Processo','Observação','Resultado'])
     detalhe=wb.create_sheet('Ordens');detalhe.append(['Processo','Sequência','Protocolo','Situação','Bloqueado','Dívida','Classificação','Estado','Detalhes','PDF da ordem','Data protocolamento','Data inicial consulta','Data final consulta'])
+    try:from .apresentacao import cor_classificacao,categoria
+    except ImportError:from apresentacao import cor_classificacao,categoria
     linha=2
     for n,r in enumerate(registros,2):
         for c,v in enumerate((r['processo'],r.get('observacao',''),r['resultado']),1):_texto(ws,n,c,v)
+        cores=cor_classificacao(r.get('observacao',''))
+        if cores:
+            ws.cell(n,2).fill=PatternFill('solid',fgColor=cores[1][1:]);ws.cell(n,2).font=Font(color=cores[0][1:],bold=True)
         for seq,o in enumerate(r.get('ordens',[]),1):
-            valores=(r['processo'],seq,o['protocolo'],o['situacao'],o.get('bloqueado',''),o.get('divida',''),o.get('classificacao',''),o.get('estado',''),o.get('detalhe',''),o.get('pdf',''),o.get('data_protocolo',''),r.get('data_inicial',''),r.get('data_final',''))
+            valores=(r['processo'],seq,o['protocolo'],o['situacao'],o.get('bloqueado',''),o.get('divida',''),categoria(o),o.get('estado',''),o.get('detalhe',''),o.get('pdf',''),o.get('data_protocolo',''),r.get('data_inicial',''),r.get('data_final',''))
             for c,v in enumerate(valores,1):_texto(detalhe,linha,c,v)
+            cores=cor_classificacao(categoria(o))
+            if cores:detalhe.cell(linha,7).fill=PatternFill('solid',fgColor=cores[1][1:]);detalhe.cell(linha,7).font=Font(color=cores[0][1:],bold=True)
             linha+=1
     for folha in (ws,detalhe):
         folha.freeze_panes='A2';folha.auto_filter.ref=folha.dimensions

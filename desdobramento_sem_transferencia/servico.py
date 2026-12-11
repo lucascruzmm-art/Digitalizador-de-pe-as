@@ -13,9 +13,12 @@ def executar_sessao(endereco,identificador,registros,pasta_base,**kwargs):
     with sync_playwright() as p:
         browser=p.chromium.connect_over_cdp(endereco,timeout=15000)
         page=escolher_pagina(browser,identificador)
-        if kwargs.pop('desbloquear_irrisorios',False):
+        desbloquear=kwargs.pop('desbloquear_irrisorios',False)
+        transferir=kwargs.pop('transferir_valores',False)
+        integrada=kwargs.pop('rotina_integrada',False)
+        if desbloquear or transferir or integrada:
             if __package__:from .desbloqueio import executar_com_pagina as executar_desbloqueio
             else:from desbloqueio import executar_com_pagina as executar_desbloqueio
-            return executar_desbloqueio(page,registros,pasta_base,**kwargs)
+            return executar_desbloqueio(page,registros,pasta_base,desbloquear=desbloquear,transferir=transferir,**kwargs)
         return executar_com_pagina(page,registros,pasta_base,**kwargs)
     # Nunca fechar browser/context do usuário ao desconectar.

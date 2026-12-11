@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.52",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.53",
   "data": "2026-12-11",
-  "revisao": "juiz_da_propria_ordem_sem_lista_previa",
-  "situacao": "1_3_52_aguardando_validacao_real",
+  "revisao": "cadastro_juizes_transferencia_conta1897_textos_cores",
+  "situacao": "1_3_53_aguardando_validacao_real",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -10,8 +10,7 @@
   "selecao_observacao_validada_pelo_usuario": true,
   "opcoes_em_preparacao": [
     "Rotina Sisbajud: Minutar ordem",
-    "Encerrar pendência: Todas (oculta)",
-    "Desdobrar ordem: Transferência"
+    "Encerrar pendência: Todas (oculta)"
   ],
   "interface_aprovada_pelo_usuario": true,
   "peticoes_fluxo_beta7_validado_pelo_usuario": true,
@@ -467,6 +466,29 @@
     "compatibilidade_diario_anterior": true,
     "aprovar_protocolo_automaticamente": false,
     "testes_distintos": 53,
+    "validado_no_sisbajud_real": false
+  },
+  "desdobramento_1_3_53": {
+    "juizes": "cadastro local editável, com seis nomes iniciais fornecidos pelo usuário",
+    "lista_previa_obrigatoria_para_operacoes": true,
+    "transferencia_disponivel": true,
+    "conta_judicial": "1897",
+    "irrisorio": "total maior que zero e menor que 150",
+    "parcial": "total a partir de 150 e menor que a dívida",
+    "integral": "total exatamente igual à dívida",
+    "excesso": "total acima da dívida: somente PDF do resultado",
+    "textos_curtos": true,
+    "contagem_somente_multiplas_ordens": true,
+    "cores": {
+      "NEGATIVO": "vermelho",
+      "IRRISORIO": "laranja",
+      "PARCIAL": "amarelo",
+      "INTEGRAL": "verde",
+      "EXCESSO": "azul"
+    },
+    "aprovar_protocolo_automaticamente": false,
+    "testes_distintos": 70,
+    "interface_windows_emulada": true,
     "validado_no_sisbajud_real": false
   }
 }

@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 SUCESSOS = {'CONCLUIDO', 'SEM ORDENS'}
-CLASSIFICACOES = {'NEGATIVO','IRRISÓRIO','PARCIAL','INTEGRAL'}
+CLASSIFICACOES = {'NEGATIVO','IRRISÓRIO','PARCIAL','INTEGRAL','INTEGRAL COM EXCESSO'}
 
 
 def criar_aplicativo(base, api):
@@ -148,9 +148,53 @@ def criar_aplicativo(base, api):
                 if text == 'PDFs para juntada': self._des_pasta_label = widget
                 if text in ('Abrir tela do SAJ ao iniciar','Ignorar erros'):
                     self._des_sidebar.append((widget, widget.pack_info()))
+            self.des_juizes_botao=ttk.Button(toolbar,text='Juízes',command=self.des_editar_juizes)
+            self.des_juizes_botao.pack(side='left',padx=4)
+            self.botoes_navegacao['configuracoes'].configure(command=self.des_editar_juizes)
             self._des_pronto = True
             self.des_renderizar()
             self.root.after(100, self.des_poll)
+
+        def des_editar_juizes(self):
+            if self.executando or self.des_operando or self.rel_operando:
+                messages.showinfo('Configurações','Aguarde o término da execução para editar os juízes.',parent=self.root);return
+            from desdobramento_sem_transferencia.cadastro_juizes import carregar,salvar,validar
+            caminho=self.des_config_dir/'juizes.json'
+            try:nomes=carregar(caminho)
+            except (ValueError,OSError) as exc:
+                messages.showwarning('Cadastro de juízes',str(exc),parent=self.root);nomes=[]
+            janela=tk.Toplevel(self.root);janela.title('Configurações · Juízes do Sisbajud');janela.geometry('650x480');janela.transient(self.root)
+            quadro=ttk.Frame(janela,padding=16);quadro.pack(fill='both',expand=True)
+            ttk.Label(quadro,text='Juízes para identificação na ordem',style='Section.TLabel').pack(anchor='w')
+            ttk.Label(quadro,text='Adicione o nome completo. A lista fica salva neste computador.',wraplength=600).pack(anchor='w',pady=(5,10))
+            lista=tk.Listbox(quadro,selectmode='extended',height=11,font=('Segoe UI',10),exportselection=False)
+            lista.pack(fill='both',expand=True)
+            for nome in nomes:lista.insert('end',nome)
+            nome=tk.StringVar(master=janela)
+            entrada=ttk.Entry(quadro,textvariable=nome);entrada.pack(fill='x',pady=10)
+            botoes=ttk.Frame(quadro);botoes.pack(fill='x')
+            def adicionar(evento=None):
+                try:
+                    dados=validar(list(lista.get(0,'end'))+[nome.get()]);lista.delete(0,'end')
+                    for valor in dados:lista.insert('end',valor)
+                    nome.set('');entrada.focus_set()
+                except ValueError as exc:messages.showerror('Juízes',str(exc),parent=janela)
+            def excluir():
+                for i in reversed(lista.curselection()):lista.delete(i)
+            def gravar():
+                try:salvar(list(lista.get(0,'end')),caminho)
+                except (ValueError,OSError) as exc:messages.showerror('Juízes',str(exc),parent=janela);return
+                self.evento('log','Cadastro local de juízes salvo: '+str(lista.size())+' nomes.');janela.destroy()
+            entrada.bind('<Return>',adicionar)
+            ttk.Button(botoes,text='Adicionar',command=adicionar).pack(side='left')
+            ttk.Button(botoes,text='Excluir selecionados',command=excluir).pack(side='left',padx=6)
+            ttk.Button(botoes,text='Salvar lista',command=gravar).pack(side='right')
+            ttk.Button(botoes,text='Cancelar',command=janela.destroy).pack(side='right',padx=6)
+            ttk.Button(quadro,text='Calibração de imagens do SAJ',command=lambda:(janela.destroy(),self.calibrar_saj())).pack(anchor='w',pady=(12,0))
+            janela.grab_set();entrada.focus_set()
+
+        def calibrar_saj(self):
+            return super().calibrar()
 
         def des_backend(self):
             caminho=str(api['BASE'])
@@ -167,7 +211,8 @@ def criar_aplicativo(base, api):
             desejado=self.sisbajud_vars['desdobrar'].get()
             if desejado and not any(v.get() for v in self.desdobrar_opcoes_vars.values()):self.desdobrar_opcoes_vars['resultado'].set(True)
             desbloqueio=self.desdobrar_opcoes_vars['desbloqueio'].get()
-            self.des_titulo.configure(text='Desdobrar ordem · Desbloqueio de irrisórios' if desbloqueio else 'Desdobrar ordem · Resultado')
+            nomes={'resultado':'Resultado','transferencia':'Transferência','desbloqueio':'Desbloqueio'}
+            self.des_titulo.configure(text='Desdobrar ordem · '+' / '.join(nomes[k] for k,v in self.desdobrar_opcoes_vars.items() if v.get()))
             novas={k:v.get() for k,v in self.acoes_vars.items()}
             if self._des_modo and (any(novas.values()) or self.sisbajud_vars['relacionamento'].get()):desejado=False
             if desejado!=self._des_modo:
@@ -231,8 +276,6 @@ def criar_aplicativo(base, api):
 
         def validar_acoes_disponiveis(self):
             if self._des_pronto and self._des_modo:
-                if self.desdobrar_opcoes_vars['transferencia'].get():
-                    raise ValueError('Transferência está em preparação. Use Resultado e/ou Desbloqueio.')
                 if any(self.sisbajud_vars[k].get() for k in ('minutar','relacionamento')):
                     raise ValueError('Selecione somente Desdobrar ordem para executar esta rotina.')
                 return
@@ -278,7 +321,7 @@ def criar_aplicativo(base, api):
                 self.des_plano=[];self.des_falhas.clear();self.des_periodo_lote=None
                 self.des_metricas=api['MetricasExecucao']();self.metricas=self.des_metricas
                 self.des_renderizar();self.definir_executando(False)
-                self.estado.set('Planilha conferida. Informe o período, verifique a conexão e inicie o desdobramento sem transferência.')
+                self.estado.set('Planilha conferida. Informe o período, verifique a conexão e inicie o desdobramento.')
             except Exception as exc:messages.showerror('Desdobramento',str(exc),parent=self.root)
 
         def selecionar(self, variavel, diretorio):
@@ -335,10 +378,14 @@ def criar_aplicativo(base, api):
                 (self.des_config_dir/'preferencias.json').write_text(json.dumps(dict(pasta=str(pasta),porta=self.des_porta,data_inicial=periodo[0],data_final=periodo[1]),ensure_ascii=False),encoding='utf-8')
                 dados=copy.deepcopy(self.des_dados)
                 desbloquear=self.desdobrar_opcoes_vars['desbloqueio'].get()
-                extras=dict(desbloquear_irrisorios=True,encaminhar_aprovacao=True,exportar_resultado=self.desdobrar_opcoes_vars['resultado'].get()) if desbloquear else {}
+                transferir=self.desdobrar_opcoes_vars['transferencia'].get()
+                from desdobramento_sem_transferencia.cadastro_juizes import carregar
+                juizes=carregar(self.des_config_dir/'juizes.json') if desbloquear or transferir else []
+                if (desbloquear or transferir) and not juizes:raise ValueError('Cadastre pelo menos um juiz em Configurações.')
+                extras=dict(rotina_integrada=True,desbloquear_irrisorios=desbloquear,transferir_valores=transferir,juizes=juizes,encaminhar_aprovacao=True,exportar_resultado=self.desdobrar_opcoes_vars['resultado'].get())
             except Exception as exc:messages.showerror('Preparação',str(exc),parent=self.root);return
             self.parar.clear();self.retomando=bool(retomar);self.definir_executando(True);self.retomando=False
-            self.estado.set('Encaminhando irrisórios para aprovação final humana...' if desbloquear else 'Consultando e exportando ordens, sem transferência...')
+            self.estado.set('Executando as funções selecionadas do desdobramento...')
             def trabalho():
                 retorno=None
                 try:
@@ -434,9 +481,10 @@ def criar_aplicativo(base, api):
                     badge.bind('<Double-1>',self.des_detalhe)
                     self.des_badges[iid]=badge
                 badge=self.des_badges[iid]
-                cor,fundo=('#215aa7','#e2edff') if status in ('PARCIAL','INTEGRAL') else ('#237d42','#e0f3e5')
+                from desdobramento_sem_transferencia.apresentacao import cor_classificacao
+                cor,fundo=cor_classificacao(status)
                 bg='#dcecff' if iid in selecionados else '#f6f9ff' if 'alternada' in tree.item(iid,'tags') else '#ffffff'
-                bw,bh=min(250,w-8),24
+                bw,bh=max(20,w-4),max(20,h-4)
                 aparencia=(status,bg,bw,bh)
                 if getattr(badge,'_aparencia',None)!=aparencia:
                     badge.configure(width=bw,height=bh,bg=bg);badge.delete('all')
@@ -477,7 +525,7 @@ def criar_aplicativo(base, api):
 
         def des_detalhe(self,event=None):
             ids=set(self.des_tabela.selection())
-            texto='\n\n'.join(r['processo']+': '+r['resultado']+'\n'+'\n'.join(str(p) for p in r.get('pdfs',[])) for r in self.des_dados if str(r['linha']) in ids)
+            texto='\n\n'.join(r['processo']+': '+r['resultado']+'\n'+'\n'.join(o.get('protocolo','')+': '+o.get('detalhe','') for o in r.get('ordens',[]))+'\n'+'\n'.join(str(p) for p in r.get('pdfs',[])) for r in self.des_dados if str(r['linha']) in ids)
             if texto:messages.showinfo('Detalhamento das ordens',texto,parent=self.root)
 
         def excluir_selecionados(self):

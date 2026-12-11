@@ -48,7 +48,7 @@ class CapturaOCR(unittest.TestCase):
    ret=self.executar()
   self.assertEqual(ret['motivo'],'CONCLUIDO');self.assertEqual(self.planos[0]['juiz'],NOMES_TESTE[0]);self.assertTrue(leitor.called)
   self.assertEqual(self.contador('juiz_opcao'),1);self.assertEqual(self.contador('menu_material'),2);self.assertEqual(self.contador('confirmar'),1)
-  self.assertTrue((ret['pasta']/(f.P1+'.pdf')).exists());self.assertTrue(any('Juiz da própria ordem, sem cadastro prévio' in str(v) for t,v in self.eventos if t=='log'))
+  self.assertTrue((ret['pasta']/(f.P1+'.pdf')).exists());self.assertTrue(any('Cadastro local de juízes' in str(v) for t,v in self.eventos if t=='log'))
  def test_ocr_ambiguo_nao_seleciona_nem_protocola(self):
   o._CACHE.clear();self.site([f.item()])
   with patch('desdobrar_ordens.ocr_windows.ler_arvore_com_ocr_windows',return_value=[dict(text='Juiz Solicitante: '+NOMES_TESTE[0]+'\nOrdem sigilosa? Não\nJuiz Solicitante: '+NOMES_TESTE[1])]):ret=self.executar()

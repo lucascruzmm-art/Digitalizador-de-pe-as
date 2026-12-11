@@ -21,10 +21,12 @@ def identificar_juiz(linhas,nomes):
   if chave in permitidos:raise ValueError('Há nomes repetidos na lista de juízes.')
   permitidos[chave]=nome
  # Tolera espaços/quebras/acentos, inclusive palavras unidas pelo OCR; não troca letras.
- leitura=''.join(palavras(' '.join(l['text'] for l in linhas)))
+ texto=' '.join(l['text'] for l in linhas)
+ texto=re.sub(r'\(?\s*protocolad[oa]\s+por\b.*?(?:\)|$)',' ',texto,flags=re.I|re.S)
+ leitura=''.join(palavras(texto))
  achados={nome for chave,nome in permitidos.items() if chave in leitura}
  if len(achados)>1:raise NomeAmbiguo('A leitura contém '+str(len(achados))+' nomes cadastrados; nenhuma seleção automática.')
- if not achados:raise NomeNaoIdentificado('Nenhum dos seis nomes foi reconhecido integralmente; nenhuma seleção automática.')
+ if not achados:raise NomeNaoIdentificado('Nenhum nome cadastrado foi reconhecido integralmente; nenhuma seleção automática.')
  return achados.pop()
 
 
@@ -81,7 +83,7 @@ def extrair_nome_texto(texto):
 def nome_no_cabecalho(meta,nomes=None):
  if not meta:return None
  try:
-  if nomes is not None:return identificar_juiz([dict(text=meta['texto'])],nomes)
+  if nomes is not None:return identificar_juiz([dict(text=extrair_nome_texto(meta['texto']))],nomes)
   return extrair_nome_texto(meta['texto'])
  except NomeNaoIdentificado:return None
 

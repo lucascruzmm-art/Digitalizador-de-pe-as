@@ -162,3 +162,7 @@ Registra ocorrências locais e segue após recuperar a consulta. Reavalia comand
 ### Integrado 1.3.52
 
 A leitura do juiz não depende mais dos seis nomes cadastrados anteriormente. Usa o campo Juiz Solicitante da própria ordem e OCR local como alternativa, com seleção obrigatória de uma sugestão oficial correspondente no Sisbajud. Preserva acentos no nome e normaliza acentos/espaços/apóstrofos na comparação. Nomes de teste ficam exclusivamente em tests/nomes_teste.py, sem uso na execução. Falhas mantêm valor/classificação conhecidos na planilha e não interrompem todo o lote. Aprovar Protocolo permanece humano. Atualize a pasta completa; nenhuma dependência nova.
+
+### Integrado 1.3.53
+
+Cadastro editável de juízes em Configurações (seis nomes iniciais), transferência habilitada para parcial/integral sem excesso com conta judicial fixa 1897, textos curtos e cores por maior classificação. Excesso é azul e nunca é transferido automaticamente. Resultado da operação fica na coluna Resultado; Observação mantém as classificações. Conta judicial e sugestão do juiz precisam ser confirmadas no site. Recibo existente é recuperado sem repetir operação. Aprovação final humana preservada. Fluxo integrado usa servico.py com rotina_integrada=True; o motor avulso Resultado 0.1.7 permanece preservado. Nenhuma dependência nova.
