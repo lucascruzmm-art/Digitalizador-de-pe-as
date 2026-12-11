@@ -1,4 +1,12 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.46
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.47
+
+## Desbloqueio — campo Ação (1.3.47)
+
+Adapta a localização do campo **Ação** para controles Material com role listbox, mat-select sem rótulo acessível e select nativo. A busca permanece dentro do próprio painel da conta verde revisada. Se o rótulo Ação não estiver associado ao controle, aceita somente um host compatível no painel, sem duplicar elementos aninhados e sem escolher o primeiro por posição. Dois candidatos, controle rotulado para outra finalidade ou seleção em painel filho impedem o envio.
+
+A conferência final das ações inclui também controles Material legados sem nome acessível. A opção selecionada continua sendo exatamente **Desbloquear valor**, sem transferência. OCR, seis juízes, identificação do verde, total superior, revisão humana e diário/recibo permanecem como antes.
+
+**Atualização:** use a pasta completa. O histórico anterior confirmou total R$ 1,30 e falha em Ação antes de chegar ao OCR. Esta revisão trata o seletor do controle; ainda precisa de validação na página real. Detalhes: [docs/VALIDACAO_1_3_47.md](docs/VALIDACAO_1_3_47.md).
 
 ## Desbloqueio — detecção do verde e histórico (1.3.46)
 

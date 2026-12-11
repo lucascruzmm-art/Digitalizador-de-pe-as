@@ -209,11 +209,31 @@ def painel_por_id(page,ident):
 
 
 def campo_acao(painel):
- alvo=painel.get_by_role('combobox',name=re.compile(r'^A[cç][aã]o\s*$',re.I))
- if not alvo.count():
-  campos=painel.locator('mat-form-field').filter(has=painel.get_by_text(re.compile(r'^A[cç][aã]o\s*$',re.I)))
-  alvo=campos.locator('mat-select,select,[role="combobox"]')
- return consulta.unico(alvo,'Ação da conta bancária')
+ """Suporta Material antigo (listbox) e atual, dentro do painel verde revisado."""
+ host=painel.element_handle()
+ nome=re.compile(r'^A[cç][aã]o\s*:?\s*$',re.I)
+ estrategias=[painel.get_by_role('combobox',name=nome),painel.get_by_role('listbox',name=nome)]
+ campos=painel.locator('mat-form-field,.mat-form-field,.mat-mdc-form-field').filter(has=painel.get_by_text(nome))
+ estrategias.append(campos.locator('mat-select,select,[role="combobox"],[role="listbox"]'))
+ for alvo in estrategias:
+  visiveis=[el for el in alvo.all() if el.is_visible() and el.evaluate('(e,p)=>e.closest("mat-expansion-panel,.mat-expansion-panel")===p',host)]
+  if len(visiveis)>1:raise ConferenciaNecessaria('Mais de um campo Ação no painel da conta; nenhum clique realizado.')
+  if len(visiveis)==1:return visiveis[0]
+ # Aceita apenas um host de seleção no próprio painel, sem escolher pela posição.
+ seletores='mat-select,select,[role="combobox"],[role="listbox"],button[aria-haspopup="listbox"]'
+ candidatos=[]
+ for el in painel.locator(seletores).all():
+  if not el.is_visible():continue
+  pertence=el.evaluate(r'''(e,p)=>{
+   if(e.closest('mat-expansion-panel,.mat-expansion-panel')!==p)return false;
+   const pai=e.parentElement?.closest('mat-select,select,[role="combobox"],[role="listbox"],button[aria-haspopup="listbox"]');
+   if(pai&&p.contains(pai))return false;
+   const rotulo=(e.getAttribute('aria-label')||e.getAttribute('placeholder')||'').trim();
+   return !rotulo||/^A[cç][aã]o\s*:?$/i.test(rotulo);
+  }''',host)
+  if pertence:candidatos.append(el)
+ if len(candidatos)!=1:raise ConferenciaNecessaria('Ação da conta bancária: encontrados '+str(len(candidatos))+' controles compatíveis no painel verde. Nenhum clique realizado.')
+ return candidatos[0]
 
 
 def contas_da_ordem(page):
@@ -347,8 +367,9 @@ def selecionar_desbloqueios(page,plano,cancelar,etapa=lambda t:None):
   campo=consulta.unico(campo,'Valor a desbloquear da conta')
   if not campo.evaluate('el=>el.value.trim().length>0'):raise ConferenciaNecessaria('Sisbajud não preencheu automaticamente o valor a desbloquear.')
  # Não permite ações de transferência ou seleções fora das instituições revisadas.
- for acao in page.get_by_role('combobox',name=re.compile(r'^A[cç][aã]o\s*$',re.I)).all():
+ for acao in page.locator(':is(mat-expansion-panel,.mat-expansion-panel) :is(mat-select,select,[role="combobox"],[role="listbox"],button[aria-haspopup="listbox"])').all():
   if not acao.is_visible():continue
+  if acao.evaluate('e=>!!e.parentElement?.closest("mat-select,select,[role=combobox],[role=listbox],button[aria-haspopup=listbox]")'):continue
   ident=acao.evaluate('el=>{const p=el.closest("mat-expansion-panel,.mat-expansion-panel");if(!p)return "";const h=Array.from(p.children).find(e=>e.matches("mat-expansion-panel-header,.mat-expansion-panel-header"));return p.id||h?.getAttribute("aria-controls")||""}')
   nativo=acao.evaluate('el=>el.tagName.toLowerCase()')=='select'
   texto=acao.locator('option:checked').inner_text() if nativo else acao.inner_text()
@@ -450,7 +471,7 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
  if not lista:raise ValueError('Nenhum processo selecionado.')
  pasta=consulta.criar_pasta(Path(pasta_base));evento('pasta',str(pasta.resolve()));motivo='CONCLUIDO';pesquisados=0
  def etapa(t):evento('log',t);evento('fase',t)
- etapa('Motor de desbloqueio 1.3.46 | OCR local com seis juízes | '+str(Path(__file__).resolve()))
+ etapa('Motor de desbloqueio 1.3.47 | OCR local com seis juízes | '+str(Path(__file__).resolve()))
  def salvar():
   exportar_excel(pasta/'RESULTADO.xlsx',dados);salvar_estado(pasta/'estado_execucao.json',dados);evento('linhas',copy.deepcopy(dados))
  def atualizar(reg):

@@ -138,3 +138,7 @@ OCR local da imagem superior do desdobramento, com seis nomes pré-cadastrados e
 ### Integrado 1.3.46
 
 Detecção da cor verde exibida, com transparência e camadas de fundo. Total irrisório positivo sem conta detectada interrompe com diagnóstico; histórico informa total, classificação e contagem. OCR e ações financeiras preservados.
+
+### Integrado 1.3.47
+
+Campo Ação suporta Material listbox e host único sem nome acessível dentro da conta verde. Ambiguidade, finalidade diferente ou painel filho não permitem seleção.
