@@ -28,6 +28,7 @@ def pendencia_curta(ordem):
  if 'incert' in t or 'nenhum reenvio' in t:return 'Pendente | Conferir protocolo anterior'
  if 'juiz' in t or 'ocr' in t:return 'Pendente | Juiz não identificado'
  if 'recibo' in t or 'pdf' in t:return 'Pendente | Recibo não salvo' if ordem.get('recibo_encaminhamento_confirmado') or ordem.get('operacao') else 'Pendente | PDF não salvo'
+ if any(p in t for p in ('agência','agencia','depósito','deposito')):return 'Pendente | Depósito não confirmado'
  if 'conta judicial' in t:return 'Pendente | Conta judicial não confirmada'
  if ordem.get('estado')=='ERRO':return 'Pendente | Falha na execução'
  return 'Pendente | Conferir ordem'

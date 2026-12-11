@@ -374,7 +374,7 @@ def criar_plano(page,processo,protocolo,cancelar,etapa=lambda t:None):
   exc.valores_ordem=copy.deepcopy(valores);raise
 
 
-def selecionar_desbloqueios(page,plano,cancelar,etapa=lambda t:None):
+def selecionar_desbloqueios(page,plano,cancelar,etapa=lambda t:None,diario=None):
  transferencia=plano.get('operacao')=='transferencia'
  rotulo='Transferir valor' if transferencia else 'Desbloquear valor'
  campo_rotulo='Valor a transferir' if transferencia else 'Valor a desbloquear'
@@ -428,16 +428,24 @@ def selecionar_desbloqueios(page,plano,cancelar,etapa=lambda t:None):
   if esperado and texto!=normalizar(rotulo) or not esperado and texto not in ('','ACAO'):
    raise ConferenciaNecessaria('Ação não revisada identificada; nenhuma ordem será enviada.')
 
+ novo,_=criar_plano(page,plano['processo'],plano['protocolo'],cancelar)
+ if not novo or novo['assinatura']!=plano['assinatura']:raise ConferenciaNecessaria('Dados da ordem mudaram após a revisão. Revise novamente.')
  if transferencia:
   if __package__:from .transferencia import preparar_conta_judicial
   else:from transferencia import preparar_conta_judicial
-  preparar_conta_judicial(page,plano,cancelar,etapa)
- novo,_=criar_plano(page,plano['processo'],plano['protocolo'],cancelar)
- if not novo or novo['assinatura']!=plano['assinatura']:raise ConferenciaNecessaria('Dados da ordem mudaram após a revisão. Revise novamente.')
+  # Confirmar o depósito pode salvar a minuta no próprio Sisbajud.
+  preparar_conta_judicial(page,plano,cancelar,etapa,antes_confirmar=(lambda:diario.gravar(plano,'SALVAMENTO_SOLICITADO')) if diario else (lambda:None))
 
 
 def salvar_e_protocolar(page,plano,diario,cancelar,log=lambda t:None,encaminhar_aprovacao=False):
  consulta.conferir_parada(cancelar);consulta.conferir_identidade(page,plano['processo'],plano['protocolo'])
+ if plano.get('operacao')=='transferencia' and any(e.is_visible() for e in page.get_by_role('button',name='Protocolar',exact=True).all()):
+  if __package__:from .transferencia import conferir_conta_salva
+  else:from transferencia import conferir_conta_salva
+  conferir_conta_salva(page,plano)
+  diario.gravar(plano,'RASCUNHO_SALVO',url_rascunho=page.url)
+  log('Depósito confirmado e Protocolar ativo; prosseguindo sem clicar Salvar novamente.')
+  return protocolar_salvo(page,plano,diario,cancelar,log,encaminhar_aprovacao)
  diario.gravar(plano,'SALVAMENTO_SOLICITADO')
  consulta.unico(page.get_by_role('button',name='Salvar',exact=True),'Salvar desdobramento').click(timeout=10000)
  protocolo=page.get_by_role('button',name='Protocolar',exact=True)
@@ -620,10 +628,7 @@ def rascunho_ou_existente(page,entrada,processo,ordem,destino,diario,cancelar,et
   preparar_ordem_aberta(page,processo,ordem,destino,diario,cancelar,etapa,None,exportar_resultado,True,plano=plano);return
  if len(protocolar)==1 and protocolar[0].is_enabled() and not salvar and entrada and entrada['estado']=='RASCUNHO_SALVO':
   plano=entrada['plano'];valores=valores_do_cabecalho(page,cancelar)
-  if plano.get('operacao')=='transferencia':
-   valores=consulta.aguardar_valores(page,cancelar,segundos=3)
-   if operacao_elegivel(valores)!='transferencia' or valores['divida']!=plano['divida']:raise ConferenciaNecessaria('Dívida/total atual não confirma transferência registrada.')
-  elif valores['classificacao']!='IRRISÓRIO':raise ConferenciaNecessaria('Total atual fora da faixa irrisória.')
+  if plano.get('operacao')!='transferencia' and valores['classificacao']!='IRRISÓRIO':raise ConferenciaNecessaria('Total atual fora da faixa irrisória.')
   if Decimal(valores['bloqueado'])!=Decimal(plano['bloqueado']):raise ConferenciaNecessaria('Total atual não confirma o rascunho irrisório registrado.')
   if chave_nome(juiz_da_ordem(page,[],cancelar,etapa))!=chave_nome(plano['juiz']):raise ConferenciaNecessaria('Juiz atual difere do rascunho registrado.')
   for conta in plano['contas']:
@@ -640,6 +645,10 @@ def rascunho_ou_existente(page,entrada,processo,ordem,destino,diario,cancelar,et
     return textos;
    }''')
    if any(('DESBLOQUE' if plano.get('operacao')=='transferencia' else 'TRANSFER') in normalizar(t) for t in operacoes):raise ConferenciaNecessaria('Rascunho contém operação de transferência; não será protocolado pelo desbloqueio de irrisórios.')
+  if plano.get('operacao')=='transferencia':
+   # Os painéis registrados já foram abertos acima; não presume a dívida de tabelas ocultas.
+   valores=consulta.aguardar_valores(page,cancelar,segundos=3)
+   if operacao_elegivel(valores)!='transferencia' or valores['divida']!=plano['divida']:raise ConferenciaNecessaria('Dívida/total atual não confirma transferência registrada.')
   texto=page.locator('body').evaluate('e=>{const c=e.cloneNode(true);c.querySelectorAll("script,style,input,textarea,select,mat-select,[role=option]").forEach(x=>x.remove());return c.textContent||""}')
   if ('TRANSFER' if plano.get('operacao')=='transferencia' else 'DESBLOQUE') not in normalizar(texto):raise ConferenciaNecessaria('Resumo salvo não comprova operação de desbloqueio; conferir rascunho.')
   for conta in plano['contas']:
@@ -674,7 +683,7 @@ def preparar_ordem_aberta(page,processo,ordem,destino,diario,cancelar,etapa,revi
  if not novo or novo['assinatura']!=plano['assinatura'] or salvar.is_enabled() or page.get_by_role('button',name='Protocolar',exact=True).count():raise ConferenciaNecessaria('Dados/alterações mudaram antes da preparação; conferir ordem.')
  diario.gravar(plano,'PREPARACAO_VALIDADA' if encaminhar_aprovacao else 'REVISAO_APROVADA',encaminhar_aprovacao=bool(encaminhar_aprovacao))
  ordem['operacao']=plano.get('operacao','desbloqueio')
- selecionar_desbloqueios(page,plano,cancelar,etapa)
+ selecionar_desbloqueios(page,plano,cancelar,etapa,diario=diario)
  pendente=salvar_e_protocolar(page,plano,diario,cancelar,etapa,encaminhar_aprovacao=encaminhar_aprovacao)
  ordem.update(estado='PROTOCOLADO',detalhe='Encaminhamento confirmado; salvando recibo.')
  concluir_recibo(page,plano,ordem,destino,diario,cancelar,etapa,encaminhar_aprovacao,pendente)
@@ -698,7 +707,7 @@ def _executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,canc
  if not lista:raise ValueError('Nenhum processo selecionado.')
  pasta=consulta.criar_pasta(Path(pasta_base));evento('pasta',str(pasta.resolve()));motivo='CONCLUIDO';pesquisados=0
  def etapa(t):evento('log',t);evento('fase',t)
- etapa('Motor de desdobramento 1.3.54 | Resultado, desbloqueio e transferência | Cadastro local de juízes | '+str(Path(__file__).resolve()))
+ etapa('Motor de desdobramento 1.3.55 | Resultado, desbloqueio e transferência | Cadastro local de juízes | '+str(Path(__file__).resolve()))
  def salvar():
   exportar_excel(pasta/'RESULTADO.xlsx',dados);salvar_estado(pasta/'estado_execucao.json',dados);evento('linhas',copy.deepcopy(dados))
  def atualizar(reg):

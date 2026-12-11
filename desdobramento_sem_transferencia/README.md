@@ -170,3 +170,7 @@ Cadastro editável de juízes em Configurações (seis nomes iniciais), transfer
 ### Integrado 1.3.54
 
 Corrige o sufixo protocolizado por usado no cabeçalho real, preservando protocolado por. A leitura nativa volta a extrair apenas o juiz e a conferir com o cadastro. OCR analisa cada recorte separadamente e, se necessário, repete na faixa superior. Cinco estruturas reais recebidas reproduzidas em página local e 20 testes direcionados aprovados. Cadastro, diário e operações financeiras preservados.
+
+### Integrado 1.3.55
+
+Desbloqueios da 1.3.54 aprovados pelo usuário. Transferência agora reconhece a janela Dados para Depósito Judicial (Transferência), preenche Agência para depósito com 1897, confirma dentro dela e aguarda Protocolar ativo. Não repete Salvar após a confirmação já ter salvo a minuta. Mantém diário antes de confirmar e não repete respostas incertas. Número 1897 é agência; a chave interna anterior do plano permanece compatível com os registros existentes.

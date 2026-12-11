@@ -1,4 +1,18 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.54
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.55
+
+## Agência para depósito nas transferências — versão 1.3.55
+
+O desbloqueio da 1.3.54 foi aprovado pelo usuário. Esta revisão ajusta a transferência à janela apresentada pelo Sisbajud: **Dados para Depósito Judicial (Transferência)**. O número **1897** é a **Agência para depósito**. O robô preenche esse campo e clica no **Confirmar da própria janela**, aguardando sua habilitação pelo site.
+
+A agência se aplica a todas as transferências da minuta, conforme a janela nativa. Os demais dados já preenchidos pelo site permanecem como estão. Após a confirmação, aguarda a janela fechar e o botão **Protocolar** ficar ativo. Quando a confirmação já salvou a minuta, segue diretamente para Protocolar, sem novo clique em Salvar. Depois: Confirmar protocolo → Gerar Recibo → salvar e validar PDF com o número do processo.
+
+O resultado continua: **Valor transferido | Recibo Salvo | Pendente de conferência**. Aprovar Protocolo permanece reservado à etapa humana posterior. Excesso continua somente resultado e não abre a janela de depósito.
+
+A confirmação do depósito é registrada antes do clique e vinculada à ordem no diário; resposta incerta não é repetida. A retomada do rascunho confere processo/protocolo, assinatura, instituições e valores, usando a confirmação anterior da agência quando a página seguinte não a exibe. Resumo/campo com valor divergente impede continuar.
+
+Cadastro de juízes, correção de protocolizado por, desbloqueios, cores, textos e pastas foram preservados. Atualize a **pasta completa da 1.3.55**; sua lista e diário permanecem nos mesmos locais. Foram aprovados 39 cenários direcionados com páginas fictícias. A etapa de transferência ainda aguarda validação do usuário no Sisbajud real. Detalhes em [docs/VALIDACAO_1_3_55.md](docs/VALIDACAO_1_3_55.md).
+
+As seções seguintes registram as versões anteriores. Referências anteriores a conta judicial 1897 correspondem ao campo de agência identificado nesta revisão.
 
 ## Correção da leitura do juiz — versão 1.3.54
 

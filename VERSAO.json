@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.54",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.55",
   "data": "2026-12-11",
-  "revisao": "juiz_protocolizado_por_e_recortes_ocr_independentes",
-  "situacao": "1_3_54_aguardando_validacao_real",
+  "revisao": "agencia_deposito1897_confirmar_protocolar_sem_salvar_duplicado",
+  "situacao": "1_3_55_aguardando_validacao_transferencia",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -501,5 +501,21 @@
     "testes_direcionados": 20,
     "cadastro_e_diario_preservados": true,
     "operacao_em_sessao_real_validada": false
+  },
+  "aprovacao_desbloqueio_1_3_54": {
+    "data": "2026-12-11",
+    "confirmacao_usuario": "Versão aprovada até aqui. Os desbloqueios funcionando perfeitamento.",
+    "escopo": "Identificação de juízes e desbloqueio de irrisórios no fluxo testado; etapa de depósito das transferências ainda em ajuste"
+  },
+  "transferencia_1_3_55": {
+    "campo": "Agência para depósito",
+    "agencia": "1897",
+    "janela": "Dados para Depósito Judicial (Transferência)",
+    "confirmar_antes_protocolar": true,
+    "nao_repetir_salvar_quando_protocolar_ativo": true,
+    "registro_antes_confirmar_deposito": true,
+    "testes_distintos": 39,
+    "validado_no_sisbajud_real": false,
+    "aprovar_protocolo_automaticamente": false
   }
 }
