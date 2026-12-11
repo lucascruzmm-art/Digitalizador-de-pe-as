@@ -166,3 +166,7 @@ A leitura do juiz não depende mais dos seis nomes cadastrados anteriormente. Us
 ### Integrado 1.3.53
 
 Cadastro editável de juízes em Configurações (seis nomes iniciais), transferência habilitada para parcial/integral sem excesso com conta judicial fixa 1897, textos curtos e cores por maior classificação. Excesso é azul e nunca é transferido automaticamente. Resultado da operação fica na coluna Resultado; Observação mantém as classificações. Conta judicial e sugestão do juiz precisam ser confirmadas no site. Recibo existente é recuperado sem repetir operação. Aprovação final humana preservada. Fluxo integrado usa servico.py com rotina_integrada=True; o motor avulso Resultado 0.1.7 permanece preservado. Nenhuma dependência nova.
+
+### Integrado 1.3.54
+
+Corrige o sufixo protocolizado por usado no cabeçalho real, preservando protocolado por. A leitura nativa volta a extrair apenas o juiz e a conferir com o cadastro. OCR analisa cada recorte separadamente e, se necessário, repete na faixa superior. Cinco estruturas reais recebidas reproduzidas em página local e 20 testes direcionados aprovados. Cadastro, diário e operações financeiras preservados.

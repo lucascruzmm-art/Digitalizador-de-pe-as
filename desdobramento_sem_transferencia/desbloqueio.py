@@ -86,7 +86,7 @@ class Diario:
 
 
 def extrair_juiz(texto):
- nome=re.split(r'\(?\s*protocolad[oa]\s+por\b',texto,flags=re.I)[0].strip(' \n\t:()')
+ nome=re.split(r'\(?\s*protocol(?:ad[oa]|izad[oa])\s+por\b',texto,flags=re.I)[0].strip(' \n\t:()')
  nome=re.split(r'\n\s*(?:Ordem sigilosa|Tribunal|Vara\s*/\s*Ju[ií]zo|Tipo\s*/\s*Natureza|N[uú]mero do|Data\s*/\s*hora|Protocolo de bloqueio|Repeti[cç][aã]o programada)\s*[:?]',nome,flags=re.I)[0]
  nome=' '.join(nome.split());partes=nome.split()
  if len(partes)<2 or len(nome)>180 or any(not re.fullmatch(r"[^\W\d_]+(?:[-'’][^\W\d_]+)*\.?",parte,re.UNICODE) for parte in partes):
@@ -698,7 +698,7 @@ def _executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,canc
  if not lista:raise ValueError('Nenhum processo selecionado.')
  pasta=consulta.criar_pasta(Path(pasta_base));evento('pasta',str(pasta.resolve()));motivo='CONCLUIDO';pesquisados=0
  def etapa(t):evento('log',t);evento('fase',t)
- etapa('Motor de desdobramento 1.3.53 | Resultado, desbloqueio e transferência | Cadastro local de juízes | '+str(Path(__file__).resolve()))
+ etapa('Motor de desdobramento 1.3.54 | Resultado, desbloqueio e transferência | Cadastro local de juízes | '+str(Path(__file__).resolve()))
  def salvar():
   exportar_excel(pasta/'RESULTADO.xlsx',dados);salvar_estado(pasta/'estado_execucao.json',dados);evento('linhas',copy.deepcopy(dados))
  def atualizar(reg):

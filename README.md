@@ -1,4 +1,18 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.53
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.54
+
+## Correção da leitura do juiz — versão 1.3.54
+
+O cadastro estava correto. O Sisbajud exibia o nome seguido de **(protocolizado por ...)**; o filtro anterior removia apenas **(protocolado por ...)**. Isso fazia o leitor rejeitar o nome correto no texto da ordem e recorrer ao OCR, cuja leitura estava incompleta nos diagnósticos enviados.
+
+O filtro agora aceita as duas grafias, inclusive protocolizada/protocolada, remove a identificação do servidor e confirma o nome com o cadastro local. Acentos, espaços e NBSP continuam normalizados. Não troca letras para adivinhar um juiz.
+
+O OCR permanece como alternativa. Recortes sobrepostos são reconhecidos separadamente para impedir que a limpeza de um recorte apague o nome do seguinte. Se o recorte do cartão não resolver, tenta também a faixa superior de 600 pixels usada na leitura anterior. Nomes conflitantes continuam gerando pendência.
+
+Foram reproduzidas localmente **cinco estruturas HTML enviadas pelo usuário**: a versão anterior rejeitava o nome nas cinco; a correção identificou os três juízes presentes, nas cinco páginas, sem chamar o OCR. Nenhum documento de processo ou diagnóstico privado foi incluído no repositório. **20 testes direcionados aprovados**, incluindo fluxo sintético de desbloqueio e transferência com o formato protocolizado por.
+
+Atualize a **pasta completa da 1.3.54**. A lista de juízes salva em Configurações e o diário de ordens anteriores permanecem nos mesmos locais. Transferência, desbloqueio, cores e textos continuam como na 1.3.53. A reprodução local não emitiu ordens nem acessou a sessão real do Sisbajud. Detalhes em [docs/VALIDACAO_1_3_54.md](docs/VALIDACAO_1_3_54.md).
+
+As seções seguintes registram as versões anteriores.
 
 ## Desdobramento integrado — versão 1.3.53
 

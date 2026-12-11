@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.53",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.54",
   "data": "2026-12-11",
-  "revisao": "cadastro_juizes_transferencia_conta1897_textos_cores",
-  "situacao": "1_3_53_aguardando_validacao_real",
+  "revisao": "juiz_protocolizado_por_e_recortes_ocr_independentes",
+  "situacao": "1_3_54_aguardando_validacao_real",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -490,5 +490,16 @@
     "testes_distintos": 70,
     "interface_windows_emulada": true,
     "validado_no_sisbajud_real": false
+  },
+  "juiz_1_3_54": {
+    "causa_reproduzida": "Sisbajud usa protocolizado por; filtro anterior aceitava apenas protocolado por",
+    "aceitar_protocolado_e_protocolizado": true,
+    "ocr_por_recorte_independente": true,
+    "fallback_faixa_superior": true,
+    "estruturas_recebidas_reproduzidas": 5,
+    "estruturas_com_nome_identificado": 5,
+    "testes_direcionados": 20,
+    "cadastro_e_diario_preservados": true,
+    "operacao_em_sessao_real_validada": false
   }
 }

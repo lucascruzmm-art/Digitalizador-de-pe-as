@@ -1,4 +1,4 @@
-"""Nome da própria ordem, sem cadastro prévio; OCR local como alternativa."""
+"""Identificação na própria ordem com cadastro local e OCR como alternativa."""
 import hashlib,io,re,unicodedata
 from PIL import Image,ImageDraw
 
@@ -22,7 +22,7 @@ def identificar_juiz(linhas,nomes):
   permitidos[chave]=nome
  # Tolera espaços/quebras/acentos, inclusive palavras unidas pelo OCR; não troca letras.
  texto=' '.join(l['text'] for l in linhas)
- texto=re.sub(r'\(?\s*protocolad[oa]\s+por\b.*?(?:\)|$)',' ',texto,flags=re.I|re.S)
+ texto=re.sub(r'\(?\s*protocol(?:ad[oa]|izad[oa])\s+por\b.*?(?:\)|$)',' ',texto,flags=re.I|re.S)
  leitura=''.join(palavras(texto))
  achados={nome for chave,nome in permitidos.items() if chave in leitura}
  if len(achados)>1:raise NomeAmbiguo('A leitura contém '+str(len(achados))+' nomes cadastrados; nenhuma seleção automática.')
@@ -53,7 +53,7 @@ def nome_exato(texto):return ' '.join(unicodedata.normalize('NFC',str(texto)).sp
 
 
 def validar_nome(texto):
- texto=re.split(r'\(?\s*protocolad[oa]\s+por\b',str(texto),maxsplit=1,flags=re.I)[0]
+ texto=re.split(r'\(?\s*protocol(?:ad[oa]|izad[oa])\s+por\b',str(texto),maxsplit=1,flags=re.I)[0]
  texto=re.sub(r"\s*(['’])\s*",r'\1',texto)
  nome=' '.join(texto.strip(' \n\t:()').split());tokens=nome.split()
  if len(tokens)<2 or len(nome)>180 or any(not re.fullmatch(r"[^\W\d_]+(?:[-'’][^\W\d_]+)*\.?",t,re.UNICODE) for t in tokens):raise NomeNaoIdentificado('O campo Juiz Solicitante não contém um nome completo legível.')
@@ -118,6 +118,15 @@ def extrair_nome_ocr(linhas):
  return unico_nome(candidatos)
 
 
+def identificar_trechos_ocr(trechos,nomes=None):
+ # Cada captura tem sua própria ordem de leitura. Não concatenar recortes sobrepostos.
+ encontrados=[]
+ for trecho in trechos:
+  try:encontrados.append(identificar_juiz(trecho,nomes) if nomes is not None else extrair_nome_ocr(trecho))
+  except NomeNaoIdentificado:continue
+ return unico_nome(encontrados)
+
+
 def ler_juiz_ocr(page,nomes=None,cancelar=lambda:False,leitor=None,relatar=lambda t:None):
  if page.locator('input[type="password"]:visible').count():raise RuntimeError('Feche a janela de senha antes de ler o juiz por OCR.')
  def verificar():
@@ -132,13 +141,14 @@ def ler_juiz_ocr(page,nomes=None,cancelar=lambda:False,leitor=None,relatar=lambd
   page.evaluate('()=>window.scrollTo(0,0)');page.wait_for_timeout(150)
   verificar();meta=metadados_cabecalho(page);nativo=nome_no_cabecalho(meta,nomes)
   if nativo:
-   relatar('Juiz lido no campo da própria ordem: '+nativo+' | Sem cadastro prévio');return nativo
+   relatar('Juiz lido no campo da própria ordem: '+nativo+(' | Conferido no cadastro local' if nomes is not None else ' | Texto nativo'));return nativo
   captura=page.screenshot(animations='disabled')
   controles=page.locator('input,textarea,select,[role="listbox"]').evaluate_all('els=>els.filter(e=>e.getClientRects().length).map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}})')
   with Image.open(io.BytesIO(captura)) as original:
    imagem=original.convert('RGB');d=ImageDraw.Draw(imagem)
    viewport=page.evaluate('()=>({w:innerWidth,h:innerHeight})');sx=original.width/viewport['w'];sy=original.height/viewport['h']
    for r in controles:d.rectangle((r['x']*sx,r['y']*sy,(r['x']+r['w'])*sx,(r['y']+r['h'])*sy),fill='white')
+   faixa_superior=imagem.crop((0,0,imagem.width,min(imagem.height,600)))
    if meta:
     caixa=(max(0,int(meta['x']*sx)),max(0,int(meta['y']*sy)),min(imagem.width,int((meta['x']+meta['w'])*sx)),min(imagem.height,int((meta['y']+meta['h'])*sy)))
     imagem=imagem.crop(caixa)
@@ -156,14 +166,22 @@ def ler_juiz_ocr(page,nomes=None,cancelar=lambda:False,leitor=None,relatar=lambd
     verificar();falha_motor=str(exc)
    verificar();visual=None;falha_nome=None
    try:
-    if nomes is not None:visual=identificar_juiz(linhas,nomes)
-    else:
-     candidatos=[]
-     for trecho in trechos:
-      try:candidatos.append(extrair_nome_ocr(trecho))
-      except NomeNaoIdentificado:pass
-     visual=unico_nome(candidatos)
-   except (NomeNaoIdentificado,NomeAmbiguo) as exc:falha_nome=str(exc)
+    visual=identificar_trechos_ocr(trechos,nomes)
+   except (NomeNaoIdentificado,NomeAmbiguo) as exc:
+    falha_nome=str(exc)
+    if isinstance(exc,NomeAmbiguo):raise
+   if not visual and meta and not falha_motor and faixa_superior.tobytes()!=imagem.tobytes():
+    relatar('Nome não localizado no recorte; repetindo OCR na faixa superior, como na leitura anterior.')
+    largos=min(faixa_superior.width,900);xs=list(range(0,max(1,faixa_superior.width-largos+1),600))
+    if faixa_superior.width-largos not in xs:xs.append(faixa_superior.width-largos)
+    adicionais=[]
+    try:
+     for x in xs:
+      verificar();trecho=leitor(faixa_superior.crop((x,0,x+largos,faixa_superior.height)),verificar);adicionais.append(trecho);linhas+=trecho
+     visual=identificar_trechos_ocr(adicionais,nomes)
+    except NomeNaoIdentificado as exc:falha_nome=str(exc)
+    except NomeAmbiguo:raise
+    except RuntimeError as exc:verificar();falha_motor=str(exc)
    if visual and nativo and visual!=nativo:
     erro=RuntimeError('Imagem e texto do cabeçalho indicam juízes diferentes; conferir a ordem.')
    elif visual or nativo:
@@ -173,7 +191,7 @@ def ler_juiz_ocr(page,nomes=None,cancelar=lambda:False,leitor=None,relatar=lambd
      if len(_CACHE)>=8:_CACHE.clear()
      _CACHE[chave]=(nome,fonte)
     return nome
-   else:erro=RuntimeError(falha_nome or falha_motor or 'Juiz não identificado.')
+   else:erro=RuntimeError(falha_motor or falha_nome or 'Juiz não identificado.')
    erro.detalhes_ocr=dict(cabecalho_localizado=bool(meta),linhas=linhas,falha_motor=falha_motor,falha_identificacao=falha_nome)
    raise erro
 
