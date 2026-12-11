@@ -158,3 +158,7 @@ RASCUNHO_SALVO fica pendente e não impede outras ordens/processos. O registro �
 ### Integrado 1.3.51
 
 Registra ocorrências locais e segue após recuperar a consulta. Reavalia comandos e dados de rascunhos; não repete tentativas de confirmação incertas. Depois do PDF validado: Valor desbloqueado | Recibo Salvo | Pendente de conferência. Aprovar Protocolo permanece humano.
+
+### Integrado 1.3.52
+
+A leitura do juiz não depende mais dos seis nomes cadastrados anteriormente. Usa o campo Juiz Solicitante da própria ordem e OCR local como alternativa, com seleção obrigatória de uma sugestão oficial correspondente no Sisbajud. Preserva acentos no nome e normaliza acentos/espaços/apóstrofos na comparação. Nomes de teste ficam exclusivamente em tests/nomes_teste.py, sem uso na execução. Falhas mantêm valor/classificação conhecidos na planilha e não interrompem todo o lote. Aprovar Protocolo permanece humano. Atualize a pasta completa; nenhuma dependência nova.

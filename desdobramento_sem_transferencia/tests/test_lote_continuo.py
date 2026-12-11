@@ -7,6 +7,7 @@ import test_aprovacao_pendente as q
 import test_desbloqueio as f
 import desbloqueio as d
 import ocr_juiz as o
+from nomes_teste import NOMES_TESTE
 from test_fluxo_playwright import P2
 from navegador import URL_ORDENS
 
@@ -30,11 +31,11 @@ class LoteContinuo(unittest.TestCase):
   p=patch.object(f,'JS',f.JS+EXTRA);p.start();self.addCleanup(p.stop);q.AprovacaoPendente.site(self,ordens)
  def executar(self,processos=None,**kwargs):
   self.eventos=[];o._CACHE.clear()
-  with patch('desdobrar_ordens.ocr_windows.ler_arvore_com_ocr_windows',return_value=[dict(text=o.JUIZES[0])]):
+  with patch('desdobrar_ordens.ocr_windows.ler_arvore_com_ocr_windows',return_value=[dict(text='Juiz Solicitante: '+NOMES_TESTE[0])]):
    return d.executar_com_pagina(self.page,[f.registro(p,i+2) for i,p in enumerate(processos or [f.P1])],self.base/'saidas',periodo=f.PERIODO,estado_base=self.base/'diario',encaminhar_aprovacao=True,evento=lambda t,v:self.eventos.append((t,copy.deepcopy(v))),**kwargs)
  def semear(self,ordem,estado='RASCUNHO_SALVO'):
   self.page.goto(URL_ORDENS+'/'+ordem['protocolo']+'/desdobrar');d.abrir_respostas(self.page,lambda:False)
-  plano=dict(processo=ordem['processo'],protocolo=ordem['protocolo'],juiz=o.JUIZES[0],bloqueado='1.30',contas=d.contas_da_ordem(self.page),url=self.page.url);plano['assinatura']=d.assinatura(plano)
+  plano=dict(processo=ordem['processo'],protocolo=ordem['protocolo'],juiz=NOMES_TESTE[0],bloqueado='1.30',contas=d.contas_da_ordem(self.page),url=self.page.url);plano['assinatura']=d.assinatura(plano)
   (self.base/'diario').mkdir(exist_ok=True);d.Diario(self.base/'diario'/'ordens.json').gravar(plano,estado,encaminhar_aprovacao=True,url_rascunho=self.page.url)
   self.page.goto(URL_ORDENS);return plano
  def ultima_linha(self,processo=f.P1):return next(r for r in [v for t,v in self.eventos if t=='linhas'][-1] if r['processo']==processo)
@@ -104,5 +105,10 @@ class LoteContinuo(unittest.TestCase):
   ordem=f.item(autocomplete=True,aprovacao_pendente=True);self.site([ordem]);self.semear(ordem);ordem.update(rascunho_servidor=True,rascunho_transferencia=True)
   ret=self.executar();self.assertEqual(ret['motivo'],'FINALIZADO COM ERROS');self.assertEqual(self.contador('confirmar'),0);self.assertEqual(self.contador('salvar'),0)
   self.assertIn('transferência',self.ultima_linha()['resultado'])
+
+ def test_preparacao_sem_salvamento_revalida_campos_ativos(self):
+  ordem=f.item(autocomplete=True,aprovacao_pendente=True);self.site([ordem]);self.semear(ordem,'PREPARACAO_VALIDADA')
+  ret=self.executar();self.assertEqual(ret['motivo'],'FINALIZADO COM PENDENCIAS');self.assertEqual(self.contador('salvar'),1);self.assertEqual(self.contador('confirmar'),1)
+  self.assertEqual(self.ultima_linha()['observacao'],d.OBS_ENCAMINHADO)
 
 if __name__=='__main__':unittest.main(verbosity=2)

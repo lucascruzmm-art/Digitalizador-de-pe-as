@@ -7,6 +7,7 @@ import test_aprovacao_pendente as q
 import test_desbloqueio as f
 import desbloqueio as d
 import ocr_juiz as o
+from nomes_teste import NOMES_TESTE
 from test_fluxo_playwright import P2
 
 class RascunhoContinuar(unittest.TestCase):
@@ -14,12 +15,12 @@ class RascunhoContinuar(unittest.TestCase):
  setUp=q.AprovacaoPendente.setUp;tearDown=q.AprovacaoPendente.tearDown
  site=q.AprovacaoPendente.site;contador=q.AprovacaoPendente.contador
  def semear(self,ordem):
-  plano=dict(processo=ordem['processo'],protocolo=ordem['protocolo'],juiz=o.JUIZES[0],bloqueado='1.30',contas=[],url=self.page.url);plano['assinatura']=d.assinatura(plano)
+  plano=dict(processo=ordem['processo'],protocolo=ordem['protocolo'],juiz=NOMES_TESTE[0],bloqueado='1.30',contas=[],url=self.page.url);plano['assinatura']=d.assinatura(plano)
   pasta=self.base/'diario';pasta.mkdir(exist_ok=True);d.Diario(pasta/'ordens.json').gravar(plano,'RASCUNHO_SALVO',encaminhar_aprovacao=True)
   self.chave=ordem['processo']+'|'+ordem['protocolo'];self.anterior=json.loads((pasta/'ordens.json').read_text())[self.chave]
  def executar(self,processos):
   self.eventos=[];o._CACHE.clear()
-  with patch('desdobrar_ordens.ocr_windows.ler_arvore_com_ocr_windows',return_value=[dict(text=o.JUIZES[0])]):
+  with patch('desdobrar_ordens.ocr_windows.ler_arvore_com_ocr_windows',return_value=[dict(text='Juiz Solicitante: '+NOMES_TESTE[0])]):
    return d.executar_com_pagina(self.page,[f.registro(p,i+2) for i,p in enumerate(processos)],self.base/'saidas',periodo=f.PERIODO,estado_base=self.base/'diario',encaminhar_aprovacao=True,evento=lambda t,v:self.eventos.append((t,copy.deepcopy(v))))
  def verificar_preservado(self):
   atual=json.loads((self.base/'diario'/'ordens.json').read_text())[self.chave];self.assertEqual(atual,self.anterior)

@@ -19,7 +19,7 @@ def recibo(processo,protocolo,titulo='RECIBO DE PROTOCOLO DE DESBLOQUEIO DE VALO
 
 JS=r'''
 function sugerirJuiz(campo){
- if(!selecionada.autocomplete)return;
+ if(selecionada.autocomplete===false)return;
  setTimeout(()=>{document.querySelector('#sugestoes')?.remove();const lista=document.createElement('div');lista.id='sugestoes';lista.setAttribute('role','listbox');const o=document.createElement('div');o.setAttribute('role','option');o.innerText='MARIA HELENA EXEMPLO';o.onclick=()=>{campo.value=o.innerText;campo.dataset.confirmado='sim';metrica('juiz_opcao');lista.remove();validarSalvar()};lista.appendChild(o);document.body.appendChild(lista)},150);
 }
 
@@ -77,11 +77,11 @@ class Desbloqueio(unittest.TestCase):
   self.assertEqual(self.planos[0]['juiz'],'MARIA HELENA EXEMPLO');self.assertEqual(self.contador('salvar'),1);self.assertEqual(self.contador('confirmar'),1);self.assertEqual(self.contador('exportar'),0)
   arquivo=ret['pasta']/(P1+'.pdf');self.assertEqual(arquivo.read_bytes(),base64.b64decode(o['recibo']));self.assertEqual(len(self.ctx.pages),1)
   self.assertEqual(self.page.evaluate("sessionStorage.getItem('juiz_lido')"),'MARIA HELENA EXEMPLO')
-  self.assertEqual(self.contador('juiz_enter'),1);self.assertEqual(self.contador('abrir_3'),0);self.assertEqual(self.contador('abrir_1'),1)
+  self.assertEqual(self.contador('juiz_opcao'),1);self.assertEqual(self.contador('abrir_3'),0);self.assertEqual(self.contador('abrir_1'),1)
  def test_uma_conta_verde_e_demais_sem_bloqueio(self):
   self.site([item(bancos=[dict(nome='BANCO SEM SALDO A',verde=False),dict(nome='BANCO VERDE',valor='1,30'),dict(nome='BANCO SEM SALDO B',verde=False)])]);ret=self.executar()
   self.assertEqual(ret['motivo'],'CONCLUIDO');self.assertEqual(len(self.planos[0]['contas']),1)
-  self.assertEqual(self.contador('juiz_enter'),1);self.assertEqual(self.contador('salvar'),1);self.assertEqual(self.contador('confirmar'),1)
+  self.assertEqual(self.contador('juiz_opcao'),1);self.assertEqual(self.contador('salvar'),1);self.assertEqual(self.contador('confirmar'),1)
   self.assertEqual(self.contador('exportar'),0);self.assertTrue((ret['pasta']/(P1+'.pdf')).exists())
  def test_juiz_selecionado_na_sugestao_do_sisbajud(self):
   self.site([item(autocomplete=True)]);ret=self.executar()

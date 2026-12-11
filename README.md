@@ -1,4 +1,16 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.51
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.52
+
+## Juiz da própria ordem, sem lista prévia (1.3.52)
+
+Não é necessário cadastrar nem atualizar uma lista de juízes. O robô lê o nome completo no campo **Juiz Solicitante** dos dados da própria ordem. Quando o texto não está acessível, tenta OCR local do mesmo campo. Exclui a identificação entre parênteses de quem protocolou; não usa o nome do operador.
+
+Antes de preparar as contas, escreve o nome e seleciona a sugestão oficial correspondente no Sisbajud. A comparação admite acentos, espaços e apóstrofos, incluindo MARCO ANTÔNIO/MARCO ANTONIO. Não substitui letras para adivinhar um nome. Se a leitura ou a sugestão não for inequívoca, registra a ocorrência e segue o lote após recuperar a consulta.
+
+O valor e a classificação já lidos continuam registrados na planilha mesmo quando a leitura do juiz falha. A retomada de uma preparação ainda sem salvamento pode revalidar os campos ativos. Diários anteriores continuam compatíveis; confirmações de resultado incerto não são repetidas.
+
+O critério permanece o total do cabeçalho positivo e menor que R$150, com desbloqueio das contas verdes. Após encaminhar e salvar/validar o recibo: **Valor desbloqueado | Recibo Salvo | Pendente de conferência**. **Aprovar Protocolo permanece uma ação humana.**
+
+**Atualização:** use a pasta completa da 1.3.52. Nenhuma dependência nova. 53 cenários distintos aprovados em simulação; validação no Sisbajud real ainda pendente. Detalhes em [docs/VALIDACAO_1_3_52.md](docs/VALIDACAO_1_3_52.md). As seções abaixo documentam versões anteriores; esta seção descreve o comportamento atual da leitura do juiz.
 
 ## Desbloqueio — lote contínuo e conferência (1.3.51)
 

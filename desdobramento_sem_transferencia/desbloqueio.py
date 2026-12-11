@@ -10,10 +10,12 @@ from pypdf import PdfReader
 if __package__:
  from . import motor as consulta
  from .regras import dinheiro,normalizar,periodo_valido
+ from .ocr_juiz import chave_nome,nome_exato
  from .planilhas import exportar_excel,salvar_estado
 else:
  import motor as consulta
  from regras import dinheiro,normalizar,periodo_valido
+ from ocr_juiz import chave_nome,nome_exato
  from planilhas import exportar_excel,salvar_estado
 
 class ConferenciaNecessaria(RuntimeError):pass
@@ -290,8 +292,14 @@ def contas_da_ordem(page):
 def assinatura(plano):
  # IDs Angular podem mudar ao navegar; o consentimento corresponde às partes, contas e valores.
  dados={k:plano[k] for k in ('processo','protocolo','juiz','bloqueado')}
+ if plano.get('assinatura_juiz_normalizada'):dados['juiz']=chave_nome(plano['juiz'])
  dados['contas']=[{k:c[k] for k in ('banco','executado')} for c in plano['contas']]
  return hashlib.sha256(json.dumps(dados,ensure_ascii=False,sort_keys=True).encode()).hexdigest()
+
+
+def planos_equivalentes(a,b):
+ a=copy.deepcopy(a);b=copy.deepcopy(b);a['assinatura_juiz_normalizada']=True;b['assinatura_juiz_normalizada']=True
+ return assinatura(a)==assinatura(b)
 
 
 def valores_do_cabecalho(page,cancelar):
@@ -314,12 +322,13 @@ def valores_do_cabecalho(page,cancelar):
  raise ConferenciaNecessaria('O total do cabeçalho não foi identificado e estabilizado; nada será desbloqueado.')
 
 
-def juiz_da_ordem(page,contas,cancelar=lambda:False):
- """Lê visualmente o nome e aceita apenas um dos seis juízes configurados."""
+def juiz_da_ordem(page,contas,cancelar=lambda:False,etapa=lambda t:None):
+ """Lê o nome completo da própria ordem, sem cadastro local de juízes."""
  if __package__:from .ocr_juiz import ler_juiz_ocr
  else:from ocr_juiz import ler_juiz_ocr
- try:return ler_juiz_ocr(page,cancelar=cancelar)
- except RuntimeError as exc:raise ConferenciaNecessaria('Leitura OCR do juiz: '+str(exc)) from exc
+ try:return ler_juiz_ocr(page,cancelar=cancelar,relatar=etapa)
+ except RuntimeError as exc:
+  erro=ConferenciaNecessaria('Leitura OCR do juiz: '+str(exc));erro.detalhes_ocr=getattr(exc,'detalhes_ocr',None);raise erro from exc
 
 
 def criar_plano(page,processo,protocolo,cancelar,etapa=lambda t:None):
@@ -327,14 +336,17 @@ def criar_plano(page,processo,protocolo,cancelar,etapa=lambda t:None):
  valores=valores_do_cabecalho(page,cancelar)
  etapa('Total do cabeçalho: R$ '+valores['bloqueado']+' | Classificação: '+(valores['classificacao'] or 'NÃO IRRISÓRIO'))
  if valores['classificacao']!='IRRISÓRIO':return None,valores
- abrir_respostas(page,cancelar)
- contas=contas_da_ordem(page)
- etapa('Contas verdes identificadas: '+str(len(contas)))
- if not contas:raise ConferenciaNecessaria('Total irrisório positivo, mas nenhuma conta verde selecionável foi identificada. Conferir a página; o robô não avançará como concluído.')
- etapa('Ler juiz por OCR local (seis nomes cadastrados).')
- plano=dict(processo=processo,protocolo=protocolo,juiz=juiz_da_ordem(page,contas,cancelar),bloqueado=valores['bloqueado'],contas=contas,url=page.url)
- plano['assinatura']=assinatura(plano)
- return plano,valores
+ try:
+  abrir_respostas(page,cancelar)
+  contas=contas_da_ordem(page)
+  etapa('Contas verdes identificadas: '+str(len(contas)))
+  if not contas:raise ConferenciaNecessaria('Total irrisório positivo, mas nenhuma conta verde selecionável foi identificada. Conferir a página; o robô não avançará como concluído.')
+  etapa('Ler Juiz Solicitante da ordem, sem cadastro prévio (OCR como alternativa).')
+  plano=dict(assinatura_juiz_normalizada=True,processo=processo,protocolo=protocolo,juiz=juiz_da_ordem(page,contas,cancelar,etapa),bloqueado=valores['bloqueado'],contas=contas,url=page.url)
+  plano['assinatura']=assinatura(plano)
+  return plano,valores
+ except Exception as exc:
+  exc.valores_ordem=copy.deepcopy(valores);raise
 
 
 def selecionar_desbloqueios(page,plano,cancelar,etapa=lambda t:None):
@@ -345,13 +357,20 @@ def selecionar_desbloqueios(page,plano,cancelar,etapa=lambda t:None):
  # Confirma o nome no campo como no fluxo manual; Salvar continua sendo um clique separado.
  juiz.fill(plano['juiz'])
  # Autocomplete do Sisbajud: selecionar o nome exato quando a opção aparecer.
- opcoes=page.get_by_role('option',name=plano['juiz'],exact=True)
- try:opcoes.first.wait_for(state='visible',timeout=3000)
- except PlaywrightTimeout:pass
- if opcoes.count() and opcoes.first.is_visible():consulta.unico(opcoes,'Sugestão do juiz').click(timeout=10000)
- else:juiz.press('Enter')
+ limite=time.monotonic()+3;opcoes=[]
+ while time.monotonic()<limite:
+  consulta.conferir_parada(cancelar)
+  opcoes=[e for e in page.get_by_role('option').all() if e.is_visible() and chave_nome(e.inner_text())==chave_nome(plano['juiz'])]
+  if opcoes:
+   exatas=[e for e in opcoes if nome_exato(e.inner_text())==nome_exato(plano['juiz'])]
+   if exatas:opcoes=exatas
+   break
+  page.wait_for_timeout(100)
+ if len(opcoes)>1:raise ConferenciaNecessaria('Mais de uma sugestão corresponde ao nome do juiz; conferir antes de selecionar.')
+ if not opcoes:raise ConferenciaNecessaria('Sisbajud não apresentou sugestão única com o nome completo lido na ordem; registrar para conferência.')
+ opcoes[0].click(timeout=10000)
  juiz.press('Tab')
- if ' '.join(juiz.input_value().split())!=plano['juiz']:raise ConferenciaNecessaria('Juiz não confirmado no campo.')
+ if chave_nome(juiz.input_value())!=chave_nome(plano['juiz']):raise ConferenciaNecessaria('Juiz não confirmado no campo.')
  etapa('Juiz selecionado. Preparando desbloqueio das contas verdes.')
  for conta in plano['contas']:
   consulta.conferir_parada(cancelar)
@@ -544,7 +563,7 @@ def rascunho_ou_existente(page,entrada,processo,ordem,destino,diario,cancelar,et
   pendente=etapa_aprovacao_visivel(page)
   diario.gravar(plano,'PROTOCOLADO_PENDENTE_APROVACAO' if pendente else 'PROTOCOLADO_APROVACAO_NAO_IDENTIFICADA',url_recibo=page.url,encaminhar_aprovacao=True,aprovacao_final_pendente=pendente)
   concluir_recibo(page,plano,ordem,destino,diario,cancelar,etapa,True,pendente);return
- if entrada and entrada['estado']!='RASCUNHO_SALVO':
+ if entrada and entrada['estado'] not in ('RASCUNHO_SALVO','PREPARACAO_VALIDADA','REVISAO_APROVADA'):
   ordem.update(estado='AGUARDANDO',detalhe='Etapa anterior '+entrada['estado']+' sem recibo disponível; nenhum reenvio.');return
  if not encaminhar_aprovacao:
   ordem.update(estado='AGUARDANDO',detalhe='Retomada automática exige encaminhamento para a aprovação humana final.');return
@@ -553,13 +572,13 @@ def rascunho_ou_existente(page,entrada,processo,ordem,destino,diario,cancelar,et
  if len(salvar)==1 and not salvar[0].is_enabled() and not protocolar:
   plano,valores=criar_plano(page,processo,ordem['protocolo'],cancelar,etapa);ordem.update(valores)
   if plano is None:ordem.update(estado='CONCLUIDO',detalhe='Total atual fora da faixa irrisória; nenhum desbloqueio realizado.');return
-  if entrada and plano['assinatura']!=entrada['plano']['assinatura']:raise ConferenciaNecessaria('Dados atuais do rascunho divergem do registro anterior; conferir antes de prosseguir.')
+  if entrada and not planos_equivalentes(plano,entrada['plano']):raise ConferenciaNecessaria('Dados atuais do rascunho divergem do registro anterior; conferir antes de prosseguir.')
   etapa('Campos de desbloqueio ativos e dados revalidados; retomando a mesma ordem.')
   preparar_ordem_aberta(page,processo,ordem,destino,diario,cancelar,etapa,None,exportar_resultado,True,plano=plano);return
- if len(protocolar)==1 and protocolar[0].is_enabled() and not salvar and entrada:
+ if len(protocolar)==1 and protocolar[0].is_enabled() and not salvar and entrada and entrada['estado']=='RASCUNHO_SALVO':
   plano=entrada['plano'];valores=valores_do_cabecalho(page,cancelar)
   if valores['classificacao']!='IRRISÓRIO' or Decimal(valores['bloqueado'])!=Decimal(plano['bloqueado']):raise ConferenciaNecessaria('Total atual não confirma o rascunho irrisório registrado.')
-  if juiz_da_ordem(page,[],cancelar)!=plano['juiz']:raise ConferenciaNecessaria('Juiz atual difere do rascunho registrado.')
+  if chave_nome(juiz_da_ordem(page,[],cancelar,etapa))!=chave_nome(plano['juiz']):raise ConferenciaNecessaria('Juiz atual difere do rascunho registrado.')
   for conta in plano['contas']:
    cabecalhos=[h for h in page.locator('mat-expansion-panel-header,.mat-expansion-panel-header').all() if h.is_visible() and normalizar(h.inner_text())==normalizar(conta['banco'])]
    if len(cabecalhos)!=1:raise ConferenciaNecessaria('Instituição do rascunho não localizada de forma única para conferir.')
@@ -627,7 +646,7 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
  if not lista:raise ValueError('Nenhum processo selecionado.')
  pasta=consulta.criar_pasta(Path(pasta_base));evento('pasta',str(pasta.resolve()));motivo='CONCLUIDO';pesquisados=0
  def etapa(t):evento('log',t);evento('fase',t)
- etapa('Motor de desbloqueio 1.3.51 | OCR local com seis juízes | '+str(Path(__file__).resolve()))
+ etapa('Motor de desbloqueio 1.3.52 | Juiz da própria ordem, sem cadastro prévio | '+str(Path(__file__).resolve()))
  def salvar():
   exportar_excel(pasta/'RESULTADO.xlsx',dados);salvar_estado(pasta/'estado_execucao.json',dados);evento('linhas',copy.deepcopy(dados))
  def atualizar(reg):
@@ -636,7 +655,9 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
   salvar()
  def ocorrencia(reg,ordem,exc):
   if isinstance(exc,(consulta.Interrompido,DiarioInconsistente)) or cancelar():raise exc
-  if ordem is not None:ordem.update(estado='ERRO',detalhe=str(exc))
+  if ordem is not None:
+   if isinstance(getattr(exc,'valores_ordem',None),dict):ordem.update(exc.valores_ordem)
+   ordem.update(estado='ERRO',detalhe=str(exc))
   if urlsplit(page.url).hostname=='sisbajud.cnj.jus.br':
    try:
     if __package__:from .diagnostico_juiz import salvar_diagnostico

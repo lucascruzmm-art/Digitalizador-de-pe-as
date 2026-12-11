@@ -2,7 +2,7 @@
 import hashlib,json
 from pathlib import Path
 from urllib.parse import urlsplit
-VERSAO='1.3.51'
+VERSAO='1.3.52'
 
 def salvar_diagnostico(page,pasta,erro,motor):
  dados=page.evaluate(r'''()=>{
@@ -13,6 +13,7 @@ def salvar_diagnostico(page,pasta,erro,motor):
   for(const e of [raiz,...raiz.querySelectorAll('*')])for(const a of [...e.attributes])if(!['class','id','role','aria-label','aria-expanded','colspan','rowspan'].includes(a.name))e.removeAttribute(a.name);
   return {texto:texto(document.body),tabelas,paineis:document.querySelectorAll('mat-expansion-panel,.mat-expansion-panel').length,shadow_hosts:[...document.querySelectorAll('*')].filter(e=>e.shadowRoot).map(e=>e.tagName),html:raiz.innerHTML};
  }''')
+ dados['leitura_juiz']=getattr(erro,'detalhes_ocr',None)
  html=dados.pop('html');modulo=Path(motor).resolve();u=urlsplit(page.url)
  dados.update(versao_diagnostico=VERSAO,motor=str(modulo),sha256_motor=hashlib.sha256(modulo.read_bytes()).hexdigest(),pagina=u.scheme+'://'+u.netloc+u.path,erro=str(erro))
  pasta=Path(pasta)/'_diagnostico_juiz';pasta.mkdir(parents=True,exist_ok=True)
