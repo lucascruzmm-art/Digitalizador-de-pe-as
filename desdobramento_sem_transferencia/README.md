@@ -142,3 +142,7 @@ Detecção da cor verde exibida, com transparência e camadas de fundo. Total ir
 ### Integrado 1.3.47
 
 Campo Ação suporta Material listbox e host único sem nome acessível dentro da conta verde. Ambiguidade, finalidade diferente ou painel filho não permitem seleção.
+
+### Integrado 1.3.48
+
+Encaminha para aprovação humana final no Sisbajud, sem janela intermediária. Nunca clica Aprovar Protocolo. Salva recibo; se a etapa de aprovação não for identificada, preserva o PDF e para antes de novos protocolos. Motor legado sem encaminhar_aprovacao continua exigindo revisar.

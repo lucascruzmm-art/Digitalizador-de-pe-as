@@ -1,4 +1,16 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.47
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.48
+
+## Desbloqueio — encaminhar para aprovação final (1.3.48)
+
+No integrado, **Desbloqueio** identifica o total irrisório, lê o juiz por OCR, prepara todas as contas verdes, salva e encaminha o protocolo para a etapa separada de aprovação humana no Sisbajud. A janela intermediária de revisão por ordem deixa de ser chamada. O robô **não clica em Aprovar Protocolo**; essa etapa final permanece com o escrevente após conferência.
+
+Depois do encaminhamento, verifica a presença de **Aprovar Protocolo** e gera o recibo em PDF com o número do processo. As ordens ficam como **Aguardando**, com indicação de aprovação humana pendente. PDFs de ordens distintas do mesmo processo continuam separados por sufixo.
+
+Se Aprovar Protocolo não aparecer, ainda tenta **Gerar Recibo** e salvar o PDF, conforme solicitado. Após preservar o recibo, registra a etapa não identificada e interrompe o lote antes de novos protocolos para conferência. Não presume aprovação nem reenvia a ordem.
+
+O diário diferencia preparação, protocolo solicitado, aprovação pendente e recibo salvo. Retomadas buscam somente recibos de ordens registradas; etapas incertas bloqueiam reenvio. O modo legado do motor mantém a revisão intermediária quando o encaminhamento para aprovação não é selecionado. Resultado, Transferência, relacionamentos e rotinas SAJ permanecem como antes.
+
+**Atualização:** use a pasta completa da 1.3.48, incluindo `integracao_desdobramento.py`. Nenhuma biblioteca nova. Testes com ambiente simulado; validar o fluxo real de aprovação do Sisbajud no perfil do usuário. Detalhes: [docs/VALIDACAO_1_3_48.md](docs/VALIDACAO_1_3_48.md).
 
 ## Desbloqueio — campo Ação (1.3.47)
 

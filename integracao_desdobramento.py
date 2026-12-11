@@ -335,10 +335,10 @@ def criar_aplicativo(base, api):
                 (self.des_config_dir/'preferencias.json').write_text(json.dumps(dict(pasta=str(pasta),porta=self.des_porta,data_inicial=periodo[0],data_final=periodo[1]),ensure_ascii=False),encoding='utf-8')
                 dados=copy.deepcopy(self.des_dados)
                 desbloquear=self.desdobrar_opcoes_vars['desbloqueio'].get()
-                extras=dict(desbloquear_irrisorios=True,revisar=self.des_revisar_desbloqueio,exportar_resultado=self.desdobrar_opcoes_vars['resultado'].get()) if desbloquear else {}
+                extras=dict(desbloquear_irrisorios=True,encaminhar_aprovacao=True,exportar_resultado=self.desdobrar_opcoes_vars['resultado'].get()) if desbloquear else {}
             except Exception as exc:messages.showerror('Preparação',str(exc),parent=self.root);return
             self.parar.clear();self.retomando=bool(retomar);self.definir_executando(True);self.retomando=False
-            self.estado.set('Conferindo irrisórios para revisão do desbloqueio...' if desbloquear else 'Consultando e exportando ordens, sem transferência...')
+            self.estado.set('Encaminhando irrisórios para aprovação final humana...' if desbloquear else 'Consultando e exportando ordens, sem transferência...')
             def trabalho():
                 retorno=None
                 try:

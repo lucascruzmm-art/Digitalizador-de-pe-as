@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.47",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.48",
   "data": "2026-12-11",
-  "revisao": "campo_acao_material_legado_escopo_conta",
-  "situacao": "1_3_47_aguardando_validacao_real",
+  "revisao": "encaminhar_para_aprovacao_final_sem_modal_intermediario",
+  "situacao": "1_3_48_encaminhamento_aguardando_validacao_real",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -423,6 +423,14 @@
     "escopo_painel_revisado": true,
     "ambiguidade_interrompe": true,
     "testes": 14,
+    "validado_no_sisbajud_real": false
+  },
+  "desbloqueio_1_3_48": {
+    "encaminhar_para_aprovacao": true,
+    "janela_intermediaria": false,
+    "aprovar_protocolo_automaticamente": false,
+    "sem_botao_salva_recibo_e_interrompe": true,
+    "testes": 20,
     "validado_no_sisbajud_real": false
   }
 }

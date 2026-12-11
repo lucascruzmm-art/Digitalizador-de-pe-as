@@ -1,4 +1,4 @@
-"""Desbloqueio de irrisórios com revisão humana por ordem e diário contra reenvio."""
+"""Encaminhamento de irrisórios para aprovação final humana e diário contra reenvio."""
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 import base64,copy,hashlib,io,json,os,re,time
 from contextlib import contextmanager
@@ -382,7 +382,7 @@ def selecionar_desbloqueios(page,plano,cancelar,etapa=lambda t:None):
  if not novo or novo['assinatura']!=plano['assinatura']:raise ConferenciaNecessaria('Dados da ordem mudaram após a revisão. Revise novamente.')
 
 
-def salvar_e_protocolar(page,plano,diario,cancelar,log=lambda t:None):
+def salvar_e_protocolar(page,plano,diario,cancelar,log=lambda t:None,encaminhar_aprovacao=False):
  consulta.conferir_parada(cancelar);consulta.conferir_identidade(page,plano['processo'],plano['protocolo'])
  diario.gravar(plano,'SALVAMENTO_SOLICITADO')
  consulta.unico(page.get_by_role('button',name='Salvar',exact=True),'Salvar desbloqueio').click(timeout=10000)
@@ -404,8 +404,18 @@ def salvar_e_protocolar(page,plano,diario,cancelar,log=lambda t:None):
  consulta.aguardar_identidade(page,plano['processo'],plano['protocolo'],cancelar)
  page.get_by_role('button',name='Gerar Recibo',exact=True).wait_for(state='visible',timeout=20000)
  consulta.unico(page.get_by_role('button',name='Gerar Recibo',exact=True),'Gerar Recibo')
+ if encaminhar_aprovacao:
+  # Apenas inspeciona a etapa humana. Nunca clica em Aprovar Protocolo.
+  aprovar=page.get_by_role('button',name='Aprovar Protocolo',exact=True)
+  try:aprovar.wait_for(state='visible',timeout=5000)
+  except PlaywrightTimeout:pass
+  pendente=aprovar.count()==1 and aprovar.is_visible()
+  diario.gravar(plano,'PROTOCOLADO_PENDENTE_APROVACAO' if pendente else 'PROTOCOLADO_APROVACAO_NAO_IDENTIFICADA',url_recibo=page.url,encaminhar_aprovacao=True,aprovacao_final_pendente=pendente)
+  log('Etapa Aprovar Protocolo identificada; aprovação final reservada ao escrevente.' if pendente else 'Etapa Aprovar Protocolo não identificada. Salvando o recibo antes da conferência.')
+  return pendente
  diario.gravar(plano,'PROTOCOLADO',url_recibo=page.url)
  log('Protocolo confirmado. Próxima etapa: salvar o recibo, sem reenviar a ordem.')
+ return False
 
 
 def validar_recibo(dados,processo,protocolo):
@@ -450,28 +460,30 @@ def salvar_recibo(page,plano,destino,cancelar):
 
 def retomar_recibo(page,entrada,destino,diario,cancelar):
  plano=entrada['plano'];estado=entrada['estado']
- if estado not in ('PROTOCOLADO','RECIBO_SALVO'):
+ if estado not in ('PROTOCOLADO','RECIBO_SALVO','PROTOCOLADO_PENDENTE_APROVACAO','RECIBO_SALVO_PENDENTE_APROVACAO','PROTOCOLADO_APROVACAO_NAO_IDENTIFICADA','RECIBO_SALVO_APROVACAO_NAO_IDENTIFICADA'):
   raise ConferenciaNecessaria('Ordem com etapa anterior '+estado+'. Confira-a no Sisbajud antes de continuar; o robô não repetirá Salvar/Protocolar/Confirmar.')
  anterior=Path(entrada.get('recibo',''))
- if estado=='RECIBO_SALVO' and anterior.is_file():
+ if estado.startswith('RECIBO_SALVO') and anterior.is_file():
   validar_recibo(anterior.read_bytes(),plano['processo'],plano['protocolo']);return str(anterior.resolve())
  url=entrada.get('url_recibo','');u=urlsplit(url)
  if u.scheme!='https' or u.hostname!='sisbajud.cnj.jus.br' or not re.fullmatch(r'/ordem-judicial/[^/]+/detalhar/?',u.path):raise ConferenciaNecessaria('Endereço do recibo não confirmado no diário.')
  consulta.conferir_parada(cancelar);page.goto(url,wait_until='domcontentloaded',timeout=30000)
  consulta.aguardar_identidade(page,plano['processo'],plano['protocolo'],cancelar)
- recibo=salvar_recibo(page,plano,destino,cancelar);diario.gravar(plano,'RECIBO_SALVO',recibo=recibo);return recibo
+ recibo=salvar_recibo(page,plano,destino,cancelar)
+ estado_recibo=('RECIBO_SALVO_PENDENTE_APROVACAO' if entrada.get('aprovacao_final_pendente') else 'RECIBO_SALVO_APROVACAO_NAO_IDENTIFICADA') if entrada.get('encaminhar_aprovacao') else 'RECIBO_SALVO'
+ diario.gravar(plano,estado_recibo,recibo=recibo);return recibo
 
 
-def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cancelar=lambda:False,evento=lambda t,d:None,revisar=None,exportar_resultado=False,estado_base=None):
- """Revisar deve obter aprovação humana individual do plano mostrado; nunca aprovação global."""
- if revisar is None:raise ValueError('O desbloqueio exige revisão humana por ordem antes do protocolo.')
+def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cancelar=lambda:False,evento=lambda t,d:None,revisar=None,exportar_resultado=False,estado_base=None,encaminhar_aprovacao=False):
+ """Encaminhar reserva Aprovar Protocolo ao humano; o modo legado exige revisar."""
+ if revisar is None and not encaminhar_aprovacao:raise ValueError('O desbloqueio exige revisão humana por ordem antes do protocolo.')
  periodo_valido(*periodo);consulta.preparar_pagina(page);page.set_default_timeout(10000)
  dados=copy.deepcopy(registros);escolhidos=set(processos) if processos is not None else {r['processo'] for r in dados}
  lista=list(dict.fromkeys(r['processo'] for r in dados if r['processo'] in escolhidos))
  if not lista:raise ValueError('Nenhum processo selecionado.')
  pasta=consulta.criar_pasta(Path(pasta_base));evento('pasta',str(pasta.resolve()));motivo='CONCLUIDO';pesquisados=0
  def etapa(t):evento('log',t);evento('fase',t)
- etapa('Motor de desbloqueio 1.3.47 | OCR local com seis juízes | '+str(Path(__file__).resolve()))
+ etapa('Motor de desbloqueio 1.3.48 | OCR local com seis juízes | '+str(Path(__file__).resolve()))
  def salvar():
   exportar_excel(pasta/'RESULTADO.xlsx',dados);salvar_estado(pasta/'estado_execucao.json',dados);evento('linhas',copy.deepcopy(dados))
  def atualizar(reg):
@@ -479,7 +491,7 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
    if r is not reg and r['processo']==reg['processo']:r.update({k:copy.deepcopy(v) for k,v in reg.items() if k!='linha'})
   salvar()
  exportar_excel(pasta/'ENTRADA_CONSULTADA.xlsx',[r for r in dados if r['processo'] in escolhidos])
- salvar_estado(pasta/'PARAMETROS.json',dict(rotina='desbloqueio_irrisorios',data_inicial=periodo[0],data_final=periodo[1],limite_exclusivo='150.00',revisao_humana_por_ordem=True,exportar_resultado=bool(exportar_resultado)))
+ salvar_estado(pasta/'PARAMETROS.json',dict(rotina='desbloqueio_irrisorios',data_inicial=periodo[0],data_final=periodo[1],limite_exclusivo='150.00',revisao_humana_por_ordem=not encaminhar_aprovacao,aprovacao_final_humana=True,encaminhar_aprovacao=bool(encaminhar_aprovacao),exportar_resultado=bool(exportar_resultado)))
  with diario_exclusivo(estado_base or diretorio_estado()) as diario:
   try:
    for processo in lista:
@@ -493,7 +505,10 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
       etapa('Ordem '+ordem['protocolo']+' já registrada: '+anterior['estado']+'; conferir/salvar recibo sem reenviar desbloqueio.')
       ordem.update(classificacao='IRRISÓRIO',bloqueado=anterior['plano']['bloqueado'])
       ordem['pdf']=retomar_recibo(page,anterior,destino,diario,cancelar)
-      ordem.update(estado='CONCLUIDO',detalhe='Recibo de ordem já protocolada; nenhum reenvio.')
+      if anterior.get('encaminhar_aprovacao'):
+       ordem.update(estado='AGUARDANDO',detalhe='Recibo de ordem já encaminhada; aprovação final humana não executada pelo robô.')
+       if not anterior.get('aprovacao_final_pendente'):raise ConferenciaNecessaria('Recibo preservado. Aprovação pendente não identificada no registro anterior; conferir manualmente antes de novos protocolos.')
+      else:ordem.update(estado='CONCLUIDO',detalhe='Recibo de ordem já protocolada; nenhum reenvio.')
      elif normalizar(ordem['situacao'])!='RESPONDIDA':
       ordem.update(estado='AGUARDANDO',detalhe=ordem['situacao']);etapa('Ordem '+ordem['protocolo']+' aguardando: '+ordem['situacao'])
      else:
@@ -513,21 +528,31 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
         salvar_botao=consulta.unico(page.get_by_role('button',name='Salvar',exact=True),'Salvar')
         if salvar_botao.is_enabled() or page.get_by_role('button',name='Protocolar',exact=True).count():raise ConferenciaNecessaria('Há alterações ou rascunho preexistente na ordem; conferir manualmente.')
         etapa('Juiz identificado: '+plano['juiz']+' | Contas verdes: '+str(len(plano['contas'])))
-        etapa('Aguardando revisão humana do desbloqueio: '+processo+' | '+ordem['protocolo'])
-        escolha=revisar(copy.deepcopy(plano))
+        if encaminhar_aprovacao:
+         etapa('Preparar encaminhamento para aprovação final humana, sem janela intermediária: '+processo+' | '+ordem['protocolo'])
+         escolha=plano['assinatura']
+        else:
+         etapa('Aguardando revisão humana do desbloqueio: '+processo+' | '+ordem['protocolo'])
+         escolha=revisar(copy.deepcopy(plano))
         if escolha=='parar' or cancelar():raise consulta.Interrompido('Parada solicitada na revisão do desbloqueio.')
         if escolha!=plano['assinatura']:ordem.update(estado='AGUARDANDO',detalhe='Desbloqueio não aprovado pelo operador; nada enviado.')
         else:
          # A aprovação é vinculada aos dados desta ordem. Mudanças exigem nova revisão.
          novo,_=criar_plano(page,processo,ordem['protocolo'],cancelar)
          if not novo or novo['assinatura']!=plano['assinatura'] or salvar_botao.is_enabled() or page.get_by_role('button',name='Protocolar',exact=True).count():raise ConferenciaNecessaria('Dados ou alterações mudaram durante a revisão; nenhuma ordem será enviada.')
-         diario.gravar(plano,'REVISAO_APROVADA')
+         diario.gravar(plano,'PREPARACAO_VALIDADA' if encaminhar_aprovacao else 'REVISAO_APROVADA',encaminhar_aprovacao=bool(encaminhar_aprovacao))
          selecionar_desbloqueios(page,plano,cancelar,etapa)
-         salvar_e_protocolar(page,plano,diario,cancelar,etapa)
+         pendente=salvar_e_protocolar(page,plano,diario,cancelar,etapa,encaminhar_aprovacao=encaminhar_aprovacao)
          ordem.update(estado='PROTOCOLADO',detalhe='Desbloqueio protocolado; salvando recibo.');atualizar(reg)
          recibo=salvar_recibo(page,plano,destino,cancelar)
-         diario.gravar(plano,'RECIBO_SALVO',recibo=recibo)
-         ordem.update(pdf=recibo,estado='CONCLUIDO',detalhe='Desbloqueio protocolado após revisão; recibo salvo e validado.')
+         if encaminhar_aprovacao:
+          diario.gravar(plano,'RECIBO_SALVO_PENDENTE_APROVACAO' if pendente else 'RECIBO_SALVO_APROVACAO_NAO_IDENTIFICADA',recibo=recibo)
+          ordem.update(pdf=recibo,estado='AGUARDANDO',detalhe='Recibo salvo; aguardando aprovação final humana no Sisbajud.' if pendente else 'Recibo salvo; etapa de aprovação não identificada. Conferir manualmente.')
+          atualizar(reg)
+          if not pendente:raise ConferenciaNecessaria('Recibo salvo em '+recibo+'. Aprovar Protocolo não foi identificado; lote interrompido antes de novos protocolos. Não reenviar esta ordem.')
+         else:
+          diario.gravar(plano,'RECIBO_SALVO',recibo=recibo)
+          ordem.update(pdf=recibo,estado='CONCLUIDO',detalhe='Desbloqueio protocolado após revisão; recibo salvo e validado.')
      consulta.atualizar_arquivos(reg);consulta.resumir(reg);atualizar(reg)
      if indice+1<len(ordens):page.goto(consulta.URL_ORDENS,wait_until='domcontentloaded',timeout=30000)
     consulta.atualizar_arquivos(reg);consulta.resumir(reg);atualizar(reg);pesquisados+=1
