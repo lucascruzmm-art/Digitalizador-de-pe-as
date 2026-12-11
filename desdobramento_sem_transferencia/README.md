@@ -130,3 +130,7 @@ Leitura alternativa do juiz pelo texto do cabeçalho, confirmação da sugestão
 ### Integrado 1.3.44
 
 Prioriza Juiz Solicitante da tabela das contas verdes. Confirma o juiz antes de selecionar Ação/Desbloquear valor em todas as contas verdes. Diário, revisão humana e recibos preservados.
+
+### Integrado 1.3.45
+
+OCR local da imagem superior do desdobramento, com seis nomes pré-cadastrados em ocr_juiz.py. Apenas correspondência única permite preparar a ordem. Atualize a pasta completa; novos módulos ocr_juiz.py e diagnostico_juiz.py são necessários.

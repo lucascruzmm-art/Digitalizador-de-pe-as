@@ -274,35 +274,12 @@ def valores_do_cabecalho(page,cancelar):
  raise ConferenciaNecessaria('O total do cabeçalho não foi identificado e estabilizado; nada será desbloqueado.')
 
 
-def juiz_da_ordem(page,contas):
- """Prioriza a coluna Juiz Solicitante da última resposta das contas verdes identificadas."""
- nomes=set()
- for conta in contas:
-  painel=painel_por_id(page,conta['id'])
-  valores=painel.evaluate(r'''p=>{
-   const saida=[];
-   for(const t of p.querySelectorAll('table,mat-table,[role="table"]')){
-    if(t.closest('mat-expansion-panel,.mat-expansion-panel')!==p||!t.getClientRects().length)continue;
-    const normal=s=>(s||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z]/g,'');
-    let cab=[...t.querySelectorAll('thead th,thead td,mat-header-cell,[role="columnheader"]')];
-    if(!cab.length){const primeira=t.querySelector('tr');if(primeira)cab=[...primeira.querySelectorAll('th,td')];}
-    const indices=cab.map((e,i)=>normal(e.innerText)==='JUIZSOLICITANTE'?i:-1).filter(i=>i>=0);
-    if(indices.length>1)throw Error('Coluna Juiz Solicitante duplicada na tabela bancária');
-    if(!indices.length)continue;
-    const linhas=[...t.querySelectorAll('tbody tr,mat-row,[role="row"]')].filter(e=>e.querySelector('td,mat-cell,[role="cell"]'));
-    const linha=linhas.at(-1);if(!linha)throw Error('Resposta bancária sem linha de dados do juiz');
-    const celulas=[...linha.querySelectorAll('td,mat-cell,[role="cell"]')];
-    if(!celulas[indices[0]])throw Error('Célula do juiz não encontrada na tabela bancária');
-    saida.push(celulas[indices[0]].innerText||'');
-   }
-   return saida;
-  }''')
-  for valor in valores:
-   try:nomes.add(extrair_juiz(valor))
-   except ConferenciaNecessaria as exc:raise ConferenciaNecessaria('Nome do juiz ilegível na coluna Juiz Solicitante da conta verde; nenhum desbloqueio enviado.') from exc
- if len(nomes)>1:raise ConferenciaNecessaria('As contas verdes apresentam juízes diferentes; conferir a ordem antes de desbloquear.')
- if nomes:return nomes.pop()
- return juiz_cabecalho(page)
+def juiz_da_ordem(page,contas,cancelar=lambda:False):
+ """Lê visualmente o nome e aceita apenas um dos seis juízes configurados."""
+ if __package__:from .ocr_juiz import ler_juiz_ocr
+ else:from ocr_juiz import ler_juiz_ocr
+ try:return ler_juiz_ocr(page,cancelar=cancelar)
+ except RuntimeError as exc:raise ConferenciaNecessaria('Leitura OCR do juiz: '+str(exc)) from exc
 
 
 def criar_plano(page,processo,protocolo,cancelar):
@@ -311,7 +288,7 @@ def criar_plano(page,processo,protocolo,cancelar):
  if valores['classificacao']!='IRRISÓRIO':return None,valores
  abrir_respostas(page,cancelar)
  contas=contas_da_ordem(page)
- plano=dict(processo=processo,protocolo=protocolo,juiz=juiz_da_ordem(page,contas),bloqueado=valores['bloqueado'],contas=contas,url=page.url)
+ plano=dict(processo=processo,protocolo=protocolo,juiz=juiz_da_ordem(page,contas,cancelar),bloqueado=valores['bloqueado'],contas=contas,url=page.url)
  plano['assinatura']=assinatura(plano)
  return plano,valores
 
@@ -452,6 +429,7 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
  if not lista:raise ValueError('Nenhum processo selecionado.')
  pasta=consulta.criar_pasta(Path(pasta_base));evento('pasta',str(pasta.resolve()));motivo='CONCLUIDO';pesquisados=0
  def etapa(t):evento('log',t);evento('fase',t)
+ etapa('Motor de desbloqueio 1.3.45 | OCR local com seis juízes | '+str(Path(__file__).resolve()))
  def salvar():
   exportar_excel(pasta/'RESULTADO.xlsx',dados);salvar_estado(pasta/'estado_execucao.json',dados);evento('linhas',copy.deepcopy(dados))
  def atualizar(reg):
@@ -509,6 +487,12 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
     consulta.atualizar_arquivos(reg);consulta.resumir(reg);atualizar(reg);pesquisados+=1
     page.goto(consulta.URL_ORDENS,wait_until='domcontentloaded',timeout=30000)
   except Exception as exc:
+   if isinstance(exc,ConferenciaNecessaria) and 'juiz' in str(exc).lower():
+    try:
+     if __package__:from .diagnostico_juiz import salvar_diagnostico
+     else:from diagnostico_juiz import salvar_diagnostico
+     etapa('Diagnóstico local do juiz: '+str(salvar_diagnostico(page,pasta,exc,__file__)))
+    except Exception as diagnostico_erro:etapa('Não foi possível gravar o diagnóstico do juiz: '+str(diagnostico_erro))
    estado='INTERROMPIDO' if isinstance(exc,consulta.Interrompido) or cancelar() else 'ERRO'
    motivo=estado+': '+str(exc);etapa(motivo)
    if 'reg' in locals():

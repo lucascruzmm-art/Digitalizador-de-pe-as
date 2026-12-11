@@ -1,4 +1,16 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.44
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.45
+
+## Desbloqueio — OCR local e seis juízes (1.3.45)
+
+A identificação do juiz passa a usar **OCR local do Windows**, com os seis nomes fornecidos pelo usuário em `desdobramento_sem_transferencia/ocr_juiz.py`. Lê a imagem da faixa superior da página de desdobramento, compara com a lista e utiliza o nome completo cadastrado. Não depende da extração DOM do texto do juiz. A leitura precisa corresponder a um único nome; ausência, erro de letras ou dois nomes impedem a preparação/envio. Acentos, caixa, apóstrofos e quebras de linha são normalizados, sem escolher o nome mais parecido.
+
+Captura temporária, processada localmente pelo OCR já utilizado no projeto. Recortes sobrepostos permitem ampliar texto em telas largas. Campos editáveis e menus de sugestão são mascarados para não reler o preenchimento do robô. Não captura janela com senha visível; restaura a rolagem e reutiliza resultado apenas quando a imagem mascarada é idêntica. Não envia imagens a serviços externos.
+
+Continua: revisão humana por ordem → preencher/confirmar juiz → Ação/Desbloquear valor em cada conta verde → Salvar → Protocolar → Confirmar → Gerar Recibo. O total superior deve ser positivo e menor que R$ 150; contas cinzas, valores do site, diário e PDFs permanecem como antes.
+
+O histórico identifica **Motor de desbloqueio 1.3.45 | OCR local com seis juízes** e o caminho do módulo efetivamente carregado. Falhas do juiz geram arquivos locais em `_diagnostico_juiz` na pasta da execução; não são enviados automaticamente.
+
+**Atualização:** use a pasta completa da versão. Não substitua apenas o arquivo principal: esta revisão acrescenta `ocr_juiz.py` e `diagnostico_juiz.py`. Nenhuma biblioteca nova; requer OCR disponível nos idiomas instalados no Windows. Os testes automatizados usam resposta OCR simulada; ainda é necessário validar o reconhecimento no Windows e Sisbajud reais. Veja [docs/VALIDACAO_1_3_45.md](docs/VALIDACAO_1_3_45.md).
 
 ## Desbloqueio — juiz pela tabela verde (1.3.44)
 
