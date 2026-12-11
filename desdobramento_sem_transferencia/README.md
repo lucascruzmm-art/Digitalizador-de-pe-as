@@ -174,3 +174,7 @@ Corrige o sufixo protocolizado por usado no cabeçalho real, preservando protoco
 ### Integrado 1.3.55
 
 Desbloqueios da 1.3.54 aprovados pelo usuário. Transferência agora reconhece a janela Dados para Depósito Judicial (Transferência), preenche Agência para depósito com 1897, confirma dentro dela e aguarda Protocolar ativo. Não repete Salvar após a confirmação já ter salvo a minuta. Mantém diário antes de confirmar e não repete respostas incertas. Número 1897 é agência; a chave interna anterior do plano permanece compatível com os registros existentes.
+
+### Integrado 1.3.56
+
+Agência 1897 digitada tecla a tecla no input do campo Material correspondente, com conferência antes/depois de Tab. Histórico de controle visível: HISTORICO_DESDOBRAMENTO.json na raiz da pasta de resultados. Com o robô parado, exclua esse arquivo e use Iniciar lote para repetir uma rodada após cancelar as ordens no site. O histórico global anterior não é importado para esta rodada autorizada. Mantém lista de juízes e PDFs anteriores.

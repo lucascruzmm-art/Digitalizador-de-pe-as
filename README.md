@@ -1,4 +1,30 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.55
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.56
+
+## Agência pelo teclado e histórico removível — versão 1.3.56
+
+O robô agora clica no campo **Agência para depósito** e digita **1897 tecla a tecla**, em vez de substituir diretamente o valor. Confere o número antes e depois de sair do campo com Tab. Localiza o input dentro do mesmo campo Material do rótulo da agência, evitando depender apenas de associações de IDs entre a página e a janela. Aguarda Confirmar habilitado; não força botão desabilitado. O restante segue Confirmar depósito → Protocolar → Confirmar protocolo → Gerar Recibo → salvar PDF, sem repetir Salvar quando Protocolar já está ativo.
+
+### Histórico para controlar novas rodadas
+
+O arquivo de controle fica na **pasta de resultados escolhida**:
+
+`HISTORICO_DESDOBRAMENTO.json`
+
+Ele fica ao lado das pastas Execucao_001, Execucao_002 etc., e seu caminho aparece no Histórico do aplicativo. Enquanto existir, mantém o controle de ordens e recibos e protege contra repetição de tentativas incertas.
+
+Para refazer a mesma planilha após cancelar as ordens no Sisbajud:
+
+1. Pare o robô.
+2. Exclua **HISTORICO_DESDOBRAMENTO.json** da pasta de resultados escolhida.
+3. Use **Iniciar lote**.
+
+Sem esse arquivo, o robô consulta os processos novamente e executa as ações permitidas pelos dados e comandos atuais do Sisbajud. Os PDFs e as pastas anteriores permanecem preservados. O arquivo é recriado automaticamente.
+
+Nesta versão o histórico antigo oculto no perfil não é importado, conforme a autorização do usuário para repetir os testes após cancelar os desbloqueios anteriores. A lista de juízes continua salva em Configurações e não é apagada ao excluir o histórico de ordens.
+
+26 testes direcionados aprovados, incluindo campo que rejeita preenchimento direto, fluxo completo por teclado, campos Material com IDs inconsistentes, retomadas e exclusão do histórico seguida de nova execução. Dois modais recebidos foram inspecionados; seus inputs tinham sido removidos pela sanitização do diagnóstico, então a reprodução estrutural local reconstruiu controles fictícios. Não houve operação na sessão real do Sisbajud. A transferência aguarda validação do usuário. Atualize a **pasta completa da 1.3.56**. Detalhes em [docs/VALIDACAO_1_3_56.md](docs/VALIDACAO_1_3_56.md).
+
+As seções seguintes registram as versões anteriores.
 
 ## Agência para depósito nas transferências — versão 1.3.55
 

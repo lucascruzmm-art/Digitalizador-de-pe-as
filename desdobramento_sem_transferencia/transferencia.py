@@ -16,10 +16,20 @@ def erro(texto):
 
 def campos_rotulados(escopo,rotulo):
  alvos=[]
+ def adicionar(el):
+  if el.is_visible() and not any(el.evaluate('(a,b)=>a===b',v.element_handle()) for v in alvos):alvos.append(el)
+ # O rótulo Material e o input do mesmo campo têm uma relação estrutural mesmo
+ # quando aria-labelledby/for apontam para IDs reutilizados na página/overlay.
+ for label in escopo.get_by_text(rotulo).all():
+  if not label.is_visible():continue
+  hosts=label.locator('xpath=ancestor-or-self::*[self::mat-form-field or contains(concat(" ",normalize-space(@class)," ")," mat-form-field ") or contains(concat(" ",normalize-space(@class)," ")," mat-mdc-form-field ")][1]')
+  for host in hosts.all():
+   for el in host.locator('input:not([type="password"]),select,textarea').all():adicionar(el)
+ if alvos:return alvos
  for busca in (escopo.get_by_label(rotulo),escopo.get_by_placeholder(rotulo)):
-  for el in busca.all():
-   if el.is_visible() and not any(el.evaluate('(a,b)=>a===b',v.element_handle()) for v in alvos):alvos.append(el)
+  for el in busca.all():adicionar(el)
  return alvos
+
 
 def modal_deposito(page):
  candidatos=[]
@@ -67,18 +77,54 @@ def conferir_conta_salva(page,plano):
  if prova_valida(page,plano):return
  raise erro('Dados para depósito judicial 1897 não confirmados; conferir a ordem.')
 
+def estado_campo(el):
+ return el.evaluate('e=>({tag:e.tagName,id:e.id,tipo:e.type,nome:e.name,placeholder:e.getAttribute("placeholder"),maximo:e.maxLength,valor:e.type==="password"?null:e.value,readonly:e.readOnly,desabilitado:e.disabled,classes_campo:e.closest("mat-form-field,.mat-form-field,.mat-mdc-form-field")?.className,classes_formulario:e.closest("form")?.className})')
+
 def preencher(campos,cancelar,consulta):
  if not campos:raise erro('Campo Agência para depósito não localizado na janela.')
  if len(campos)!=1:raise erro('Mais de um campo de agência na janela; nenhum preenchimento realizado.')
- el=campos[0];consulta.conferir_parada(cancelar)
- if valor_campo(el)!=AGENCIA_DEPOSITO:
-  if not el.is_enabled() or el.evaluate('e=>!!e.readOnly'):raise erro('Dados para depósito bloqueados com valor diferente de 1897.')
+ el=campos[0];consulta.conferir_parada(cancelar);passos=[]
+ def registrar(etapa):passos.append(dict(etapa=etapa,campo=estado_campo(el)))
+ def conferir_estavel(prazo=2):
+  fim=time.monotonic()+prazo;desde=None
+  while time.monotonic()<fim:
+   consulta.conferir_parada(cancelar)
+   if valor_campo(el)==AGENCIA_DEPOSITO:
+    if desde is None:desde=time.monotonic()
+    if time.monotonic()-desde>=.25:return True
+   else:desde=None
+   el.page.wait_for_timeout(75)
+  return False
+ try:
+  registrar('antes')
+  if not el.is_enabled() or el.evaluate('e=>!!e.readOnly'):
+   if valor_campo(el)!=AGENCIA_DEPOSITO:raise erro('Dados para depósito bloqueados com valor diferente de 1897.')
+   return
   if el.evaluate('e=>e.tagName.toLowerCase()')=='select':
    op=el.locator('option').filter(has_text=re.compile('^'+AGENCIA_DEPOSITO+'$'))
    if op.count()!=1:raise erro('Depósito 1897 não disponível de forma única.')
    el.select_option(value=op.get_attribute('value'))
-  else:el.fill(AGENCIA_DEPOSITO);el.press('Tab')
- if valor_campo(el)!=AGENCIA_DEPOSITO:raise erro('Agência para depósito não permaneceu em 1897.')
+   if valor_campo(el)!=AGENCIA_DEPOSITO:raise erro('Agência para depósito não permaneceu em 1897.')
+   return
+  for tentativa in range(2):
+   consulta.conferir_parada(cancelar)
+   consulta.clicar_estavel(el.page,el,'Campo Agência para depósito',cancelar)
+   atual=el.input_value()
+   if len(atual)>32:raise erro('Conteúdo inesperado no campo de agência; nenhum texto foi apagado.')
+   el.press('End')
+   for _ in range(len(atual)):consulta.conferir_parada(cancelar);el.press('Backspace')
+   if el.input_value():raise erro('Não foi possível limpar o campo de agência pelo teclado.')
+   for digito in AGENCIA_DEPOSITO:
+    consulta.conferir_parada(cancelar);el.press_sequentially(digito,delay=80)
+   registrar('digitado_'+str(tentativa+1))
+   if not conferir_estavel():continue
+   el.press('Tab');registrar('apos_tab_'+str(tentativa+1))
+   if conferir_estavel():return
+  raise erro('Agência para depósito não permaneceu em 1897 após digitação e saída do campo.')
+ except Exception as exc:
+  exc.detalhes_deposito=dict(etapa='preencher_agencia',passos=passos)
+  raise
+
 
 def preparar_conta_judicial(page,plano,cancelar,etapa,antes_confirmar=lambda:None):
  if __package__:from . import motor as consulta
@@ -110,7 +156,10 @@ def preparar_conta_judicial(page,plano,cancelar,etapa,antes_confirmar=lambda:Non
  fim=time.monotonic()+10
  while not confirmar.is_enabled():
   consulta.conferir_parada(cancelar)
-  if time.monotonic()>=fim:raise erro('Confirmar dados para depósito permanece desabilitado pelo Sisbajud.')
+  if time.monotonic()>=fim:
+   falha=erro('Confirmar dados para depósito permanece desabilitado pelo Sisbajud.')
+   falha.detalhes_deposito=dict(etapa='aguardar_confirmar',campos=[estado_campo(c) for c in (agencias or contas)])
+   raise falha
   page.wait_for_timeout(100)
  consulta.conferir_parada(cancelar);antes_confirmar();confirmar.click(timeout=10000)
  modal.wait_for(state='hidden',timeout=20000)

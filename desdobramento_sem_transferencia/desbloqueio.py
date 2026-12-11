@@ -41,7 +41,7 @@ def diretorio_estado():
 
 
 @contextmanager
-def diario_exclusivo(pasta):
+def trava_exclusiva(pasta):
  pasta=Path(pasta);pasta.mkdir(parents=True,exist_ok=True)
  with (pasta/'execucao.lock').open('a+b') as f:
   f.seek(0,2)
@@ -55,11 +55,34 @@ def diario_exclusivo(pasta):
    import fcntl
    try:fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
    except OSError as exc:raise ConferenciaNecessaria('Já existe um desbloqueio em execução neste perfil.') from exc
-  try:yield Diario(pasta/'ordens.json')
+  try:yield
   finally:
    if os.name=='nt':
     f.seek(0);msvcrt.locking(f.fileno(),msvcrt.LK_UNLCK,1)
    else:fcntl.flock(f,fcntl.LOCK_UN)
+
+
+@contextmanager
+def diario_exclusivo(pasta,nome_arquivo='ordens.json'):
+ with trava_exclusiva(pasta):yield Diario(Path(pasta)/nome_arquivo)
+
+
+HISTORICO_CONTROLE='HISTORICO_DESDOBRAMENTO.json'
+
+@contextmanager
+def historico_execucao(pasta_base,estado_base=None):
+ if estado_base is not None:
+  # Caminho explícito preservado para integrações que já o utilizam.
+  with diario_exclusivo(estado_base) as diario:yield diario
+ else:
+  # Mantém a trava global do perfil. O arquivo antigo não é usado como fonte
+  # de conclusão nesta nova rodada de testes autorizada pelo operador.
+  with trava_exclusiva(diretorio_estado()):
+   with diario_exclusivo(Path(pasta_base),HISTORICO_CONTROLE) as diario:
+    if not diario.caminho.exists():
+     try:salvar_estado(diario.caminho,{})
+     except OSError as exc:raise DiarioInconsistente('Não foi possível criar o histórico de controle na pasta de resultados.') from exc
+    yield diario
 
 
 class Diario:
@@ -707,7 +730,7 @@ def _executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,canc
  if not lista:raise ValueError('Nenhum processo selecionado.')
  pasta=consulta.criar_pasta(Path(pasta_base));evento('pasta',str(pasta.resolve()));motivo='CONCLUIDO';pesquisados=0
  def etapa(t):evento('log',t);evento('fase',t)
- etapa('Motor de desdobramento 1.3.55 | Resultado, desbloqueio e transferência | Cadastro local de juízes | '+str(Path(__file__).resolve()))
+ etapa('Motor de desdobramento 1.3.56 | Resultado, desbloqueio e transferência | Cadastro local de juízes | '+str(Path(__file__).resolve()))
  def salvar():
   exportar_excel(pasta/'RESULTADO.xlsx',dados);salvar_estado(pasta/'estado_execucao.json',dados);evento('linhas',copy.deepcopy(dados))
  def atualizar(reg):
@@ -734,7 +757,8 @@ def _executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,canc
   except Exception as falha:raise consulta.RecuperacaoInsegura('Não foi possível recuperar navegador/sessão para continuar: '+str(falha)) from falha
  exportar_excel(pasta/'ENTRADA_CONSULTADA.xlsx',[r for r in dados if r['processo'] in escolhidos])
  salvar_estado(pasta/'PARAMETROS.json',dict(rotina='desdobramento_integrado',desbloquear_irrisorios=opcoes()['desbloquear'],transferir=opcoes()['transferir'],conta_judicial='1897',juizes=list(opcoes()['juizes'] or ()),data_inicial=periodo[0],data_final=periodo[1],limite_exclusivo='150.00',revisao_humana_por_ordem=not encaminhar_aprovacao,aprovacao_final_humana=True,encaminhar_aprovacao=bool(encaminhar_aprovacao),exportar_resultado=bool(exportar_resultado)))
- with diario_exclusivo(estado_base or diretorio_estado()) as diario:
+ with historico_execucao(pasta_base,estado_base) as diario:
+  etapa('Histórico de controle: '+str(diario.caminho.resolve()))
   try:
    for processo in lista:
     consulta.conferir_parada(cancelar);reg=next(r for r in dados if r['processo']==processo)
