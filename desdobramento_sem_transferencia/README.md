@@ -150,3 +150,7 @@ Encaminha para aprovação humana final no Sisbajud, sem janela intermediária. 
 ### Integrado 1.3.49
 
 Não consulta o campo de senha. Aguarda Confirmar habilitado pelo site; desabilitado por dez segundos interrompe sem clique. Aprovar Protocolo continua reservado ao humano. Rascunhos registrados não são reenviados.
+
+### Integrado 1.3.50
+
+RASCUNHO_SALVO fica pendente e não impede outras ordens/processos. O registro é preservado, sem reenvio, novo desdobramento ou recibo fictício. Estados incertos conservam as proteções anteriores.

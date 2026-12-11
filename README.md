@@ -1,4 +1,14 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.49
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.50
+
+## Desbloqueio — continuar após rascunho salvo (1.3.50)
+
+Uma ordem com **RASCUNHO_SALVO** no diário agora fica **Aguardando**, com motivo explícito, e o lote continua para as demais ordens e processos. Não chama novamente Salvar/Protocolar/Confirmar nessa ordem, não apaga o registro e não cria desdobramento duplicado. A regra também funciona se a consulta mostrar a situação Não enviada.
+
+A ordem preservada não é marcada como concluída e não recebe um recibo fictício. Se houver outra ordem elegível no mesmo processo, ela continua com sua própria sequência de PDF (por exemplo, processo (1).pdf). O relatório final informa as pendências.
+
+A mudança vale para rascunho com salvamento confirmado. Outros estados de etapa incerta continuam exigindo conferência antes de reenviar. OCR, seis juízes, campo Ação, confirmação pelo botão habilitado e aprovação final humana permanecem como antes.
+
+**Atualização:** use a pasta completa da 1.3.50, mantendo seus dados de execução. Nenhuma biblioteca nova. Testes simulados aprovados; validar no Sisbajud real. Detalhes: [docs/VALIDACAO_1_3_50.md](docs/VALIDACAO_1_3_50.md).
 
 ## Desbloqueio — Confirmar sem acessar senha (1.3.49)
 

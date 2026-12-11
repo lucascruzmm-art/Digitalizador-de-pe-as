@@ -489,7 +489,7 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
  if not lista:raise ValueError('Nenhum processo selecionado.')
  pasta=consulta.criar_pasta(Path(pasta_base));evento('pasta',str(pasta.resolve()));motivo='CONCLUIDO';pesquisados=0
  def etapa(t):evento('log',t);evento('fase',t)
- etapa('Motor de desbloqueio 1.3.49 | OCR local com seis juízes | '+str(Path(__file__).resolve()))
+ etapa('Motor de desbloqueio 1.3.50 | OCR local com seis juízes | '+str(Path(__file__).resolve()))
  def salvar():
   exportar_excel(pasta/'RESULTADO.xlsx',dados);salvar_estado(pasta/'estado_execucao.json',dados);evento('linhas',copy.deepcopy(dados))
  def atualizar(reg):
@@ -507,7 +507,10 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
     for indice,ordem in enumerate(ordens):
      ordem.update(sequencia=indice+1,arquivo=consulta.nome_pdf_ordem(processo,indice))
      destino=pasta/ordem['arquivo'];anterior=diario.obter(processo,ordem['protocolo'])
-     if anterior:
+     if anterior and anterior['estado']=='RASCUNHO_SALVO':
+      ordem.update(estado='AGUARDANDO',classificacao='IRRISÓRIO',bloqueado=anterior['plano']['bloqueado'],detalhe='Rascunho salvo preservado, sem novo desdobramento ou reenvio. Lote continua nas demais ordens.')
+      etapa('Ordem '+ordem['protocolo']+' pendente: RASCUNHO_SALVO preservado; continuando sem reenviar.')
+     elif anterior:
       etapa('Ordem '+ordem['protocolo']+' já registrada: '+anterior['estado']+'; conferir/salvar recibo sem reenviar desbloqueio.')
       ordem.update(classificacao='IRRISÓRIO',bloqueado=anterior['plano']['bloqueado'])
       ordem['pdf']=retomar_recibo(page,anterior,destino,diario,cancelar)

@@ -32,6 +32,6 @@ class ConfirmarSemSenha(unittest.TestCase):
   self.site(confirmar_desabilitado=True);ret=self.executar()
   self.assertIn('Confirmar permanece desabilitado',ret['motivo']);self.assertEqual(self.contador('confirmar'),0);self.assertEqual(self.contador('salvar'),1)
   diario=json.loads((self.base/'diario'/'ordens.json').read_text());self.assertEqual(next(iter(diario.values()))['estado'],'RASCUNHO_SALVO')
-  self.page.goto(URL_ORDENS);ret=self.executar();self.assertIn('RASCUNHO_SALVO',ret['motivo']);self.assertEqual(self.contador('confirmar'),0);self.assertEqual(self.contador('salvar'),1)
+  self.page.goto(URL_ORDENS);ret=self.executar();self.assertEqual(ret['motivo'],'FINALIZADO COM PENDENCIAS');self.assertEqual(self.contador('confirmar'),0);self.assertEqual(self.contador('salvar'),1)
 
 if __name__=='__main__':unittest.main(verbosity=2)
