@@ -154,3 +154,7 @@ Não consulta o campo de senha. Aguarda Confirmar habilitado pelo site; desabili
 ### Integrado 1.3.50
 
 RASCUNHO_SALVO fica pendente e não impede outras ordens/processos. O registro é preservado, sem reenvio, novo desdobramento ou recibo fictício. Estados incertos conservam as proteções anteriores.
+
+### Integrado 1.3.51
+
+Registra ocorrências locais e segue após recuperar a consulta. Reavalia comandos e dados de rascunhos; não repete tentativas de confirmação incertas. Depois do PDF validado: Valor desbloqueado | Recibo Salvo | Pendente de conferência. Aprovar Protocolo permanece humano.

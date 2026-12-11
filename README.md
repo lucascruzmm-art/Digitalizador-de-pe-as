@@ -1,4 +1,24 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.50
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.51
+
+## Desbloqueio — lote contínuo e conferência (1.3.51)
+
+Depois de confirmar o encaminhamento e salvar/validar o PDF, a coluna Observação recebe exatamente:
+
+**Valor desbloqueado | Recibo Salvo | Pendente de conferência**
+
+Uma falha local de consulta, campo, OCR, preparação ou PDF é registrada na ordem/processo e o robô tenta recuperar a consulta para seguir. Ausência de Aprovar Protocolo fica registrada como pendência, com recibo salvo, e não interrompe os demais processos. Esse botão permanece reservado ao humano; o robô não o aciona. O texto da observação é o rótulo operacional solicitado pelo usuário, não uma confirmação da aprovação final no Sisbajud.
+
+O lote só interrompe por parada do operador ou por condição que impeça a continuidade segura, como navegador/sessão não recuperável ou diário inconsistente/não gravável. Diagnósticos das ocorrências ficam em `ocorrencias/<protocolo>/_diagnostico_juiz/` na pasta da execução.
+
+### Rascunhos e ordens existentes
+
+RASCUNHO_SALVO passa a ser reavaliado na página específica da ordem. Com campos editáveis ativos, revalida identidade, total, juiz e instituições antes de preparar. Com apenas Protocolar ativo, pode retomar o rascunho existente sem clicar Salvar novamente, desde que o registro, total, juiz, instituições e resumo de desbloqueio sejam confirmados e não haja operação de transferência. Divergências viram ocorrência para conferência; não se apaga o diário para forçar um novo desdobramento.
+
+Se a ordem já apresentar Gerar Recibo, busca somente o PDF. A situação Não enviada também é aberta para conferir os comandos atuais, em vez de ser ignorada apenas pelo texto da situação. Sem registro confiável ou sem dados/comandos suficientes, anota pendência. Tentativa anterior de confirmação com resultado incerto não é repetida; pode apenas recuperar recibo se o site já o disponibilizar.
+
+Recibos já validados são copiados para a pasta da execução atual sem reenviar protocolo. A observação de sucesso só aparece após validação do PDF; erros de recibo e rascunhos pendentes não recebem Recibo Salvo.
+
+**Atualização:** use a pasta completa da 1.3.51. Nenhuma dependência nova. Validação com cenários simulados; confirmar na página real. Detalhes: [docs/VALIDACAO_1_3_51.md](docs/VALIDACAO_1_3_51.md).
 
 ## Desbloqueio — continuar após rascunho salvo (1.3.50)
 

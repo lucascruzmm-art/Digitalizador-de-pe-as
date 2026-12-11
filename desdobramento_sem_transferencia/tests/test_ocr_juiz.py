@@ -51,7 +51,7 @@ class CapturaOCR(unittest.TestCase):
  def test_ocr_ambiguo_nao_seleciona_nem_protocola(self):
   o._CACHE.clear();self.site([f.item()])
   with patch('desdobrar_ordens.ocr_windows.ler_arvore_com_ocr_windows',return_value=[dict(text=' '.join(o.JUIZES[:2]))]):ret=self.executar()
-  self.assertIn('OCR',ret['motivo']);self.assertEqual(self.contador('acao_selecionada'),0);self.assertEqual(self.contador('confirmar'),0)
-  diagnostico=ret['pasta']/'_diagnostico_juiz'/'diagnostico.json';self.assertTrue(diagnostico.exists())
+  self.assertIn('OCR',str(self.eventos));self.assertEqual(self.contador('acao_selecionada'),0);self.assertEqual(self.contador('confirmar'),0)
+  diagnostico=ret['pasta']/'ocorrencias'/'20260084667784'/'_diagnostico_juiz'/'diagnostico.json';self.assertTrue(diagnostico.exists())
 
 if __name__=='__main__':unittest.main(verbosity=2)

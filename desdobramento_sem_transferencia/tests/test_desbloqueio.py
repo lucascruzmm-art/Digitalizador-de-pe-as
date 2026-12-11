@@ -133,7 +133,7 @@ class Desbloqueio(unittest.TestCase):
   self.assertEqual(self.contador('salvar'),0)
  def test_confirmar_desabilitado_nao_confirma_nem_repete_salvar(self):
   self.site([item(confirmar_desabilitado=True)]);ret=self.executar();self.assertIn('ERRO',ret['motivo']);self.assertEqual(self.contador('salvar'),1);self.assertEqual(self.contador('confirmar'),0)
-  self.page.goto(URL_ORDENS);ret=self.executar();self.assertEqual(ret['motivo'],'FINALIZADO COM PENDENCIAS');self.assertEqual(self.contador('salvar'),1)
+  self.page.goto(URL_ORDENS);ret=self.executar();self.assertEqual(ret['motivo'],'FINALIZADO COM ERROS');self.assertEqual(self.contador('salvar'),1)
  def test_recibo_rejeitado_retoma_sem_reenviar_ordem(self):
   o=item();o['recibo']=recibo(P1,o['protocolo'],titulo='OUTRO DOCUMENTO');self.site([o]);ret=self.executar()
   self.assertIn('ERRO',ret['motivo']);self.assertEqual(self.contador('confirmar'),1);self.assertTrue(list(ret['pasta'].rglob('_diagnostico_pdf/*.pdf')))

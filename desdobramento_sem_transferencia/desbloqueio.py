@@ -17,6 +17,7 @@ else:
  from planilhas import exportar_excel,salvar_estado
 
 class ConferenciaNecessaria(RuntimeError):pass
+class DiarioInconsistente(ConferenciaNecessaria):pass
 
 
 def diretorio_estado():
@@ -50,20 +51,22 @@ class Diario:
   self.caminho=Path(caminho)
   try:self.dados=json.loads(self.caminho.read_text(encoding='utf-8'))
   except FileNotFoundError:self.dados={}
-  except (ValueError,OSError) as exc:raise ConferenciaNecessaria('Diário de desbloqueios ilegível; confira antes de continuar.') from exc
-  if not isinstance(self.dados,dict):raise ConferenciaNecessaria('Formato do diário de desbloqueios não reconhecido.')
+  except (ValueError,OSError) as exc:raise DiarioInconsistente('Diário de desbloqueios ilegível; confira antes de continuar.') from exc
+  if not isinstance(self.dados,dict):raise DiarioInconsistente('Formato do diário de desbloqueios não reconhecido.')
  def obter(self,processo,protocolo):
   registro=self.dados.get(processo+'|'+protocolo)
   if registro:
    try:
     plano=registro['plano']
     if plano['processo']!=processo or plano['protocolo']!=protocolo or plano['assinatura']!=assinatura(plano):raise ValueError('Identidade ou assinatura divergente')
-   except (KeyError,TypeError,ValueError) as exc:raise ConferenciaNecessaria('Registro de desbloqueio inconsistente; conferir manualmente.') from exc
+   except (KeyError,TypeError,ValueError) as exc:raise DiarioInconsistente('Registro de desbloqueio inconsistente; conferir manualmente.') from exc
   return registro
  def gravar(self,plano,estado,**extra):
   chave=plano['processo']+'|'+plano['protocolo']
   valor=dict(self.dados.get(chave,{}));valor.update(plano=copy.deepcopy(plano),estado=estado,data_hora=datetime.now().isoformat(timespec='seconds'),**extra)
-  self.dados[chave]=valor;salvar_estado(self.caminho,self.dados)
+  self.dados[chave]=valor
+  try:salvar_estado(self.caminho,self.dados)
+  except OSError as exc:raise DiarioInconsistente('Não foi possível gravar o diário antes de continuar.') from exc
 
 
 def extrair_juiz(texto):
@@ -389,7 +392,13 @@ def salvar_e_protocolar(page,plano,diario,cancelar,log=lambda t:None,encaminhar_
  protocolo=page.get_by_role('button',name='Protocolar',exact=True)
  protocolo.wait_for(state='visible',timeout=20000)
  protocolo=consulta.unico(protocolo,'Protocolar desbloqueio')
- diario.gravar(plano,'RASCUNHO_SALVO')
+ diario.gravar(plano,'RASCUNHO_SALVO',url_rascunho=page.url)
+ return protocolar_salvo(page,plano,diario,cancelar,log,encaminhar_aprovacao)
+
+
+def protocolar_salvo(page,plano,diario,cancelar,log=lambda t:None,encaminhar_aprovacao=False):
+ consulta.conferir_identidade(page,plano['processo'],plano['protocolo'])
+ protocolo=consulta.unico(page.get_by_role('button',name='Protocolar',exact=True),'Protocolar rascunho existente')
  consulta.conferir_parada(cancelar);protocolo.click(timeout=10000)
  page.locator('mat-dialog-container,[role="dialog"]').filter(has=page.get_by_text('Protocolar',exact=True)).first.wait_for(state='visible',timeout=15000)
  modal=page.get_by_role('dialog').filter(has=page.get_by_text('Protocolar',exact=True))
@@ -412,10 +421,7 @@ def salvar_e_protocolar(page,plano,diario,cancelar,log=lambda t:None,encaminhar_
  consulta.unico(page.get_by_role('button',name='Gerar Recibo',exact=True),'Gerar Recibo')
  if encaminhar_aprovacao:
   # Apenas inspeciona a etapa humana. Nunca clica em Aprovar Protocolo.
-  aprovar=page.get_by_role('button',name='Aprovar Protocolo',exact=True)
-  try:aprovar.wait_for(state='visible',timeout=5000)
-  except PlaywrightTimeout:pass
-  pendente=aprovar.count()==1 and aprovar.is_visible()
+  pendente=etapa_aprovacao_visivel(page)
   diario.gravar(plano,'PROTOCOLADO_PENDENTE_APROVACAO' if pendente else 'PROTOCOLADO_APROVACAO_NAO_IDENTIFICADA',url_recibo=page.url,encaminhar_aprovacao=True,aprovacao_final_pendente=pendente)
   log('Etapa Aprovar Protocolo identificada; aprovação final reservada ao escrevente.' if pendente else 'Etapa Aprovar Protocolo não identificada. Salvando o recibo antes da conferência.')
   return pendente
@@ -470,7 +476,19 @@ def retomar_recibo(page,entrada,destino,diario,cancelar):
   raise ConferenciaNecessaria('Ordem com etapa anterior '+estado+'. Confira-a no Sisbajud antes de continuar; o robô não repetirá Salvar/Protocolar/Confirmar.')
  anterior=Path(entrada.get('recibo',''))
  if estado.startswith('RECIBO_SALVO') and anterior.is_file():
-  validar_recibo(anterior.read_bytes(),plano['processo'],plano['protocolo']);return str(anterior.resolve())
+  dados=anterior.read_bytes();validar_recibo(dados,plano['processo'],plano['protocolo'])
+  destino=Path(destino);destino.parent.mkdir(parents=True,exist_ok=True)
+  if destino.resolve()!=anterior.resolve():
+   if destino.exists():
+    if destino.read_bytes()!=dados:raise ConferenciaNecessaria('Recibo de destino existente difere do arquivo validado; não sobrescrever.')
+   else:
+    tmp=destino.with_suffix('.copiando.pdf')
+    try:
+     with tmp.open('xb') as arquivo:arquivo.write(dados);arquivo.flush();os.fsync(arquivo.fileno())
+     os.replace(tmp,destino)
+    finally:tmp.unlink(missing_ok=True)
+   diario.gravar(plano,estado,recibo=str(destino.resolve()))
+  return str(destino.resolve())
  url=entrada.get('url_recibo','');u=urlsplit(url)
  if u.scheme!='https' or u.hostname!='sisbajud.cnj.jus.br' or not re.fullmatch(r'/ordem-judicial/[^/]+/detalhar/?',u.path):raise ConferenciaNecessaria('Endereço do recibo não confirmado no diário.')
  consulta.conferir_parada(cancelar);page.goto(url,wait_until='domcontentloaded',timeout=30000)
@@ -480,8 +498,128 @@ def retomar_recibo(page,entrada,destino,diario,cancelar):
  diario.gravar(plano,estado_recibo,recibo=recibo);return recibo
 
 
+OBS_ENCAMINHADO='Valor desbloqueado | Recibo Salvo | Pendente de conferência'
+
+
+def resumir_desbloqueio(reg):
+ consulta.resumir(reg)
+ reg['observacao']='/'.join(OBS_ENCAMINHADO if o.get('recibo_encaminhamento_confirmado') else o.get('classificacao','') for o in reg['ordens'] if o.get('recibo_encaminhamento_confirmado') or o.get('classificacao'))
+
+
+def etapa_aprovacao_visivel(page):
+ # Inspeção, nunca aprovação. O controle também pode ser link/texto de Material antigo.
+ return any(e.is_visible() for e in page.get_by_text('Aprovar Protocolo',exact=True).all())
+
+
+def concluir_recibo(page,plano,ordem,destino,diario,cancelar,etapa,encaminhar_aprovacao,pendente):
+ recibo=salvar_recibo(page,plano,destino,cancelar)
+ estado=('RECIBO_SALVO_PENDENTE_APROVACAO' if pendente else 'RECIBO_SALVO_APROVACAO_NAO_IDENTIFICADA') if encaminhar_aprovacao else 'RECIBO_SALVO'
+ diario.gravar(plano,estado,recibo=recibo,encaminhar_aprovacao=bool(encaminhar_aprovacao),aprovacao_final_pendente=bool(pendente))
+ ordem.update(pdf=recibo,recibo_encaminhamento_confirmado=True,estado='AGUARDANDO' if encaminhar_aprovacao else 'CONCLUIDO',detalhe='Pendente de aprovação humana. '+('Etapa identificada no perfil atual.' if pendente else 'Etapa de aprovação não identificada neste perfil; recibo preservado.') if encaminhar_aprovacao else 'Recibo salvo e validado.')
+ etapa(OBS_ENCAMINHADO+' | '+plano['processo'])
+
+
+def abrir_existente_na_lista(page,processo,ordem,cancelar):
+ linha,_=consulta.localizar_ordem(page,processo,ordem['protocolo'],cancelar)
+ menu=linha.get_by_role('button',name=re.compile(r'a[cç][oõ]es|mais|more',re.I))
+ if not any(e.is_visible() for e in menu.all()):menu=linha.locator('td,mat-cell,[role="cell"]').last.locator('button')
+ consulta.unico(menu,'Ações da ordem existente').click(timeout=10000)
+ alvo=page.get_by_role('menuitem',name='Detalhar',exact=True)
+ if not any(e.is_visible() for e in alvo.all()):alvo=page.get_by_text('Detalhar',exact=True)
+ consulta.unico(alvo,'Detalhar ordem existente').click(timeout=10000)
+ page.wait_for_url(re.compile(r'^https://sisbajud\.cnj\.jus\.br/ordem-judicial/[^/]+/(?:desdobrar|detalhar)/?(?:\?.*)?$'),timeout=20000)
+ consulta.aguardar_identidade(page,processo,ordem['protocolo'],cancelar)
+
+
+def rascunho_ou_existente(page,entrada,processo,ordem,destino,diario,cancelar,etapa,encaminhar_aprovacao,exportar_resultado):
+ """Reavalia comandos; só RASCUNHO_SALVO confirmado pode ser novamente encaminhado."""
+ consulta.conferir_identidade(page,processo,ordem['protocolo'])
+ recibos=[e for e in page.get_by_role('button',name='Gerar Recibo',exact=True).all() if e.is_visible()]
+ if recibos:
+  if entrada:plano=entrada['plano']
+  else:
+   valores=valores_do_cabecalho(page,cancelar)
+   plano=dict(processo=processo,protocolo=ordem['protocolo'],juiz='',bloqueado=valores['bloqueado'],contas=[],url=page.url);plano['assinatura']=assinatura(plano)
+   ordem.update(valores)
+  pendente=etapa_aprovacao_visivel(page)
+  diario.gravar(plano,'PROTOCOLADO_PENDENTE_APROVACAO' if pendente else 'PROTOCOLADO_APROVACAO_NAO_IDENTIFICADA',url_recibo=page.url,encaminhar_aprovacao=True,aprovacao_final_pendente=pendente)
+  concluir_recibo(page,plano,ordem,destino,diario,cancelar,etapa,True,pendente);return
+ if entrada and entrada['estado']!='RASCUNHO_SALVO':
+  ordem.update(estado='AGUARDANDO',detalhe='Etapa anterior '+entrada['estado']+' sem recibo disponível; nenhum reenvio.');return
+ if not encaminhar_aprovacao:
+  ordem.update(estado='AGUARDANDO',detalhe='Retomada automática exige encaminhamento para a aprovação humana final.');return
+ salvar=[e for e in page.get_by_role('button',name='Salvar',exact=True).all() if e.is_visible()]
+ protocolar=[e for e in page.get_by_role('button',name='Protocolar',exact=True).all() if e.is_visible()]
+ if len(salvar)==1 and not salvar[0].is_enabled() and not protocolar:
+  plano,valores=criar_plano(page,processo,ordem['protocolo'],cancelar,etapa);ordem.update(valores)
+  if plano is None:ordem.update(estado='CONCLUIDO',detalhe='Total atual fora da faixa irrisória; nenhum desbloqueio realizado.');return
+  if entrada and plano['assinatura']!=entrada['plano']['assinatura']:raise ConferenciaNecessaria('Dados atuais do rascunho divergem do registro anterior; conferir antes de prosseguir.')
+  etapa('Campos de desbloqueio ativos e dados revalidados; retomando a mesma ordem.')
+  preparar_ordem_aberta(page,processo,ordem,destino,diario,cancelar,etapa,None,exportar_resultado,True,plano=plano);return
+ if len(protocolar)==1 and protocolar[0].is_enabled() and not salvar and entrada:
+  plano=entrada['plano'];valores=valores_do_cabecalho(page,cancelar)
+  if valores['classificacao']!='IRRISÓRIO' or Decimal(valores['bloqueado'])!=Decimal(plano['bloqueado']):raise ConferenciaNecessaria('Total atual não confirma o rascunho irrisório registrado.')
+  if juiz_da_ordem(page,[],cancelar)!=plano['juiz']:raise ConferenciaNecessaria('Juiz atual difere do rascunho registrado.')
+  for conta in plano['contas']:
+   cabecalhos=[h for h in page.locator('mat-expansion-panel-header,.mat-expansion-panel-header').all() if h.is_visible() and normalizar(h.inner_text())==normalizar(conta['banco'])]
+   if len(cabecalhos)!=1:raise ConferenciaNecessaria('Instituição do rascunho não localizada de forma única para conferir.')
+   if cabecalhos[0].get_attribute('aria-expanded')=='false':consulta.clicar_estavel(page,cabecalhos[0],'Conferir instituição registrada',cancelar)
+   operacoes=cabecalhos[0].evaluate(r'''h=>{
+    const p=h.closest('mat-expansion-panel,.mat-expansion-panel');const textos=[];
+    for(const e of p.querySelectorAll('mat-select,select,[role="combobox"]'))textos.push(e.tagName==='SELECT'?e.selectedOptions[0]?.textContent||'':e.innerText||'');
+    for(const t of p.querySelectorAll('table,mat-table,[role="table"]')){
+     const nomes=[...t.querySelectorAll('thead th,thead td,mat-header-cell,[role="columnheader"]')].map(e=>(e.innerText||'').toLowerCase().replace(/[^a-z]/g,''));const i=nomes.indexOf('tipodeordem');
+     const linhas=[...t.querySelectorAll('tbody tr,mat-row,[role="row"]')];if(i>=0&&linhas.length){const c=linhas.at(-1).querySelectorAll('td,mat-cell,[role="cell"]')[i];if(c)textos.push(c.innerText||'');}
+    }
+    return textos;
+   }''')
+   if any('TRANSFER' in normalizar(t) for t in operacoes):raise ConferenciaNecessaria('Rascunho contém operação de transferência; não será protocolado pelo desbloqueio de irrisórios.')
+  texto=page.locator('body').evaluate('e=>{const c=e.cloneNode(true);c.querySelectorAll("script,style,input,textarea,select,mat-select,[role=option]").forEach(x=>x.remove());return c.textContent||""}')
+  if 'DESBLOQUE' not in normalizar(texto):raise ConferenciaNecessaria('Resumo salvo não comprova operação de desbloqueio; conferir rascunho.')
+  for conta in plano['contas']:
+   if normalizar(conta['banco']) not in normalizar(texto):raise ConferenciaNecessaria('Instituição do rascunho não confirmada na página atual.')
+  if not plano['contas']:raise ConferenciaNecessaria('Rascunho sem instituições registradas para conferir.')
+  etapa('Protocolar ativo no rascunho existente; retomando sem clicar Salvar novamente.')
+  pendente=protocolar_salvo(page,plano,diario,cancelar,etapa,True)
+  ordem.update(classificacao='IRRISÓRIO',bloqueado=plano['bloqueado'])
+  concluir_recibo(page,plano,ordem,destino,diario,cancelar,etapa,True,pendente);return
+ ordem.update(estado='AGUARDANDO',detalhe='Ordem existente sem comandos de desbloqueio/protocolo disponíveis ou com alterações não verificadas.');etapa(ordem['detalhe'])
+
+
+def preparar_ordem_aberta(page,processo,ordem,destino,diario,cancelar,etapa,revisar,exportar_resultado,encaminhar_aprovacao,plano=None):
+ if plano is None:plano,valores=criar_plano(page,processo,ordem['protocolo'],cancelar,etapa)
+ else:valores=dict(classificacao='IRRISÓRIO',bloqueado=plano['bloqueado'],divida='',detalhe='')
+ if exportar_resultado and valores['classificacao']=='':valores=consulta.ler_valores_da_ordem(page,cancelar,etapa)
+ ordem.update(valores)
+ if exportar_resultado:ordem['pdf_resultado']=consulta.exportar_pdf(page,processo,ordem['protocolo'],Path(destino).parent/'resultados'/Path(destino).name,cancelar)
+ if plano is None:
+  ordem.update(estado='CONCLUIDO',detalhe='Não é irrisório: nenhum desbloqueio realizado.');etapa('Ordem '+ordem['protocolo']+' fora da faixa irrisória.');return
+ salvar=consulta.unico(page.get_by_role('button',name='Salvar',exact=True),'Salvar')
+ if salvar.is_enabled() or page.get_by_role('button',name='Protocolar',exact=True).count():raise ConferenciaNecessaria('Alterações ou protocolo preexistente: conferir o estado atual.')
+ etapa('Juiz identificado: '+plano['juiz']+' | Contas verdes: '+str(len(plano['contas'])))
+ escolha=plano['assinatura'] if encaminhar_aprovacao else revisar(copy.deepcopy(plano))
+ if escolha=='parar' or cancelar():raise consulta.Interrompido('Parada solicitada na revisão do desbloqueio.')
+ if escolha!=plano['assinatura']:ordem.update(estado='AGUARDANDO',detalhe='Desbloqueio não aprovado pelo operador.');return
+ novo,_=criar_plano(page,processo,ordem['protocolo'],cancelar)
+ if not novo or novo['assinatura']!=plano['assinatura'] or salvar.is_enabled() or page.get_by_role('button',name='Protocolar',exact=True).count():raise ConferenciaNecessaria('Dados/alterações mudaram antes da preparação; conferir ordem.')
+ diario.gravar(plano,'PREPARACAO_VALIDADA' if encaminhar_aprovacao else 'REVISAO_APROVADA',encaminhar_aprovacao=bool(encaminhar_aprovacao))
+ selecionar_desbloqueios(page,plano,cancelar,etapa)
+ pendente=salvar_e_protocolar(page,plano,diario,cancelar,etapa,encaminhar_aprovacao=encaminhar_aprovacao)
+ ordem.update(estado='PROTOCOLADO',detalhe='Encaminhamento confirmado; salvando recibo.')
+ concluir_recibo(page,plano,ordem,destino,diario,cancelar,etapa,encaminhar_aprovacao,pendente)
+
+
+def abrir_registro(page,entrada,cancelar):
+ url=entrada.get('url_rascunho') or entrada.get('url_recibo') or entrada['plano'].get('url','');u=urlsplit(url)
+ if u.scheme!='https' or u.hostname!='sisbajud.cnj.jus.br' or u.username or u.password or u.query or u.fragment or not re.fullmatch(r'/ordem-judicial/[^/]+/(?:desdobrar|detalhar)/?',u.path):raise ConferenciaNecessaria('Endereço específico da ordem não está disponível no registro para retomar com segurança.')
+ consulta.conferir_parada(cancelar);page.goto(url,wait_until='domcontentloaded',timeout=30000)
+ atual=urlsplit(page.url)
+ if atual.hostname!='sisbajud.cnj.jus.br' or atual.scheme!='https':raise consulta.RecuperacaoInsegura('A sessão saiu do Sisbajud.')
+ if atual.path.split('/')[:3]!=u.path.split('/')[:3]:raise ConferenciaNecessaria('A navegação não confirmou o mesmo identificador da ordem.')
+ consulta.aguardar_identidade(page,entrada['plano']['processo'],entrada['plano']['protocolo'],cancelar)
+
+
 def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cancelar=lambda:False,evento=lambda t,d:None,revisar=None,exportar_resultado=False,estado_base=None,encaminhar_aprovacao=False):
- """Encaminhar reserva Aprovar Protocolo ao humano; o modo legado exige revisar."""
  if revisar is None and not encaminhar_aprovacao:raise ValueError('O desbloqueio exige revisão humana por ordem antes do protocolo.')
  periodo_valido(*periodo);consulta.preparar_pagina(page);page.set_default_timeout(10000)
  dados=copy.deepcopy(registros);escolhidos=set(processos) if processos is not None else {r['processo'] for r in dados}
@@ -489,13 +627,29 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
  if not lista:raise ValueError('Nenhum processo selecionado.')
  pasta=consulta.criar_pasta(Path(pasta_base));evento('pasta',str(pasta.resolve()));motivo='CONCLUIDO';pesquisados=0
  def etapa(t):evento('log',t);evento('fase',t)
- etapa('Motor de desbloqueio 1.3.50 | OCR local com seis juízes | '+str(Path(__file__).resolve()))
+ etapa('Motor de desbloqueio 1.3.51 | OCR local com seis juízes | '+str(Path(__file__).resolve()))
  def salvar():
   exportar_excel(pasta/'RESULTADO.xlsx',dados);salvar_estado(pasta/'estado_execucao.json',dados);evento('linhas',copy.deepcopy(dados))
  def atualizar(reg):
   for r in dados:
    if r is not reg and r['processo']==reg['processo']:r.update({k:copy.deepcopy(v) for k,v in reg.items() if k!='linha'})
   salvar()
+ def ocorrencia(reg,ordem,exc):
+  if isinstance(exc,(consulta.Interrompido,DiarioInconsistente)) or cancelar():raise exc
+  if ordem is not None:ordem.update(estado='ERRO',detalhe=str(exc))
+  if urlsplit(page.url).hostname=='sisbajud.cnj.jus.br':
+   try:
+    if __package__:from .diagnostico_juiz import salvar_diagnostico
+    else:from diagnostico_juiz import salvar_diagnostico
+    nome=re.sub(r'[^0-9A-Za-z_-]','_',ordem['protocolo'] if ordem else reg['processo'])
+    etapa('Diagnóstico da ocorrência: '+str(salvar_diagnostico(page,pasta/'ocorrencias'/nome,exc,__file__)))
+   except Exception as diag:etapa('Diagnóstico indisponível: '+str(diag))
+  consulta.atualizar_arquivos(reg);resumir_desbloqueio(reg)
+  if ordem is None:reg.update(estado='ERRO',resultado='Erro na consulta: '+str(exc))
+  etapa('Ocorrência registrada; tentando continuar o lote: '+str(exc));atualizar(reg)
+  try:consulta.recuperar(page,cancelar,etapa)
+  except consulta.Interrompido:raise
+  except Exception as falha:raise consulta.RecuperacaoInsegura('Não foi possível recuperar navegador/sessão para continuar: '+str(falha)) from falha
  exportar_excel(pasta/'ENTRADA_CONSULTADA.xlsx',[r for r in dados if r['processo'] in escolhidos])
  salvar_estado(pasta/'PARAMETROS.json',dict(rotina='desbloqueio_irrisorios',data_inicial=periodo[0],data_final=periodo[1],limite_exclusivo='150.00',revisao_humana_por_ordem=not encaminhar_aprovacao,aprovacao_final_humana=True,encaminhar_aprovacao=bool(encaminhar_aprovacao),exportar_resultado=bool(exportar_resultado)))
  with diario_exclusivo(estado_base or diretorio_estado()) as diario:
@@ -503,83 +657,45 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
    for processo in lista:
     consulta.conferir_parada(cancelar);reg=next(r for r in dados if r['processo']==processo)
     reg.update(estado='EM EXECUCAO',observacao='',resultado='Consultando para desbloqueio...',ordens=[],pdf='',pdfs=[],data_inicial=periodo[0],data_final=periodo[1]);atualizar(reg)
-    primeiras=consulta.consultar(page,processo,cancelar,periodo,etapa);ordens=consulta.coletar_ordens(page,processo,primeiras,cancelar);consulta.conferir_periodo_ordens(ordens,periodo);reg['ordens']=ordens
-    for indice,ordem in enumerate(ordens):
-     ordem.update(sequencia=indice+1,arquivo=consulta.nome_pdf_ordem(processo,indice))
-     destino=pasta/ordem['arquivo'];anterior=diario.obter(processo,ordem['protocolo'])
-     if anterior and anterior['estado']=='RASCUNHO_SALVO':
-      ordem.update(estado='AGUARDANDO',classificacao='IRRISÓRIO',bloqueado=anterior['plano']['bloqueado'],detalhe='Rascunho salvo preservado, sem novo desdobramento ou reenvio. Lote continua nas demais ordens.')
-      etapa('Ordem '+ordem['protocolo']+' pendente: RASCUNHO_SALVO preservado; continuando sem reenviar.')
-     elif anterior:
-      etapa('Ordem '+ordem['protocolo']+' já registrada: '+anterior['estado']+'; conferir/salvar recibo sem reenviar desbloqueio.')
-      ordem.update(classificacao='IRRISÓRIO',bloqueado=anterior['plano']['bloqueado'])
-      ordem['pdf']=retomar_recibo(page,anterior,destino,diario,cancelar)
-      if anterior.get('encaminhar_aprovacao'):
-       ordem.update(estado='AGUARDANDO',detalhe='Recibo de ordem já encaminhada; aprovação final humana não executada pelo robô.')
-       if not anterior.get('aprovacao_final_pendente'):raise ConferenciaNecessaria('Recibo preservado. Aprovação pendente não identificada no registro anterior; conferir manualmente antes de novos protocolos.')
-      else:ordem.update(estado='CONCLUIDO',detalhe='Recibo de ordem já protocolada; nenhum reenvio.')
-     elif normalizar(ordem['situacao'])!='RESPONDIDA':
-      ordem.update(estado='AGUARDANDO',detalhe=ordem['situacao']);etapa('Ordem '+ordem['protocolo']+' aguardando: '+ordem['situacao'])
-     else:
-      # Reconstrói a lista para cada ordem, inclusive após salvar/protocolar a anterior.
-      if indice:consulta.reconsultar_para_ordem(page,processo,ordem,periodo,cancelar,etapa)
-      if not consulta.abrir_ordem(page,processo,ordem,cancelar,etapa):ordem.update(estado='AGUARDANDO',detalhe=ordem['situacao'])
-      else:
-       plano,valores=criar_plano(page,processo,ordem['protocolo'],cancelar,etapa)
-       if exportar_resultado and valores['classificacao']=='':valores=consulta.ler_valores_da_ordem(page,cancelar,etapa)
-       ordem.update(valores)
-       if exportar_resultado:ordem['pdf_resultado']=consulta.exportar_pdf(page,processo,ordem['protocolo'],pasta/'resultados'/ordem['arquivo'],cancelar)
-       if plano is None:
-        ordem.update(estado='CONCLUIDO',detalhe='Não é irrisório: nenhum desbloqueio realizado.')
-        etapa('Ordem '+ordem['protocolo']+' ignorada: total do cabeçalho fora da faixa maior que zero e menor que R$ 150.')
-       elif not plano['contas']:raise ConferenciaNecessaria('Nenhuma conta verde identificada no plano; conferir a ordem antes de continuar.')
-       else:
-        salvar_botao=consulta.unico(page.get_by_role('button',name='Salvar',exact=True),'Salvar')
-        if salvar_botao.is_enabled() or page.get_by_role('button',name='Protocolar',exact=True).count():raise ConferenciaNecessaria('Há alterações ou rascunho preexistente na ordem; conferir manualmente.')
-        etapa('Juiz identificado: '+plano['juiz']+' | Contas verdes: '+str(len(plano['contas'])))
-        if encaminhar_aprovacao:
-         etapa('Preparar encaminhamento para aprovação final humana, sem janela intermediária: '+processo+' | '+ordem['protocolo'])
-         escolha=plano['assinatura']
-        else:
-         etapa('Aguardando revisão humana do desbloqueio: '+processo+' | '+ordem['protocolo'])
-         escolha=revisar(copy.deepcopy(plano))
-        if escolha=='parar' or cancelar():raise consulta.Interrompido('Parada solicitada na revisão do desbloqueio.')
-        if escolha!=plano['assinatura']:ordem.update(estado='AGUARDANDO',detalhe='Desbloqueio não aprovado pelo operador; nada enviado.')
-        else:
-         # A aprovação é vinculada aos dados desta ordem. Mudanças exigem nova revisão.
-         novo,_=criar_plano(page,processo,ordem['protocolo'],cancelar)
-         if not novo or novo['assinatura']!=plano['assinatura'] or salvar_botao.is_enabled() or page.get_by_role('button',name='Protocolar',exact=True).count():raise ConferenciaNecessaria('Dados ou alterações mudaram durante a revisão; nenhuma ordem será enviada.')
-         diario.gravar(plano,'PREPARACAO_VALIDADA' if encaminhar_aprovacao else 'REVISAO_APROVADA',encaminhar_aprovacao=bool(encaminhar_aprovacao))
-         selecionar_desbloqueios(page,plano,cancelar,etapa)
-         pendente=salvar_e_protocolar(page,plano,diario,cancelar,etapa,encaminhar_aprovacao=encaminhar_aprovacao)
-         ordem.update(estado='PROTOCOLADO',detalhe='Desbloqueio protocolado; salvando recibo.');atualizar(reg)
-         recibo=salvar_recibo(page,plano,destino,cancelar)
-         if encaminhar_aprovacao:
-          diario.gravar(plano,'RECIBO_SALVO_PENDENTE_APROVACAO' if pendente else 'RECIBO_SALVO_APROVACAO_NAO_IDENTIFICADA',recibo=recibo)
-          ordem.update(pdf=recibo,estado='AGUARDANDO',detalhe='Recibo salvo; aguardando aprovação final humana no Sisbajud.' if pendente else 'Recibo salvo; etapa de aprovação não identificada. Conferir manualmente.')
-          atualizar(reg)
-          if not pendente:raise ConferenciaNecessaria('Recibo salvo em '+recibo+'. Aprovar Protocolo não foi identificado; lote interrompido antes de novos protocolos. Não reenviar esta ordem.')
-         else:
-          diario.gravar(plano,'RECIBO_SALVO',recibo=recibo)
-          ordem.update(pdf=recibo,estado='CONCLUIDO',detalhe='Desbloqueio protocolado após revisão; recibo salvo e validado.')
-     consulta.atualizar_arquivos(reg);consulta.resumir(reg);atualizar(reg)
-     if indice+1<len(ordens):page.goto(consulta.URL_ORDENS,wait_until='domcontentloaded',timeout=30000)
-    consulta.atualizar_arquivos(reg);consulta.resumir(reg);atualizar(reg);pesquisados+=1
-    page.goto(consulta.URL_ORDENS,wait_until='domcontentloaded',timeout=30000)
-  except Exception as exc:
-   if isinstance(exc,ConferenciaNecessaria):
     try:
-     if __package__:from .diagnostico_juiz import salvar_diagnostico
-     else:from diagnostico_juiz import salvar_diagnostico
-     etapa('Diagnóstico local de leitura da ordem: '+str(salvar_diagnostico(page,pasta,exc,__file__)))
-    except Exception as diagnostico_erro:etapa('Não foi possível gravar o diagnóstico de leitura: '+str(diagnostico_erro))
-   estado='INTERROMPIDO' if isinstance(exc,consulta.Interrompido) or cancelar() else 'ERRO'
-   motivo=estado+': '+str(exc);etapa(motivo)
+     primeiras=consulta.consultar(page,processo,cancelar,periodo,etapa);ordens=consulta.coletar_ordens(page,processo,primeiras,cancelar);consulta.conferir_periodo_ordens(ordens,periodo);reg['ordens']=ordens
+    except Exception as exc:
+     ocorrencia(reg,None,exc);pesquisados+=1;continue
+    for indice,ordem in enumerate(ordens):
+     consulta.conferir_parada(cancelar);ordem.update(sequencia=indice+1,arquivo=consulta.nome_pdf_ordem(processo,indice));destino=pasta/ordem['arquivo']
+     try:
+      anterior=diario.obter(processo,ordem['protocolo'])
+      if anterior:
+       ordem.update(classificacao='IRRISÓRIO',bloqueado=anterior['plano']['bloqueado'])
+       if anterior['estado'].startswith(('PROTOCOLADO','RECIBO_SALVO')) and anterior.get('url_recibo'):
+        ordem['pdf']=retomar_recibo(page,anterior,destino,diario,cancelar);ordem.update(recibo_encaminhamento_confirmado=True,estado='AGUARDANDO' if anterior.get('encaminhar_aprovacao') else 'CONCLUIDO',detalhe='Recibo existente preservado; pendente de conferência humana. Nenhum novo protocolo.')
+       else:
+        abrir_registro(page,anterior,cancelar)
+        rascunho_ou_existente(page,anterior,processo,ordem,destino,diario,cancelar,etapa,encaminhar_aprovacao,exportar_resultado)
+      else:
+       if indice:consulta.reconsultar_para_ordem(page,processo,ordem,periodo,cancelar,etapa)
+       if normalizar(ordem['situacao'])=='RESPONDIDA':
+        if consulta.abrir_ordem(page,processo,ordem,cancelar,etapa):preparar_ordem_aberta(page,processo,ordem,destino,diario,cancelar,etapa,revisar,exportar_resultado,encaminhar_aprovacao)
+        else:ordem.update(estado='AGUARDANDO',detalhe=ordem['situacao'])
+       elif normalizar(ordem['situacao']) in ('NAOENVIADA','NAOENVIADO'):
+        abrir_existente_na_lista(page,processo,ordem,cancelar)
+        rascunho_ou_existente(page,None,processo,ordem,destino,diario,cancelar,etapa,encaminhar_aprovacao,exportar_resultado)
+       else:ordem.update(estado='AGUARDANDO',detalhe=ordem['situacao']);etapa('Ordem aguardando: '+ordem['situacao'])
+      consulta.atualizar_arquivos(reg);resumir_desbloqueio(reg);atualizar(reg)
+     except Exception as exc:ocorrencia(reg,ordem,exc)
+     if indice+1<len(ordens):
+      try:consulta.recuperar(page,cancelar,etapa)
+      except consulta.Interrompido:raise
+      except Exception as exc:raise consulta.RecuperacaoInsegura('Consulta indisponível para continuar: '+str(exc)) from exc
+    consulta.atualizar_arquivos(reg);resumir_desbloqueio(reg);atualizar(reg);pesquisados+=1
+    if processo!=lista[-1]:consulta.recuperar(page,cancelar,etapa)
+  except Exception as exc:
+   motivo=('INTERROMPIDO' if isinstance(exc,consulta.Interrompido) or cancelar() else 'ERRO GLOBAL')+': '+str(exc);etapa(motivo)
    if 'reg' in locals():
-    if 'ordem' in locals():ordem.update(estado=estado,detalhe=str(exc))
-    consulta.atualizar_arquivos(reg);consulta.resumir(reg);reg.update(estado=estado,resultado=motivo);atualizar(reg)
+    if 'ordem' in locals() and ordem in reg['ordens']:ordem.update(estado='ERRO',detalhe=str(exc))
+    resumir_desbloqueio(reg);reg.update(estado='INTERROMPIDO' if isinstance(exc,consulta.Interrompido) or cancelar() else 'ERRO',resultado=motivo);atualizar(reg)
   finally:salvar()
  estados={r['processo']:r['estado'] for r in dados if r['processo'] in escolhidos}
  resumo=dict(concluidos=sum(v=='CONCLUIDO' for v in estados.values()),erros=sum(v=='ERRO' for v in estados.values()),aguardando=sum(v=='AGUARDANDO' for v in estados.values()),sem_ordens=sum(v=='SEM ORDENS' for v in estados.values()))
- if motivo=='CONCLUIDO' and resumo['aguardando']:motivo='FINALIZADO COM PENDENCIAS'
+ if motivo=='CONCLUIDO':motivo='FINALIZADO COM ERROS' if resumo['erros'] else 'FINALIZADO COM PENDENCIAS' if resumo['aguardando'] else 'CONCLUIDO'
  return dict(motivo=motivo,resumo=resumo,pasta=pasta,resultado_excel=pasta/'RESULTADO.xlsx',total=len(lista),pesquisados=pesquisados)

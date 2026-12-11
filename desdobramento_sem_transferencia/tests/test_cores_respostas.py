@@ -44,9 +44,9 @@ class CoresRespostas(unittest.TestCase):
  def test_fluxo_sem_conta_detectada_para_na_ordem_e_grava_diagnostico(self):
   self.site([f.item(bancos=[dict(nome='BANCO NÃO RECONHECIDO COMO VERDE',verde=False)])])
   with patch.object(d,'juiz_da_ordem') as juiz:ret=self.executar()
-  self.assertIn('nenhuma conta verde',ret['motivo']);juiz.assert_not_called()
+  self.assertIn('nenhuma conta verde',str(self.eventos));juiz.assert_not_called()
   self.assertEqual(self.contador('salvar'),0);self.assertEqual(self.contador('confirmar'),0)
-  self.assertTrue(self.page.url.endswith('/desdobrar'));self.assertTrue((ret['pasta']/'_diagnostico_juiz'/'diagnostico.json').exists())
+  self.assertTrue(self.page.url.endswith('/ordem-judicial'));self.assertTrue((ret['pasta']/'ocorrencias'/'20260084667784'/'_diagnostico_juiz'/'diagnostico.json').exists())
   self.assertTrue(any('Contas verdes identificadas: 0' in str(v) for t,v in self.eventos if t=='log'))
 
 if __name__=='__main__':unittest.main(verbosity=2)

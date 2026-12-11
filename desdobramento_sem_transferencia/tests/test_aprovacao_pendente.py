@@ -30,10 +30,10 @@ class AprovacaoPendente(unittest.TestCase):
   self.assertTrue(all(v['aprovacao_final_pendente'] for v in diario.values()));self.assertEqual(len(diario),2)
   self.assertFalse(any(t=='revisao_desbloqueio' for t,_ in self.eventos))
   self.assertTrue(any('aguardando aprovação final humana' in str(v).lower() for t,v in self.eventos if t=='linhas'))
- def test_sem_botao_salva_recibo_e_para_antes_da_proxima(self):
+ def test_sem_botao_salva_recibo_e_continua_proxima(self):
   self.site([f.item(),f.item(20260084667785,aprovacao_pendente=True)]);ret=self.executar()
-  self.assertIn('lote interrompido',ret['motivo']);self.assertEqual(self.contador('confirmar'),1);self.assertEqual(self.contador('aprovar_final'),0)
-  self.assertTrue((ret['pasta']/(f.P1+'.pdf')).exists());self.assertFalse((ret['pasta']/(f.P1+' (1).pdf')).exists())
+  self.assertEqual(ret['motivo'],'FINALIZADO COM PENDENCIAS');self.assertEqual(self.contador('confirmar'),2);self.assertEqual(self.contador('aprovar_final'),0)
+  self.assertTrue((ret['pasta']/(f.P1+'.pdf')).exists());self.assertTrue((ret['pasta']/(f.P1+' (1).pdf')).exists())
   diario=json.loads((self.base/'diario'/'ordens.json').read_text());self.assertEqual(next(iter(diario.values()))['estado'],'RECIBO_SALVO_APROVACAO_NAO_IDENTIFICADA')
  def test_recibo_rejeitado_retoma_sem_novo_protocolo(self):
   ordem=f.item(aprovacao_pendente=True);ordem['recibo']=f.recibo(f.P1,ordem['protocolo'],titulo='OUTRO DOCUMENTO');self.site([ordem]);ret=self.executar()
@@ -46,7 +46,7 @@ class AprovacaoPendente(unittest.TestCase):
  def test_estado_incerto_nao_e_reenviado(self):
   ordem=f.item(aprovacao_pendente=True);self.site([ordem]);plano=dict(processo=f.P1,protocolo=ordem['protocolo'],juiz=o.JUIZES[0],bloqueado='1.30',contas=[],url=self.page.url);plano['assinatura']=d.assinatura(plano)
   (self.base/'diario').mkdir();d.Diario(self.base/'diario'/'ordens.json').gravar(plano,'PREPARACAO_VALIDADA',encaminhar_aprovacao=True)
-  ret=self.executar();self.assertIn('PREPARACAO_VALIDADA',ret['motivo']);self.assertEqual(self.contador('confirmar'),0);self.assertEqual(self.contador('salvar'),0)
+  ret=self.executar();self.assertEqual(ret['motivo'],'FINALIZADO COM ERROS');self.assertEqual(self.contador('confirmar'),0);self.assertEqual(self.contador('salvar'),0)
  def test_revisao_legacy_ainda_pode_parar_antes_de_preparar(self):
   self.site([f.item()]);o._CACHE.clear();revisar=Mock(return_value='parar')
   with patch('desdobrar_ordens.ocr_windows.ler_arvore_com_ocr_windows',return_value=[dict(text=o.JUIZES[0])]):
