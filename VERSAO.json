@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.57",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.58",
   "data": "2026-12-11",
-  "revisao": "cancelar_nao_respostas_98_nos_modos_financeiros",
-  "situacao": "1_3_57_aguardando_validacao_nao_respostas",
+  "revisao": "segunda_confirmacao_deposito_apos_salvar",
+  "situacao": "1_3_58_aguardando_validacao_segunda_confirmacao",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -544,6 +544,14 @@
     "alterar_integrais_com_excesso": false,
     "aprovacao_final_humana": true,
     "testes_distintos": 53,
+    "validado_no_sisbajud_real": false
+  },
+  "deposito_1_3_58": {
+    "agencia": "1897",
+    "confirmar_reabertura_sem_redigitar": true,
+    "salvar_novamente_se_protocolar_indisponivel": true,
+    "limite_cliques_salvar": 2,
+    "testes_direcionados": 32,
     "validado_no_sisbajud_real": false
   }
 }

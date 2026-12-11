@@ -192,3 +192,74 @@ def preparar_conta_judicial(page,plano,cancelar,etapa,antes_confirmar=lambda:Non
   plano['confirmacao_deposito']=dict(agencia=AGENCIA_DEPOSITO,processo=plano['processo'],protocolo=plano['protocolo'],assinatura=plano['assinatura'],url=page.url,modal_confirmado=True)
  conferir_conta_salva(page,plano)
  etapa('Agência para depósito confirmada: 1897' if tipo_agencia else 'Dados para depósito confirmados: 1897')
+
+
+def confirmar_deposito_reaberto(page,plano,cancelar,log,antes_confirmar):
+ if __package__:from . import motor as consulta
+ else:import motor as consulta
+ validar_plano(plano);modal=modal_deposito(page)
+ if modal is None:raise erro('Janela de depósito reaberta não localizada.')
+ limite=time.monotonic()+5;campos=[]
+ while time.monotonic()<limite:
+  consulta.conferir_parada(cancelar);campos=campos_rotulados(modal,ROTULO_AGENCIA)
+  if len(campos)==1 and valor_campo(campos[0])==AGENCIA_DEPOSITO:break
+  page.wait_for_timeout(100)
+ if len(campos)!=1 or valor_campo(campos[0])!=AGENCIA_DEPOSITO:raise erro('Janela de depósito reaberta sem agência 1897 confirmada; nenhum clique enviado.')
+ consulta.conferir_identidade(page,plano['processo'],plano['protocolo'])
+ confirmar=consulta.unico(modal.get_by_role('button',name='Confirmar',exact=True),'Confirmar depósito reaberto')
+ limite=time.monotonic()+10
+ while not confirmar.is_enabled():
+  consulta.conferir_parada(cancelar)
+  if time.monotonic()>=limite:raise erro('Confirmar depósito reaberto permanece desabilitado pelo Sisbajud.')
+  page.wait_for_timeout(100)
+ consulta.conferir_parada(cancelar);antes_confirmar()
+ log('Janela de depósito reaberta com agência 1897; confirmando sem redigitar.')
+ confirmar.click(timeout=10000);modal.wait_for(state='hidden',timeout=20000)
+ consulta.conferir_identidade(page,plano['processo'],plano['protocolo'])
+ anterior=plano.get('confirmacao_deposito') or {}
+ plano['confirmacao_deposito']=dict(agencia=AGENCIA_DEPOSITO,processo=plano['processo'],protocolo=plano['protocolo'],assinatura=plano['assinatura'],url=page.url,modal_confirmado=True,confirmacoes=int(anterior.get('confirmacoes',1))+1)
+
+
+def aguardar_apos_salvar(page,cancelar):
+ if __package__:from . import motor as consulta
+ else:import motor as consulta
+ limite=time.monotonic()+20;desde_salvar=None
+ while time.monotonic()<limite:
+  consulta.conferir_parada(cancelar)
+  if modal_deposito(page) is not None:return 'deposito'
+  protocolo=[b for b in page.get_by_role('button',name='Protocolar',exact=True).all() if b.is_visible() and b.is_enabled()]
+  if len(protocolo)==1:return 'protocolar'
+  if len(protocolo)>1:raise erro('Mais de um Protocolar habilitado; nenhum clique realizado.')
+  salvar=[b for b in page.get_by_role('button',name='Salvar',exact=True).all() if b.is_visible() and b.is_enabled()]
+  if len(salvar)==1 and not consulta.carregando(page):
+   if desde_salvar is None:desde_salvar=time.monotonic()
+   if time.monotonic()-desde_salvar>=3:return 'salvar'
+  else:desde_salvar=None
+  page.wait_for_timeout(100)
+ raise erro('Protocolar não ficou ativo após salvar/confirmar o depósito.')
+
+
+def salvar_ate_protocolar(page,plano,diario,cancelar,log):
+ if __package__:from . import motor as consulta
+ else:import motor as consulta
+ validar_plano(plano);tentativas=0;url_antes_salvar=page.url;estado=None
+ def registrar():diario.gravar(plano,'SALVAMENTO_SOLICITADO')
+ while True:
+  consulta.conferir_parada(cancelar);consulta.conferir_identidade(page,plano['processo'],plano['protocolo'])
+  if modal_deposito(page) is not None:
+   confirmar_deposito_reaberto(page,plano,cancelar,log,registrar)
+   estado=aguardar_apos_salvar(page,cancelar)
+   if estado=='protocolar':continue
+   if estado=='deposito':raise erro('Depósito reabriu inesperadamente após confirmar; nenhum clique repetido.')
+  ativos=[b for b in page.get_by_role('button',name='Protocolar',exact=True).all() if b.is_visible() and b.is_enabled()]
+  if len(ativos)==1:
+   if plano.get('confirmacao_deposito') and not prova_valida(page,plano):vincular_minuta_salva(page,plano,url_antes_salvar)
+   conferir_conta_salva(page,plano);return
+  if len(ativos)>1:raise erro('Mais de um Protocolar habilitado; nenhum clique realizado.')
+  if tentativas>=2:raise erro('Protocolar continua indisponível após os dois passos de Salvar; conferir a ordem.')
+  salvar=consulta.unico(page.get_by_role('button',name='Salvar',exact=True),'Salvar transferência')
+  if not salvar.is_enabled():raise erro('Salvar e Protocolar indisponíveis; transferência não será reenviada.')
+  conferir_conta_salva(page,plano)
+  url_antes_salvar=page.url;consulta.conferir_parada(cancelar);registrar()
+  tentativas+=1;log('Salvar transferência'+(' novamente, pois Protocolar não está ativo.' if tentativas==2 else '.'))
+  salvar.click(timeout=10000);estado=aguardar_apos_salvar(page,cancelar)

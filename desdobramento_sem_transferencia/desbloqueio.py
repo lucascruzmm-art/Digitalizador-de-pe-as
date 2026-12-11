@@ -479,27 +479,16 @@ def selecionar_desbloqueios(page,plano,cancelar,etapa=lambda t:None,diario=None)
 
 def salvar_e_protocolar(page,plano,diario,cancelar,log=lambda t:None,encaminhar_aprovacao=False):
  consulta.conferir_parada(cancelar);consulta.conferir_identidade(page,plano['processo'],plano['protocolo'])
- if plano.get('operacao')=='transferencia' and any(e.is_visible() for e in page.get_by_role('button',name='Protocolar',exact=True).all()):
-  if __package__:from .transferencia import conferir_conta_salva
-  else:from transferencia import conferir_conta_salva
-  conferir_conta_salva(page,plano)
-  diario.gravar(plano,'RASCUNHO_SALVO',url_rascunho=page.url)
-  log('Depósito confirmado e Protocolar ativo; prosseguindo sem clicar Salvar novamente.')
-  return protocolar_salvo(page,plano,diario,cancelar,log,encaminhar_aprovacao)
- if plano.get('operacao')=='transferencia' and plano.get('confirmacao_deposito'):
-  if __package__:from .transferencia import conferir_conta_salva
-  else:from transferencia import conferir_conta_salva
-  conferir_conta_salva(page,plano)
- url_antes_salvar=page.url
- diario.gravar(plano,'SALVAMENTO_SOLICITADO')
- consulta.unico(page.get_by_role('button',name='Salvar',exact=True),'Salvar desdobramento').click(timeout=10000)
- protocolo=page.get_by_role('button',name='Protocolar',exact=True)
- protocolo.wait_for(state='visible',timeout=20000)
- protocolo=consulta.unico(protocolo,'Protocolar desdobramento')
  if plano.get('operacao')=='transferencia':
-  if __package__:from .transferencia import vincular_minuta_salva
-  else:from transferencia import vincular_minuta_salva
-  vincular_minuta_salva(page,plano,url_antes_salvar)
+  if __package__:from .transferencia import salvar_ate_protocolar
+  else:from transferencia import salvar_ate_protocolar
+  salvar_ate_protocolar(page,plano,diario,cancelar,log)
+ else:
+  diario.gravar(plano,'SALVAMENTO_SOLICITADO')
+  consulta.unico(page.get_by_role('button',name='Salvar',exact=True),'Salvar desdobramento').click(timeout=10000)
+  protocolo=page.get_by_role('button',name='Protocolar',exact=True)
+  protocolo.wait_for(state='visible',timeout=20000)
+  consulta.unico(protocolo,'Protocolar desdobramento')
  diario.gravar(plano,'RASCUNHO_SALVO',url_rascunho=page.url)
  return protocolar_salvo(page,plano,diario,cancelar,log,encaminhar_aprovacao)
 
@@ -768,7 +757,7 @@ def _executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,canc
  if not lista:raise ValueError('Nenhum processo selecionado.')
  pasta=consulta.criar_pasta(Path(pasta_base));evento('pasta',str(pasta.resolve()));motivo='CONCLUIDO';pesquisados=0
  def etapa(t):evento('log',t);evento('fase',t)
- etapa('Motor de desdobramento 1.3.57 | Resultado, desbloqueio e transferência | Cadastro local de juízes | '+str(Path(__file__).resolve()))
+ etapa('Motor de desdobramento 1.3.58 | Resultado, desbloqueio e transferência | Cadastro local de juízes | '+str(Path(__file__).resolve()))
  def salvar():
   exportar_excel(pasta/'RESULTADO.xlsx',dados);salvar_estado(pasta/'estado_execucao.json',dados);evento('linhas',copy.deepcopy(dados))
  def atualizar(reg):

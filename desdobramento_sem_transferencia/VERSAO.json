@@ -30,7 +30,7 @@
   "testes_disponiveis_unitarios_e_browser": 56,
   "ultima_verificacao_grafica": "0.1.4; classe da interface preservada por AST",
   "validacao_local_com_pdfs_reais": "rejeição por título reproduzida na 0.1.6; dois anexos aceitos na 0.1.7, protocolo divergente continua bloqueado",
-  "versao_integrada": "1.3.57",
+  "versao_integrada": "1.3.58",
   "integracao_validada_pelo_usuario": true,
   "aprovacao_usuario": "Versão aprovada!",
   "desbloqueio_irrisorios": {
@@ -57,7 +57,7 @@
     "validado_no_sisbajud_real": false,
     "agencia_deposito": "1897",
     "campo": "Agência para depósito",
-    "correcao": "input do campo Material correto; agência digitada pelo teclado com validação após Tab"
+    "correcao": "Após Confirmar, repetir Salvar se Protocolar não estiver ativo; confirmar depósito reaberto já preenchido com 1897 sem redigitar"
   },
   "historico_controle": {
     "arquivo": "HISTORICO_DESDOBRAMENTO.json",

@@ -182,3 +182,7 @@ Agência 1897 digitada tecla a tecla no input do campo Material correspondente, 
 ### Integrado 1.3.57
 
 Com Desbloqueio/Transferência selecionados, escolhe Cancelar em cada resposta atual 98 Não-Resposta, antes de salvar/protocolar. Somente Resultado continua sem ações; excesso nunca é alterado. Negativos e categorias sem função de valor selecionada podem ter apenas cancelamento administrativo, com o PDF original preservado e recibo auxiliar em recibos_cancelamento. Mantém agência 1897, textos, cores, histórico removível e aprovação final humana.
+
+## Versão 1.3.58
+
+Se Protocolar continuar indisponível após confirmar a agência, repete Salvar quando habilitado. Confirma o depósito reaberto com 1897 sem redigitar e aguarda Protocolar ativo. Limite de dois cliques em Salvar; preserva o diário e não repete o protocolo. Validação real pendente.

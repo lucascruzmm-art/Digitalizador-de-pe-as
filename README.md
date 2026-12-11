@@ -1,4 +1,12 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.57
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.58
+
+## Segunda confirmação do depósito — versão 1.3.58
+
+Depois de informar a agência **1897** e confirmar, se **Protocolar** ainda não estiver ativo e **Salvar** continuar habilitado, o robô salva novamente. Quando a janela de depósito reabre, confere o 1897 já preenchido e clica em **Confirmar**, sem redigitar. Aguarda Protocolar habilitado e segue: **Protocolar → Confirmar → Gerar recibo → salvar PDF**.
+
+O caminho aceita até dois cliques em Salvar e confirma a janela reaberta antes de considerar qualquer Protocolar ao fundo. Se o site não liberar a etapa, registra a ocorrência e continua o lote conforme as regras existentes. Desbloqueios, cancelamentos de não-respostas, modo somente Resultado, excesso, histórico, cores e textos permanecem preservados.
+
+**32 testes direcionados com dados fictícios aprovados**; validação no Sisbajud real ainda pendente. Atualize a **pasta completa da 1.3.58**. Detalhes em [docs/VALIDACAO_1_3_58.md](docs/VALIDACAO_1_3_58.md).
 
 ## Cancelar não-respostas — versão 1.3.57
 
