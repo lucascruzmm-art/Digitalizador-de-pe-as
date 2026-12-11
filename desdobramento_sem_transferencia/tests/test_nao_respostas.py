@@ -67,16 +67,16 @@ class NaoRespostas(unittest.TestCase):
  def test_integral_cancela_e_transfere(self):
   self.site(transferencia=True,bloqueado='1.000,00',divida='1.000,00');self.executar();self.assertEqual(self.contador('cancelar_nao'),2,str(self.eventos));self.assertEqual(self.contador('confirmar'),1)
  def test_excesso_nao_cancela_nem_transfere(self):
-  self.site(transferencia=True,bloqueado='1.000,01',divida='1.000,00');self.executar();self.assertEqual(self.contador('cancelar_nao'),0);self.assertEqual(self.contador('acao_selecionada'),0);self.assertEqual(self.contador('confirmar'),0);self.assertEqual(self.contador('exportar'),1);self.assertEqual(self.linha['observacao'],'INTEGRAL COM EXCESSO')
+  self.site(transferencia=True,bloqueado='1.000,01',divida='1.000,00');r=self.executar();self.assertEqual(self.contador('cancelar_nao'),0);self.assertEqual(self.contador('acao_selecionada'),0);self.assertEqual(self.contador('confirmar'),0);self.assertEqual(self.contador('exportar'),0);self.assertEqual(self.linha['observacao'],'INTEGRAL COM EXCESSO');self.assertFalse(list(r['pasta'].rglob('*.pdf')))
  def test_somente_resultado_nao_cancela(self):
   self.site();self.executar(desbloquear=False,transferir=False,juizes=[]);self.assertEqual(self.contador('cancelar_nao'),0);self.assertEqual(self.contador('confirmar'),0);self.assertEqual(self.contador('exportar'),1)
- def test_negativo_protocola_so_cancelamento_e_preserva_resultado(self):
+ def test_negativo_com_resultado_cancela_e_salva_so_recibo(self):
   self.site(bloqueado='0,00',apenas_cancelar=True,bancos=[dict(nome='AMARELO',nao=True,verde=False,fechado=True),dict(nome='CINZA',verde=False)]);r=self.executar()
-  self.assertEqual(self.contador('cancelar_nao'),1,str(self.eventos));self.assertEqual(self.contador('desbloquear'),0);self.assertEqual(self.contador('confirmar'),1);self.assertEqual(self.linha['resultado'],'Resultado Salvo');self.assertTrue((r['pasta']/(base.P1+'.pdf')).exists());self.assertTrue((r['pasta']/'recibos_cancelamento'/(base.P1+'.pdf')).exists())
- def test_parcial_sem_transferencia_so_cancela_amarelos(self):
-  self.site(bloqueado='300,00',divida='1.000,00',apenas_cancelar=True);self.executar(transferir=False);self.assertEqual(self.contador('cancelar_nao'),2,str(self.eventos));self.assertEqual(self.contador('transferir'),0);self.assertEqual(self.contador('desbloquear'),0);self.assertEqual(self.linha['resultado'],'Resultado Salvo | Sem Transferência')
- def test_irrisorio_sem_desbloqueio_so_cancela_amarelos(self):
-  self.site(apenas_cancelar=True);self.executar(desbloquear=False);self.assertEqual(self.contador('cancelar_nao'),2,str(self.eventos));self.assertEqual(self.contador('desbloquear'),0);self.assertEqual(self.linha['resultado'],'Resultado Salvo | Sem Desbloqueio')
+  self.assertEqual(self.contador('cancelar_nao'),1,str(self.eventos));self.assertEqual(self.contador('desbloquear'),0);self.assertEqual(self.contador('confirmar'),1);self.assertEqual(self.linha['resultado'],'Resultado Salvo');self.assertTrue((r['pasta']/(base.P1+'.pdf')).exists());self.assertEqual(len(list(r['pasta'].rglob('*.pdf'))),1);self.assertEqual(self.contador('exportar'),0)
+ def test_parcial_sem_transferencia_nao_cancela_amarelos(self):
+  self.site(bloqueado='300,00',divida='1.000,00',apenas_cancelar=True);self.executar(transferir=False);self.assertEqual(self.contador('cancelar_nao'),0,str(self.eventos));self.assertEqual(self.contador('transferir'),0);self.assertEqual(self.contador('desbloquear'),0);self.assertEqual(self.contador('exportar'),1);self.assertEqual(self.linha['resultado'],'Resultado Salvo | Sem Transferência')
+ def test_irrisorio_sem_desbloqueio_nao_cancela_amarelos(self):
+  self.site(apenas_cancelar=True);self.executar(desbloquear=False);self.assertEqual(self.contador('cancelar_nao'),0,str(self.eventos));self.assertEqual(self.contador('desbloquear'),0);self.assertEqual(self.contador('exportar'),1);self.assertEqual(self.linha['resultado'],'Resultado Salvo | Sem Desbloqueio')
  def test_apos_confirmar_deposito_salva_se_salvar_continuar_ativo(self):
   self.site(transferencia=True,bloqueado='300,00',divida='1.000,00',deposito_apenas_informa=True);self.executar();self.assertEqual(self.contador('confirmar'),1,str(self.eventos));self.assertEqual(self.contador('confirmar_deposito'),1);self.assertEqual(self.contador('salvar'),1)
  def test_salvar_com_novo_id_preserva_confirmacao_de_agencia(self):

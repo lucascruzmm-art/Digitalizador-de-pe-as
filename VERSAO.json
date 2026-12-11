@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.58",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.59",
   "data": "2026-12-11",
-  "revisao": "segunda_confirmacao_deposito_apos_salvar",
-  "situacao": "1_3_58_aguardando_validacao_segunda_confirmacao",
+  "revisao": "escopo_das_tres_funcoes_e_sem_restricao_periodo",
+  "situacao": "1_3_59_aguardando_validacao",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -553,5 +553,23 @@
     "limite_cliques_salvar": 2,
     "testes_direcionados": 32,
     "validado_no_sisbajud_real": false
+  },
+  "regras_1_3_59": {
+    "funcoes": [
+      "Resultado",
+      "Desbloqueio",
+      "Transferência"
+    ],
+    "caixa_negativos": false,
+    "negativos_exigem_resultado": true,
+    "nao_respostas_irrisorios_exigem_desbloqueio": true,
+    "nao_respostas_parciais_integrais_exigem_transferencia": true,
+    "excesso_salva_pdf": false,
+    "texto_excesso": "Valor excedente | Pendente de desbloqueio",
+    "sem_restricao_periodo": true,
+    "historico_zerado": false,
+    "validado_no_sisbajud_real": false,
+    "testes_automatizados": 94,
+    "interface_windows_emulada_verificada": true
   }
 }

@@ -45,3 +45,9 @@ def periodo_valido(inicial,final):
         except ValueError as exc:raise ValueError('Data inválida: '+valor) from exc
     if datas[0]>datas[1]:raise ValueError('A data inicial deve ser anterior ou igual à data final.')
     return tuple(datas)
+
+
+def validar_filtro_periodo(periodo):
+    if not isinstance(periodo,(tuple,list)) or len(periodo)!=2:raise ValueError('Informe duas datas ou selecione Sem restrição de período.')
+    if tuple(periodo)==('',''):return None
+    return periodo_valido(*periodo)

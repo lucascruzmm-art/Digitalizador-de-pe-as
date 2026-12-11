@@ -10,12 +10,12 @@ from urllib.parse import urlsplit
 from pypdf import PdfReader
 if __package__:
  from . import motor as consulta
- from .regras import dinheiro,normalizar,periodo_valido
+ from .regras import dinheiro,normalizar,periodo_valido,validar_filtro_periodo
  from .ocr_juiz import chave_nome,nome_exato
  from .planilhas import exportar_excel,salvar_estado
 else:
  import motor as consulta
- from regras import dinheiro,normalizar,periodo_valido
+ from regras import dinheiro,normalizar,periodo_valido,validar_filtro_periodo
  from ocr_juiz import chave_nome,nome_exato
  from planilhas import exportar_excel,salvar_estado
 
@@ -24,12 +24,26 @@ _OPCOES=ContextVar('desdobramento_opcoes',default=None)
 def opcoes():
  return _OPCOES.get() or dict(desbloquear=True,transferir=False,juizes=None)
 
+def escopo(valores):
+ if __package__:from .funcoes import decidir
+ else:from funcoes import decidir
+ return decidir(valores,resultado=opcoes().get('resultado',False),desbloquear=opcoes()['desbloquear'],transferir=opcoes()['transferir'])
+
+
+def valores_do_plano(plano):
+ """Históricos antigos de irrisórios não gravavam a classificação."""
+ valores={k:plano.get(k,'') for k in ('classificacao','bloqueado','divida')}
+ if not valores['classificacao']:
+  total=Decimal(valores['bloqueado'])
+  if total==0:valores['classificacao']='NEGATIVO'
+  elif 0<total<Decimal('150'):valores['classificacao']='IRRISÓRIO'
+  elif valores['divida']:valores['classificacao']='PARCIAL' if total<Decimal(valores['divida']) else 'INTEGRAL'
+ return valores
+
+
 def operacao_elegivel(valores):
- c=valores.get('classificacao')
- if c=='IRRISÓRIO' and opcoes()['desbloquear']:return 'desbloqueio'
- if c in ('PARCIAL','INTEGRAL') and opcoes()['transferir']:
-  if Decimal(valores['bloqueado'])<=Decimal(valores['divida']):return 'transferencia'
- return None
+ decisao=escopo(valores)
+ return decisao if decisao in ('desbloqueio','transferencia') else None
 
 
 class ConferenciaNecessaria(RuntimeError):pass
@@ -377,21 +391,20 @@ def juiz_da_ordem(page,contas,cancelar=lambda:False,etapa=lambda t:None):
 
 def criar_plano(page,processo,protocolo,cancelar,etapa=lambda t:None):
  consulta.conferir_identidade(page,processo,protocolo)
- if not opcoes()['desbloquear'] and not opcoes()['transferir']:
-  return None,consulta.ler_valores_da_ordem(page,cancelar,etapa)
- valores=valores_do_cabecalho(page,cancelar)
+ valores=valores_do_cabecalho(page,cancelar) if opcoes()['desbloquear'] or opcoes()['transferir'] else consulta.ler_valores_da_ordem(page,cancelar,etapa)
  etapa('Total do cabeçalho: R$ '+valores['bloqueado']+' | Classificação: '+(valores['classificacao'] or 'NÃO IRRISÓRIO'))
  if not valores['classificacao']:
   try:
    abrir_respostas(page,cancelar)
    valores=consulta.aguardar_valores(page,cancelar,segundos=3)
   except Exception as exc:exc.valores_ordem=copy.deepcopy(valores);raise
- if valores.get('divida') and Decimal(valores['bloqueado'])>Decimal(valores['divida']):return None,valores
+ decisao=escopo(valores)
+ if decisao in ('excesso','ignorar','resultado'):return None,valores
  if __package__:from . import nao_respostas
  else:import nao_respostas
  nao_respondidas=nao_respostas.listar(page)
  operacao=operacao_elegivel(valores)
- if not operacao and nao_respondidas:operacao=nao_respostas.OPERACAO
+ if decisao=='negativo' and nao_respondidas:operacao=nao_respostas.OPERACAO
  if not operacao:return None,valores
  try:
   abrir_respostas(page,cancelar,incluir_nao_respostas=True)
@@ -618,7 +631,7 @@ def concluir_recibo(page,plano,ordem,destino,diario,cancelar,etapa,encaminhar_ap
  if __package__:from . import nao_respostas
  else:import nao_respostas
  admin=plano.get('operacao')==nao_respostas.OPERACAO
- recibo=salvar_recibo(page,plano,nao_respostas.destino_recibo(destino) if admin else destino,cancelar)
+ recibo=salvar_recibo(page,plano,nao_respostas.destino_recibo(destino) if admin and plano.get('pdf_resultado') else destino,cancelar)
  estado=('RECIBO_SALVO_PENDENTE_APROVACAO' if pendente else 'RECIBO_SALVO_APROVACAO_NAO_IDENTIFICADA') if encaminhar_aprovacao else 'RECIBO_SALVO'
  diario.gravar(plano,estado,recibo=recibo,encaminhar_aprovacao=bool(encaminhar_aprovacao),aprovacao_final_pendente=bool(pendente))
  ordem.update(pdf=recibo,operacao=plano.get('operacao','desbloqueio'),recibo_encaminhamento_confirmado=True,estado='AGUARDANDO' if encaminhar_aprovacao else 'CONCLUIDO',detalhe='Pendente de aprovação humana. '+('Etapa identificada no perfil atual.' if pendente else 'Etapa de aprovação não identificada neste perfil; recibo preservado.') if encaminhar_aprovacao else 'Recibo salvo e validado.')
@@ -643,6 +656,16 @@ def abrir_existente_na_lista(page,processo,ordem,cancelar):
 def rascunho_ou_existente(page,entrada,processo,ordem,destino,diario,cancelar,etapa,encaminhar_aprovacao,exportar_resultado):
  """Reavalia comandos; só RASCUNHO_SALVO confirmado pode ser novamente encaminhado."""
  consulta.conferir_identidade(page,processo,ordem['protocolo'])
+ if entrada:valores=valores_do_plano(entrada['plano'])
+ else:
+  valores=valores_do_cabecalho(page,cancelar)
+  if not valores['classificacao']:valores=consulta.ler_valores_da_ordem(page,cancelar,etapa)
+ ordem.update({k:v for k,v in valores.items() if k in ('classificacao','bloqueado','divida')})
+ decisao=escopo(valores)
+ if decisao=='excesso':
+  ordem.update(estado='AGUARDANDO',texto_resultado='Valor excedente | Pendente de desbloqueio',detalhe='Excesso; nenhuma ação ou PDF.');return
+ if decisao=='ignorar':
+  ordem.update(estado='AGUARDANDO',detalhe='Função não selecionada; nenhuma ação ou PDF.');return
  recibos=[e for e in page.get_by_role('button',name='Gerar Recibo',exact=True).all() if e.is_visible()]
  if recibos:
   if entrada:plano=entrada['plano']
@@ -657,7 +680,7 @@ def rascunho_ou_existente(page,entrada,processo,ordem,destino,diario,cancelar,et
   ordem.update(estado='AGUARDANDO',detalhe='Etapa anterior '+entrada['estado']+' sem recibo disponível; nenhum reenvio.');return
  if entrada:
   acao=entrada['plano'].get('operacao','desbloqueio')
-  habilitada=(opcoes()['desbloquear'] or opcoes()['transferir']) if acao=='cancelamento_nao_respostas' else opcoes()['transferir' if acao=='transferencia' else 'desbloquear']
+  habilitada=decisao=='negativo' if acao=='cancelamento_nao_respostas' else decisao==acao
   if not habilitada:
    ordem.update(estado='AGUARDANDO',detalhe='Função do rascunho não selecionada; nenhum reenvio.');return
  if not encaminhar_aprovacao:
@@ -710,15 +733,18 @@ def rascunho_ou_existente(page,entrada,processo,ordem,destino,diario,cancelar,et
 
 def preparar_ordem_aberta(page,processo,ordem,destino,diario,cancelar,etapa,revisar,exportar_resultado,encaminhar_aprovacao,plano=None):
  if plano is None:plano,valores=criar_plano(page,processo,ordem['protocolo'],cancelar,etapa)
- else:valores=dict(classificacao=plano.get('classificacao','IRRISÓRIO'),bloqueado=plano['bloqueado'],divida=plano.get('divida',''),detalhe='')
+ else:valores=dict(valores_do_plano(plano),detalhe='')
  if exportar_resultado and valores['classificacao']=='':valores=consulta.ler_valores_da_ordem(page,cancelar,etapa)
  ordem.update(valores)
- if plano is None and (exportar_resultado or valores['classificacao']=='NEGATIVO' or valores.get('divida') and Decimal(valores['bloqueado'])>Decimal(valores['divida'])):
+ decisao=escopo(valores)
+ if decisao=='excesso':
+  ordem.update(estado='AGUARDANDO',texto_resultado='Valor excedente | Pendente de desbloqueio',detalhe='Valor excedente; desbloqueio manual pendente. Nenhuma alteração ou PDF.');return
+ if decisao=='ignorar':
+  ordem.update(estado='AGUARDANDO',detalhe='Função não selecionada; nenhuma ação ou PDF.');return
+ if plano is None and exportar_resultado:
   ordem['pdf']=consulta.exportar_pdf(page,processo,ordem['protocolo'],destino,cancelar)
   ordem['pdf_resultado']=ordem['pdf']
- if plano and plano.get('operacao')=='cancelamento_nao_respostas':
-  plano['pdf_resultado']=consulta.exportar_pdf(page,processo,ordem['protocolo'],destino,cancelar)
-  ordem.update(pdf_resultado=plano['pdf_resultado'],cancelamentos_sem_valor=True)
+ if plano and plano.get('operacao')=='cancelamento_nao_respostas':ordem['cancelamentos_sem_valor']=True
  if plano is None:
   if not ordem.get('pdf'):
    ordem.update(estado='AGUARDANDO',detalhe='Função não selecionada; resultado não exportado.');return
@@ -751,13 +777,13 @@ def abrir_registro(page,entrada,cancelar):
 
 def _executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cancelar=lambda:False,evento=lambda t,d:None,revisar=None,exportar_resultado=False,estado_base=None,encaminhar_aprovacao=False):
  if revisar is None and not encaminhar_aprovacao:raise ValueError('O desbloqueio exige revisão humana por ordem antes do protocolo.')
- periodo_valido(*periodo);consulta.preparar_pagina(page);page.set_default_timeout(10000)
+ validar_filtro_periodo(periodo);consulta.preparar_pagina(page);page.set_default_timeout(10000)
  dados=copy.deepcopy(registros);escolhidos=set(processos) if processos is not None else {r['processo'] for r in dados}
  lista=list(dict.fromkeys(r['processo'] for r in dados if r['processo'] in escolhidos))
  if not lista:raise ValueError('Nenhum processo selecionado.')
  pasta=consulta.criar_pasta(Path(pasta_base));evento('pasta',str(pasta.resolve()));motivo='CONCLUIDO';pesquisados=0
  def etapa(t):evento('log',t);evento('fase',t)
- etapa('Motor de desdobramento 1.3.58 | Resultado, desbloqueio e transferência | Cadastro local de juízes | '+str(Path(__file__).resolve()))
+ etapa('Motor de desdobramento 1.3.59 | Resultado, desbloqueio e transferência | Cadastro local de juízes | '+str(Path(__file__).resolve()))
  def salvar():
   exportar_excel(pasta/'RESULTADO.xlsx',dados);salvar_estado(pasta/'estado_execucao.json',dados);evento('linhas',copy.deepcopy(dados))
  def atualizar(reg):
@@ -783,7 +809,7 @@ def _executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,canc
   except consulta.Interrompido:raise
   except Exception as falha:raise consulta.RecuperacaoInsegura('Não foi possível recuperar navegador/sessão para continuar: '+str(falha)) from falha
  exportar_excel(pasta/'ENTRADA_CONSULTADA.xlsx',[r for r in dados if r['processo'] in escolhidos])
- salvar_estado(pasta/'PARAMETROS.json',dict(rotina='desdobramento_integrado',desbloquear_irrisorios=opcoes()['desbloquear'],transferir=opcoes()['transferir'],conta_judicial='1897',juizes=list(opcoes()['juizes'] or ()),data_inicial=periodo[0],data_final=periodo[1],limite_exclusivo='150.00',revisao_humana_por_ordem=not encaminhar_aprovacao,aprovacao_final_humana=True,encaminhar_aprovacao=bool(encaminhar_aprovacao),exportar_resultado=bool(exportar_resultado)))
+ salvar_estado(pasta/'PARAMETROS.json',dict(rotina='desdobramento_integrado',desbloquear_irrisorios=opcoes()['desbloquear'],transferir=opcoes()['transferir'],conta_judicial='1897',juizes=list(opcoes()['juizes'] or ()),data_inicial=periodo[0],data_final=periodo[1],sem_restricao_periodo=not any(periodo),limite_exclusivo='150.00',revisao_humana_por_ordem=not encaminhar_aprovacao,aprovacao_final_humana=True,encaminhar_aprovacao=bool(encaminhar_aprovacao),exportar_resultado=bool(exportar_resultado)))
  with historico_execucao(pasta_base,estado_base) as diario:
   etapa('Histórico de controle: '+str(diario.caminho.resolve()))
   try:
@@ -799,12 +825,19 @@ def _executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,canc
      try:
       anterior=diario.obter(processo,ordem['protocolo'])
       if anterior:
-       ordem.update(classificacao=anterior['plano'].get('classificacao','IRRISÓRIO'),bloqueado=anterior['plano']['bloqueado'],divida=anterior['plano'].get('divida',''),operacao=anterior['plano'].get('operacao','desbloqueio'))
+       ordem.update(valores_do_plano(anterior['plano']),operacao=anterior['plano'].get('operacao','desbloqueio'))
+       decisao=escopo(ordem)
+       acao=anterior['plano'].get('operacao','desbloqueio')
+       permitida=decisao==acao or decisao=='negativo' and acao=='cancelamento_nao_respostas'
+       if decisao=='excesso':
+        ordem.update(estado='AGUARDANDO',texto_resultado='Valor excedente | Pendente de desbloqueio',detalhe='Excesso; histórico preservado sem recuperar PDF.');resumir_desbloqueio(reg);atualizar(reg);continue
+       if not permitida and not opcoes().get('resultado'):
+        ordem.update(estado='AGUARDANDO',detalhe='Função não selecionada; histórico preservado sem ações ou PDF.');resumir_desbloqueio(reg);atualizar(reg);continue
        if anterior['estado'].startswith(('PROTOCOLADO','RECIBO_SALVO')) and anterior.get('url_recibo'):
         if __package__:from . import nao_respostas
         else:import nao_respostas
         admin=anterior['plano'].get('operacao')==nao_respostas.OPERACAO
-        ordem['pdf']=retomar_recibo(page,anterior,nao_respostas.destino_recibo(destino) if admin else destino,diario,cancelar);ordem.update(recibo_recuperado=True,recibo_encaminhamento_confirmado=True,estado='AGUARDANDO' if anterior.get('encaminhar_aprovacao') else 'CONCLUIDO',detalhe='Recibo existente preservado; pendente de conferência humana. Nenhum novo protocolo.')
+        ordem['pdf']=retomar_recibo(page,anterior,nao_respostas.destino_recibo(destino) if admin and anterior['plano'].get('pdf_resultado') else destino,diario,cancelar);ordem.update(recibo_recuperado=True,recibo_encaminhamento_confirmado=True,estado='AGUARDANDO' if anterior.get('encaminhar_aprovacao') else 'CONCLUIDO',detalhe='Recibo existente preservado; pendente de conferência humana. Nenhum novo protocolo.')
         if admin:
          nao_respostas.aplicar_resultado(ordem,anterior['plano'],ordem['pdf'],destino)
          diario.gravar(anterior['plano'],anterior['estado'],recibo=ordem['pdf_cancelamento'])
@@ -841,7 +874,8 @@ def _executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,canc
 
 
 def executar_com_pagina(page,registros,pasta_base,*,desbloquear=True,transferir=False,juizes=None,**kwargs):
+ if not (desbloquear or transferir or kwargs.get('exportar_resultado',False)):raise ValueError('Selecione pelo menos uma função do desdobramento.')
  if juizes is not None and (desbloquear or transferir) and not juizes:raise ValueError('Cadastre pelo menos um juiz em Configurações.')
- token=_OPCOES.set(dict(desbloquear=bool(desbloquear),transferir=bool(transferir),juizes=tuple(juizes) if juizes is not None else None))
+ token=_OPCOES.set(dict(desbloquear=bool(desbloquear),transferir=bool(transferir),juizes=tuple(juizes) if juizes is not None else None,resultado=bool(kwargs.get('exportar_resultado',False))))
  try:return _executar_com_pagina(page,registros,pasta_base,**kwargs)
  finally:_OPCOES.reset(token)

@@ -34,6 +34,7 @@ def pendencia_curta(ordem):
  return 'Pendente | Conferir ordem'
 
 def texto_ordem(o):
+ if categoria(o)=='INTEGRAL COM EXCESSO':return 'Valor excedente | Pendente de desbloqueio'
  if o.get('texto_resultado'):return o['texto_resultado']
  if o.get('cancelamentos_sem_valor') and o.get('recibo_encaminhamento_confirmado') and o.get('pdf'):
   c=categoria(o)
@@ -48,7 +49,6 @@ def texto_ordem(o):
   if c=='NEGATIVO':return 'Resultado Salvo'
   if c=='IRRISÓRIO':return 'Resultado Salvo | Sem Desbloqueio'
   if c in ('PARCIAL','INTEGRAL'):return 'Resultado Salvo | Sem Transferência'
-  if c=='INTEGRAL COM EXCESSO':return 'Valor excedente | Resultado Salvo | Pendente de conferência'
  return pendencia_curta(o)
 
 def resumir(registro):

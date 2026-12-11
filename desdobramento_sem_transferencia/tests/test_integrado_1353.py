@@ -69,10 +69,10 @@ class Fluxos(unittest.TestCase):
  def test_150_transfere_e_149_99_desbloqueia(self):
   self.site([item(bloqueado='150,00',divida='1.000,00',transferencia=True),item(20260084667785,bloqueado='149,99')]);self.executar()
   self.assertEqual(self.contador('confirmar'),2,str(self.eventos));self.assertEqual(self.contador('transferir'),2);self.assertEqual(self.contador('desbloquear'),2);self.assertIn('Concluído 2/2',self.linha['resultado'])
- def test_excesso_um_centavo_apenas_pdf_azul(self):
+ def test_excesso_um_centavo_sem_pdf_azul(self):
   self.site([item(bloqueado='1.000,01',divida='1.000,00')]);ret=self.executar()
-  self.assertEqual(self.contador('confirmar'),0);self.assertEqual(self.contador('acao_selecionada'),0);self.assertEqual(self.contador('exportar'),1)
-  self.assertEqual(self.linha['observacao'],'INTEGRAL COM EXCESSO');self.assertEqual(self.linha['resultado'],'Valor excedente | Resultado Salvo | Pendente de conferência')
+  self.assertEqual(self.contador('confirmar'),0);self.assertEqual(self.contador('acao_selecionada'),0);self.assertEqual(self.contador('exportar'),0)
+  self.assertEqual(self.linha['observacao'],'INTEGRAL COM EXCESSO');self.assertEqual(self.linha['resultado'],'Valor excedente | Pendente de desbloqueio');self.assertFalse(list(ret['pasta'].rglob('*.pdf')))
   wb=load_workbook(ret['resultado_excel']);self.assertEqual(wb['Resultado']['B2'].fill.fgColor.rgb[-6:],'dbeafe');wb.close()
  def test_negativo_sempre_somente_pdf(self):
   self.site([item(bloqueado='0,00',bancos=[dict(nome='SEM SALDO',verde=False)])]);self.executar();self.assertEqual(self.contador('exportar'),1);self.assertEqual(self.contador('confirmar'),0);self.assertEqual(self.linha['resultado'],'Resultado Salvo')
@@ -97,12 +97,12 @@ class Fluxos(unittest.TestCase):
  def test_transferencia_material(self):
   self.site([item(bloqueado='300,00',divida='1.000,00',transferencia=True,material=True)]);self.executar()
   self.assertEqual(self.contador('confirmar'),1,str(self.eventos));self.assertEqual(self.contador('menu_material'),2);self.assertEqual(self.contador('desbloquear'),0)
- def test_negativo_sem_resultado_selecionado_ainda_salva_pdf(self):
-  self.site([item(bloqueado='0,00',bancos=[dict(nome='SEM SALDO',verde=False)])]);self.executar(exportar_resultado=False)
-  self.assertEqual(self.contador('exportar'),1);self.assertEqual(self.linha['resultado'],'Resultado Salvo')
- def test_excesso_sem_resultado_selecionado_ainda_salva_pdf(self):
-  self.site([item(bloqueado='1.000,01',divida='1.000,00')]);self.executar(exportar_resultado=False)
-  self.assertEqual(self.contador('exportar'),1);self.assertEqual(self.contador('confirmar'),0)
+ def test_negativo_sem_resultado_selecionado_nao_salva_pdf(self):
+  self.site([item(bloqueado='0,00',bancos=[dict(nome='SEM SALDO',verde=False)])]);ret=self.executar(exportar_resultado=False)
+  self.assertEqual(self.contador('exportar'),0);self.assertNotIn('Salvo',self.linha['resultado']);self.assertFalse(list(ret['pasta'].rglob('*.pdf')))
+ def test_excesso_sem_resultado_selecionado_nao_salva_pdf(self):
+  self.site([item(bloqueado='1.000,01',divida='1.000,00')]);ret=self.executar(exportar_resultado=False)
+  self.assertEqual(self.contador('exportar'),0);self.assertEqual(self.contador('confirmar'),0);self.assertFalse(list(ret['pasta'].rglob('*.pdf')))
 
  def test_erro_transferencia_continua_proxima_ordem(self):
   self.site([item(bloqueado='300,00',divida='1.000,00',transferencia=True,sem_conta=True),item(20260084667785)])

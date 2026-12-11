@@ -46,6 +46,8 @@ def destino_recibo(destino):return Path(destino).parent/'recibos_cancelamento'/P
 def aplicar_resultado(ordem,plano,recibo,destino):
  if __package__:from . import motor as consulta
  else:import motor as consulta
+ if not plano.get('pdf_resultado'):
+  ordem.update(pdf=recibo,pdf_cancelamento=recibo,cancelamentos_sem_valor=True);return
  origem=Path(plano['pdf_resultado']);dados=origem.read_bytes();consulta.validar_pdf(dados,plano['processo'],plano['protocolo'])
  destino=Path(destino);destino.parent.mkdir(parents=True,exist_ok=True)
  if origem.resolve()!=destino.resolve():

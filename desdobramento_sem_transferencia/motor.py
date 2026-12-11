@@ -14,11 +14,11 @@ from urllib.parse import urlsplit
 from pypdf import PdfReader
 if __package__:
     from .navegador import URL_ORDENS,preparar_pagina,pagina_sisbajud
-    from .regras import normalizar,dinheiro,classificar,periodo_valido
+    from .regras import normalizar,dinheiro,classificar,periodo_valido,validar_filtro_periodo
     from .planilhas import exportar_excel,salvar_estado
 else:
     from navegador import URL_ORDENS,preparar_pagina,pagina_sisbajud
-    from regras import normalizar,dinheiro,classificar,periodo_valido
+    from regras import normalizar,dinheiro,classificar,periodo_valido,validar_filtro_periodo
     from planilhas import exportar_excel,salvar_estado
 
 TABELAS='table, mat-table, [role="table"]'
@@ -238,14 +238,26 @@ def selecionar_data(page,nome,data,cancelar,log=lambda t:None):
     aguardar(page,lambda:page.locator('mat-calendar:visible').count()==0,cancelar,'Calendário não fechou após selecionar a data.')
 
 def aplicar_periodo(page,periodo,cancelar,log=lambda t:None):
-    periodo_valido(*periodo)
+    validar_filtro_periodo(periodo)
+    if not any(periodo):
+        # Limpar deve remover também filtros de data de consultas anteriores.
+        for nome in ('inicial','final'):
+            conferir_parada(cancelar)
+            campo=campo_data(page,nome)
+            if campo.input_value().strip():
+                if not campo.is_editable():raise RuntimeError('Limpar manteve filtro de data não editável; consulta sem período não realizada.')
+                campo.fill('',timeout=10000);campo.press('Tab')
+        aguardar(page,lambda:all(not campo_data(page,n).input_value().strip() for n in ('inicial','final')),cancelar,'Filtro de data anterior não foi removido.')
+        return
     selecionar_data(page,'inicial',periodo[0],cancelar,log)
     selecionar_data(page,'final',periodo[1],cancelar,log)
 
 
 def conferir_periodo_ordens(ordens,periodo):
     from datetime import datetime
-    inicio,fim=periodo_valido(*periodo)
+    datas=validar_filtro_periodo(periodo)
+    if datas is None:return
+    inicio,fim=datas
     for ordem in ordens:
         match=re.search(r'\b(\d{2}/\d{2}/\d{4})\b',ordem.get('data_protocolo',''))
         if not match:raise RuntimeError('Data de protocolamento não identificada na ordem '+ordem['protocolo'])
@@ -256,7 +268,7 @@ def conferir_periodo_ordens(ordens,periodo):
 def consultar(page,processo,cancelar,periodo,log=lambda t:None):
     if not pagina_sisbajud(page.url):raise RecuperacaoInsegura('A página não está na consulta de Ordens Judiciais.')
     selecionar_filtros(page,cancelar);limpar(page,cancelar)
-    log('Etapa: preencher período do protocolamento')
+    log('Etapa: pesquisar sem restrição de período' if not any(periodo) else 'Etapa: preencher período do protocolamento')
     aplicar_periodo(page,periodo,cancelar,log)
     campo=campo_processo(page);campo.fill(processo,timeout=10000)
     if re.sub(r'\D','',campo.input_value())!=re.sub(r'\D','',processo):raise RuntimeError('Número do processo truncado ou alterado pelo campo.')
@@ -592,6 +604,9 @@ def consulta_restaurada(page,processo,periodo=None):
         for nome,esperada in zip(('inicial','final'),periodo):
             try:valor=campo_data(page,nome).input_value().strip()
             except RuntimeError:return False
+            if not esperada:
+                if valor:return False
+                continue
             confere=False
             for formato in ('%d/%m/%Y','%Y-%m-%d'):
                 try:confere=confere or datetime.strptime(valor,formato).date()==datetime.strptime(esperada,'%d/%m/%Y').date()
@@ -683,7 +698,7 @@ def resumir(registro):
 
 
 def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cancelar=lambda:False,evento=lambda tipo,dados:None):
-    periodo_valido(*periodo)
+    validar_filtro_periodo(periodo)
     preparar_pagina(page);page.set_default_timeout(10000)
     dados=copy.deepcopy(registros)
     for r in dados:r.setdefault('pdfs',[r['pdf']] if r.get('pdf') else [])

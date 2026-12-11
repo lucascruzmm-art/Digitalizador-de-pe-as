@@ -30,7 +30,7 @@
   "testes_disponiveis_unitarios_e_browser": 56,
   "ultima_verificacao_grafica": "0.1.4; classe da interface preservada por AST",
   "validacao_local_com_pdfs_reais": "rejeição por título reproduzida na 0.1.6; dois anexos aceitos na 0.1.7, protocolo divergente continua bloqueado",
-  "versao_integrada": "1.3.58",
+  "versao_integrada": "1.3.59",
   "integracao_validada_pelo_usuario": true,
   "aprovacao_usuario": "Versão aprovada!",
   "desbloqueio_irrisorios": {
@@ -68,9 +68,17 @@
   "nao_respostas": {
     "acao": "Cancelar",
     "resposta_atual": "(98) Não-Resposta",
-    "modos": "Desbloqueio e/ou Transferência",
-    "somente_resultado_altera": false,
+    "modos": "Resultado para negativos; Desbloqueio para irrisórios; Transferência para parcial/integral sem excesso",
+    "somente_resultado_altera": true,
     "excesso_altera": false,
-    "validado_no_sisbajud_real": false
-  }
+    "validado_no_sisbajud_real": false,
+    "somente_resultado_condicao": "Somente nos negativos"
+  },
+  "regras_funcoes": {
+    "negativo": "Somente com Resultado",
+    "irrisorio": "Desbloqueio; PDF somente com Resultado se Desbloqueio desmarcado",
+    "parcial_integral": "Transferência; PDF somente com Resultado se Transferência desmarcada",
+    "excesso": "Sem ações/PDF; Valor excedente | Pendente de desbloqueio"
+  },
+  "sem_restricao_periodo": true
 }

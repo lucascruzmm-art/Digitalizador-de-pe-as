@@ -1,5 +1,9 @@
 # Desdobramento sem transferência — avulso 0.1.7
 
+## Integração 1.3.59 — regras vigentes
+
+A versão integrada mantém Resultado, Desbloqueio e Transferência. Negativos só têm ações/PDF com Resultado marcado; irrisórios só cancelam não-respostas junto com Desbloqueio; parcial/integral só cancelam junto com Transferência. Resultado permite o PDF das categorias sem operação financeira. Excesso nunca tem ação/PDF e fica como `Valor excedente | Pendente de desbloqueio`. Nova caixa Sem restrição de período na interface integrada. Histórico preservado. As seções abaixo são registros históricos; consulte a tabela vigente no README principal.
+
 Motor 0.1.7 aprovado pelo usuário em 10/12/2026: “Versão aprovada!”. Integrado ao principal 1.3.36 pela função Rotina Sisbajud → Desdobrar ordem, mantendo o iniciador avulso disponível nesta pasta. A integração aguarda validação própria. Usa Playwright na página Ordens Judiciais do Sisbajud e preserva a planilha de entrada. Apenas os imports foram adaptados para uso como pacote; as funções de consulta, classificação e PDF foram preservadas.
 
 ## Desbloqueio no integrado 1.3.41

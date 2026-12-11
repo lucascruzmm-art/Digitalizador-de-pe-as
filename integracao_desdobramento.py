@@ -42,6 +42,7 @@ def criar_aplicativo(base, api):
             self.des_porta = int(cfg.get('porta', self.rel_porta))
             self.des_data_inicial=tk.StringVar(master=self.root,value=cfg.get('data_inicial',''))
             self.des_data_final=tk.StringVar(master=self.root,value=cfg.get('data_final',''))
+            self.des_sem_periodo=tk.BooleanVar(master=self.root,value=bool(cfg.get('sem_restricao_periodo',False)))
             self.des_periodo_lote=None
             self.des_conexao = tk.StringVar(master=self.root, value='Navegador desconectado')
             self.des_resumo = tk.StringVar(master=self.root)
@@ -79,6 +80,9 @@ def criar_aplicativo(base, api):
             self.des_entrada_final=ttk.Entry(periodo,textvariable=self.des_data_final,width=12)
             self.des_entrada_final.grid(row=1,column=3,sticky='w',padx=(6,12))
             ttk.Label(periodo,text='DD/MM/AAAA',style='Desdobramento.White.TLabel').grid(row=1,column=4,sticky='w')
+            self.des_sem_periodo_caixa=ttk.Checkbutton(periodo,text='Sem restrição de período',variable=self.des_sem_periodo,command=self.des_atualizar_periodo)
+            self.des_sem_periodo_caixa.grid(row=2,column=0,columnspan=5,sticky='w',pady=(6,0))
+            self.des_atualizar_periodo()
             summary = self.des_summary = ttk.Frame(frame,style='Sidebar.TFrame',padding=(8,5))
             summary.grid(row=3,column=0,sticky='ew',pady=(8,0))
             self.des_cards=[]
@@ -281,13 +285,20 @@ def criar_aplicativo(base, api):
                 return
             return super().validar_acoes_disponiveis()
 
+        def des_atualizar_periodo(self):
+            idle=not self.executando and not self.des_operando
+            self.des_sem_periodo_caixa.configure(state='normal' if idle else 'disabled')
+            estado='normal' if idle and not self.des_sem_periodo.get() else 'disabled'
+            for widget in (self.des_entrada_inicial,self.des_entrada_final):widget.configure(state=estado)
+
         def definir_executando(self, ativo):
             super().definir_executando(ativo)
             if self._des_pronto and self._des_modo:
                 idle=not ativo and not self.des_operando
                 if self.des_operando:
                     for widget in self.controles:widget.configure(state='disabled')
-                for widget in (self.entrada_pasta,self.botao_pasta,self.des_abrir,self.des_verificar,self.des_entrada_inicial,self.des_entrada_final):widget.configure(state='normal' if idle else 'disabled')
+                for widget in (self.entrada_pasta,self.botao_pasta,self.des_abrir,self.des_verificar):widget.configure(state='normal' if idle else 'disabled')
+                self.des_atualizar_periodo()
                 self.des_combo.configure(state='readonly' if idle else 'disabled')
                 for widget in (self.des_excluir,self.des_modelo_botao):widget.configure(state='normal' if idle else 'disabled')
                 for widget in (self.btn_lote,self.btn_individual):widget.configure(state='normal' if idle and self.des_dados else 'disabled')
@@ -351,8 +362,8 @@ def criar_aplicativo(base, api):
                 self.validar_acoes_disponiveis()
                 _,_,servico=self.des_backend()
                 from desdobramento_sem_transferencia.regras import periodo_valido
-                periodo=(self.des_data_inicial.get().strip(),self.des_data_final.get().strip())
-                periodo_valido(*periodo)
+                periodo=('','') if self.des_sem_periodo.get() else (self.des_data_inicial.get().strip(),self.des_data_final.get().strip())
+                if not self.des_sem_periodo.get():periodo_valido(*periodo)
                 if not self.des_dados:raise ValueError('Confira a planilha antes de iniciar.')
                 if self.planilha.get()!=self.des_arquivo_conferido:raise ValueError('A planilha mudou. Clique em Conferir planilha novamente.')
                 mudou=self.des_periodo_lote is not None and self.des_periodo_lote!=periodo
@@ -375,12 +386,12 @@ def criar_aplicativo(base, api):
                     self.des_falhas.clear()
                 self.des_periodo_lote=periodo
                 self.des_config_dir.mkdir(parents=True,exist_ok=True)
-                (self.des_config_dir/'preferencias.json').write_text(json.dumps(dict(pasta=str(pasta),porta=self.des_porta,data_inicial=periodo[0],data_final=periodo[1]),ensure_ascii=False),encoding='utf-8')
+                (self.des_config_dir/'preferencias.json').write_text(json.dumps(dict(pasta=str(pasta),porta=self.des_porta,data_inicial=self.des_data_inicial.get().strip(),data_final=self.des_data_final.get().strip(),sem_restricao_periodo=self.des_sem_periodo.get()),ensure_ascii=False),encoding='utf-8')
                 dados=copy.deepcopy(self.des_dados)
                 desbloquear=self.desdobrar_opcoes_vars['desbloqueio'].get()
                 transferir=self.desdobrar_opcoes_vars['transferencia'].get()
                 from desdobramento_sem_transferencia.cadastro_juizes import carregar
-                juizes=carregar(self.des_config_dir/'juizes.json') if desbloquear or transferir else []
+                juizes=carregar(self.des_config_dir/'juizes.json')
                 if (desbloquear or transferir) and not juizes:raise ValueError('Cadastre pelo menos um juiz em Configurações.')
                 extras=dict(rotina_integrada=True,desbloquear_irrisorios=desbloquear,transferir_valores=transferir,juizes=juizes,encaminhar_aprovacao=True,exportar_resultado=self.desdobrar_opcoes_vars['resultado'].get())
             except Exception as exc:messages.showerror('Preparação',str(exc),parent=self.root);return

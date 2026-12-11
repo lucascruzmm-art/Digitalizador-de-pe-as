@@ -1,4 +1,27 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.58
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.59
+
+## Regras das funções e consulta sem período — versão 1.3.59
+
+Mantém somente as três caixas **Resultado, Desbloqueio e Transferência**. A caixa Negativos não foi adicionada.
+
+| Classificação | Função que autoriza a operação | Comportamento |
+|---|---|---|
+| Negativo | Resultado | Com não-resposta: cancela as não-respostas, protocola e salva o recibo. Sem não-resposta: salva somente o PDF do resultado. Sem Resultado: nenhuma ação ou PDF. |
+| Irrisório | Desbloqueio | Desbloqueia contas verdes, cancela não-respostas, protocola e salva recibo. Sem Desbloqueio: só salva o PDF se Resultado estiver marcado; não cancela não-respostas. |
+| Parcial / Integral sem excesso | Transferência | Transfere contas verdes, cancela não-respostas, confirma agência 1897, protocola e salva recibo. Sem Transferência: só salva o PDF se Resultado estiver marcado; não cancela não-respostas. |
+| Integral com excesso | Regra geral | Nunca altera a ordem nem salva PDF. Registra **Valor excedente \| Pendente de desbloqueio**. |
+
+Os limites também valem ao retomar pelo histórico: uma função desmarcada não provoca recuperação de recibo em uma execução sem Resultado. As ordens não abrangidas permanecem pendentes; falhas individuais são registradas e o lote continua. Não clica em Aprovar Protocolo.
+
+**Sem restrição de período:** nova caixa abaixo das datas. Marcada, desabilita os campos e consulta sem datas; desmarcada, conserva as datas anteriores e exige período válido. A preferência fica salva. O robô limpa e confere filtros anteriores antes da pesquisa sem período, inclusive ao reconstruir a consulta.
+
+Textos: **Resultado Salvo** para negativos; **Resultado Salvo | Sem Desbloqueio** para irrisórios apenas consultados; **Resultado Salvo | Sem Transferência** para parcial/integral apenas consultados. Operações concluídas mantêm **Valor desbloqueado/transferido | Recibo Salvo | Pendente de conferência**. Cores e contagem somente para múltiplas ordens permanecem.
+
+Atualize a **pasta completa da 1.3.59**. O histórico **não é zerado** pela atualização. Para repetir testes após cancelar as ordens no site, pare o robô, exclua `HISTORICO_DESDOBRAMENTO.json` da pasta de resultados e use **Iniciar lote**.
+
+Testes automatizados com dados fictícios e teste da interface Windows em ambiente emulado; validação desta versão no Sisbajud real pendente. Detalhes em [docs/VALIDACAO_1_3_59.md](docs/VALIDACAO_1_3_59.md).
+
+As seções abaixo registram comportamentos das versões anteriores; em caso de diferença, prevalecem as regras da 1.3.59 acima.
 
 ## Segunda confirmação do depósito — versão 1.3.58
 
