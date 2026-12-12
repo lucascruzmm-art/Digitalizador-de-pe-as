@@ -1,4 +1,21 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.59
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.60 — Teste de exibição
+
+## Teste de exibição adaptável — 1.3.60
+
+**A versão funcional aprovada permanece a 1.3.59**, disponível [neste download](https://github.com/lucascruzmm-art/Digitalizador-de-pe-as/archive/cf5c90a8245903ee939df52939e0449a5547411d.zip). A opção Sem restrição de período foi confirmada pelo usuário. Registro em [docs/APROVACAO_1_3_59.md](docs/APROVACAO_1_3_59.md).
+
+A **1.3.60 é uma versão de teste da apresentação**:
+
+- A janela inicial usa a área útil do monitor, reservando margem para bordas e barra de tarefas.
+- Em janelas baixas ou com fontes maiores, usa controles compactos e um resumo em linha para liberar espaço à lista. Os botões de execução podem ocupar duas linhas quando necessário.
+- Ao ampliar a janela, restaura a apresentação completa. Mantém rolagem na lista e nas funções laterais.
+- Mantém seleção de processos, datas, funções marcadas e estado dos botões durante o redimensionamento.
+
+**Motores, regras e histórico da 1.3.59 preservados.** Todos os arquivos dos módulos operacionais são idênticos aos aprovados; o histórico não é zerado. A nova janela identifica o teste de exibição no título. Os logs dos motores continuam identificando a versão funcional 1.3.59.
+
+Verificações: 12 combinações de tamanho e escala de fontes simulada, quatro testes de geometria e regressão da interface de período. Nenhuma ordem judicial foi executada. Aguarda conferência da exibição no notebook e no computador do cartório. Atualize a **pasta completa**, incluindo `exibicao_adaptavel.py`.
+
+Detalhes em [docs/VALIDACAO_1_3_60.md](docs/VALIDACAO_1_3_60.md). As seções abaixo registram as versões anteriores.
 
 ## Regras das funções e consulta sem período — versão 1.3.59
 
