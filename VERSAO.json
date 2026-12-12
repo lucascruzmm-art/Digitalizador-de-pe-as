@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.60 (teste de exibição)",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.61",
   "data": "2026-12-12",
-  "revisao": "teste_exibicao_adaptavel",
-  "situacao": "1_3_60_teste_visual",
+  "revisao": "relacionamento_entrada_flexivel_e_edicao",
+  "situacao": "1_3_61_aguardando_validacao_relacionamento",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -32,7 +32,7 @@
   "filtro_somente_decisao_validado_pelo_usuario": false,
   "prefiltro_ocr_para_peticoes": false,
   "ocr_pode_pular_decisao": false,
-  "versao_mais_recente_aprovada": "1.3.59",
+  "versao_mais_recente_aprovada": "1.3.60",
   "aprovacao_1_3_8": {
     "data": "2026-12-03",
     "commit_codigo": "0eb13f9902f13225c1ccb324f69b81c1ceb37a9f",
@@ -579,7 +579,7 @@
     "sem_restricao_periodo_validado_pelo_usuario": true
   },
   "exibicao_1_3_60": {
-    "experimental": true,
+    "experimental": false,
     "apenas_apresentacao": true,
     "motores_iguais_1_3_59": true,
     "validado_no_notebook_usuario": false,
@@ -591,6 +591,26 @@
       125,
       150
     ],
-    "historico_zerado": false
+    "historico_zerado": false,
+    "validado_pelo_usuario": true
+  },
+  "aprovacao_1_3_60": {
+    "data": "2026-12-12",
+    "confirmacao_usuario": "Aprovado!",
+    "commit": "a0783691147402b3a0a502c76398b1093e77039c",
+    "escopo": "Versão 1.3.60 incluindo exibição adaptável"
+  },
+  "relacionamento_1_3_61": {
+    "importar_linhas_com_documento_invalido": true,
+    "consultar_linhas_inaptas": false,
+    "status_nao_apto": "NÃO APTO",
+    "colunas_editaveis": [
+      "processo",
+      "documento"
+    ],
+    "edicao_somente_sessao": true,
+    "completar_zeros_automaticamente": false,
+    "regra_multiplos_executados_preservada": true,
+    "validado_no_sisbajud_real": false
   }
 }

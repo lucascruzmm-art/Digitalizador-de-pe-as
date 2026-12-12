@@ -21,6 +21,47 @@ def _colunas(cabecalhos):
         raise ValueError('Use uma coluna Processo (ou Número do Processo) e uma coluna Documento (CPF/CNPJ do executado).')
     return p[0],d[0]
 
+NAO_APTO='NÃO APTO'
+
+def texto_celula(valor):
+    if valor is None:return ''
+    if isinstance(valor,float) and valor.is_integer():return str(int(valor))
+    return str(valor).strip()
+
+
+def preparar_registro(processo,documento,linha,*,processo_numerico=False):
+    numerico=processo_numerico or isinstance(processo,(int,float))
+    proc=texto_celula(processo);doc=texto_celula(documento);erros=[]
+    try:proc=core.formatar_cnj(proc)
+    except ValueError:erros.append('Número do processo inválido')
+    if numerico:erros.append('Processo numérico no Excel: confira os dígitos e confirme como texto na interface')
+    completo=re.sub(r'[.\-/\s]','',doc)
+    if doc.startswith(('-', '+')) or not re.fullmatch(r'[0-9]{11}|[0-9]{14}',completo):erros.append('Documento fora do formato CPF completo (11 dígitos) ou CNPJ completo (14 dígitos)')
+    apto=not erros
+    return dict(linha=linha,processo=proc,documento=completo,documento_original=doc,processo_numerico_excel=numerico,apto_consulta=apto,resultado='PENDENTE' if apto else NAO_APTO,quantidade='',detalhe='' if apto else 'Não apto para consulta | '+'; '.join(erros)+' | Linha ignorada',data_hora='')
+
+
+def revalidar(registro):
+    novo=preparar_registro(registro['processo'],registro.get('documento_original',registro['documento']),registro['linha'],processo_numerico=registro.get('processo_numerico_excel',False))
+    if not novo['apto_consulta']:registro.update(novo)
+    else:registro.update(apto_consulta=True,documento=novo['documento'])
+    return registro['apto_consulta']
+
+
+def editar_registro(registros,linha,coluna,valor):
+    if coluna not in ('processo','documento'):raise ValueError('Coluna não editável.')
+    registro=next(r for r in registros if str(r['linha'])==str(linha));antes=registro['processo']
+    proc=valor if coluna=='processo' else registro['processo']
+    doc=valor if coluna=='documento' else registro.get('documento_original',registro['documento'])
+    novo=preparar_registro(proc,doc,registro['linha'],processo_numerico=coluna!='processo' and registro.get('processo_numerico_excel',False))
+    if all(registro.get(k)==novo.get(k) for k in ('processo','documento_original','processo_numerico_excel')):return registro
+    afetados={antes,novo['processo']};registro.clear();registro.update(novo)
+    for r in registros:
+        if r is not registro and r['processo'] in afetados:
+            outro=preparar_registro(r['processo'],r.get('documento_original',r['documento']),r['linha'],processo_numerico=r.get('processo_numerico_excel',False));r.clear();r.update(outro)
+    return registro
+
+
 def ler_planilha(caminho):
     caminho=Path(caminho)
     if caminho.suffix.lower()=='.xlsx':
@@ -39,15 +80,7 @@ def ler_planilha(caminho):
     for numero,linha in enumerate(linhas[1:],2):
         if not any(v is not None and str(v).strip() for v in linha):continue
         processo=linha[pc] if pc<len(linha) else None;doc=linha[dc] if dc<len(linha) else None
-        if not isinstance(processo,str) or not isinstance(doc,str):
-            raise ValueError(f'Linha {numero}: Processo e Documento devem estar como Texto no Excel, preservando todos os dígitos e zeros à esquerda.')
-        try:
-            processo=core.formatar_cnj(processo)
-            core.documento_consulta(doc)
-            completo=re.sub(r'[.\-/\s]','',doc)
-            if len(completo) not in (11,14):raise ValueError('Informe CPF completo (11 dígitos) ou CNPJ completo (14 dígitos).')
-        except ValueError as exc:raise ValueError(f'Linha {numero}: {exc}') from exc
-        registros.append(dict(linha=numero,processo=processo,documento=completo,documento_original=doc.strip(),resultado='PENDENTE',quantidade='',detalhe='',data_hora=''))
+        registros.append(preparar_registro(processo,doc,numero))
     if not registros:raise ValueError('Nenhum processo encontrado na planilha.')
     return registros
 
@@ -91,6 +124,6 @@ def exportar_excel(caminho,registros):
 
 def aplicar_snapshot(registros,resultados):
     for r in registros:
-        if r['processo'] in resultados:
+        if r.get('apto_consulta',True) and r['processo'] in resultados:
             status,qtd,detalhe,data=resultados[r['processo']]
             r.update(resultado=status,quantidade=qtd,detalhe=detalhe,data_hora=data)

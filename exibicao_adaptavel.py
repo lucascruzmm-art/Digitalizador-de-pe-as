@@ -162,7 +162,6 @@ def criar_aplicativo(base,api):
             self._exibicao=None
             super().__init__(root)
             self._exibicao=Exibicao(self)
-            root.title(root.title()+' · Teste de exibição')
 
         def des_renderizar(self):
             super().des_renderizar()

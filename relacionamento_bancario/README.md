@@ -1,4 +1,20 @@
-# Verificar relacionamento bancário — avulso 0.1.2 / integrado 1.3.38
+# Verificar relacionamento bancário — avulso 0.1.3 / integrado 1.3.61
+
+## Relacionamento: entrada flexível e edição — 1.3.61
+
+A referência aprovada passa a ser a **1.3.60**, incluindo a exibição adaptável, conforme aprovação do usuário. A 1.3.61 acrescenta as alterações do relacionamento:
+
+- Mantém os cabeçalhos **Processo / Número do Processo** e **Documento**.
+- Carrega todas as linhas preenchidas, mesmo quando um documento tem quantidade inadequada de dígitos, está vazio ou contém um valor não utilizável. A linha fica como **NÃO APTO**, com o motivo no Resultado/Detalhes, e não é enviada à consulta. As linhas válidas continuam.
+- Aceita células numéricas de Documento sem rejeitar a planilha inteira. Não inventa zeros à esquerda: valores curtos ou longos ficam para correção. Mantém a exigência de CPF completo com 11 dígitos ou CNPJ completo com 14 dígitos para consultar, sem acrescentar validação matemática nova. Um processo numérico no Excel fica pendente de confirmação como texto, pois pode ter perdido precisão.
+- **Processo e Documento editáveis** na interface integrada e na avulsa: dois cliques ou F2 na célula; Enter/Tab salva, Esc cancela. Após corrigir, a linha é reavaliada e volta a PENDENTE se estiver apta.
+- As alterações valem na sessão e nos relatórios novos; o arquivo de entrada permanece intacto. Uma alteração efetiva reinicia os resultados dos processos afetados e a retomada do lote, evitando reaproveitar histórico de dados anteriores. Confirmar uma célula sem mudança preserva seu resultado.
+
+Mantém a regra de múltiplos executados: a seleção de uma linha não permite consultar separadamente um documento de processo com documentos distintos. As linhas inaptas continuam identificadas individualmente no relatório. Histórico do desdobramento e suas rotinas financeiras permanecem preservados.
+
+24 testes de entrada/serviço/consulta com dados fictícios e verificações da interface Windows emulada, incluindo edição no integrado/avulso e regressão de seleção, consulta e retomada. Validação desta revisão no Sisbajud real pendente. Atualize a **pasta completa**.
+
+Detalhes em [../docs/VALIDACAO_1_3_61.md](../docs/VALIDACAO_1_3_61.md). As seções abaixo são registros das versões anteriores.
 
 Motor compartilhado pelo avulso e pela função Verificar relacionamento do principal. A consulta original foi validada pelo usuário; a revisão de retentativas 0.1.1 / 1.3.37 foi validada pelo usuário. A revisão 0.1.2 / 1.3.38 fixa a pausa em 5 segundos e aguarda teste deste ajuste.
 

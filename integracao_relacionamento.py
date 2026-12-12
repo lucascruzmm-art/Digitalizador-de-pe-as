@@ -109,7 +109,9 @@ def criar_aplicativo(base, api):
             tree.bind('<Button-1>', self.rel_clique)
             tree.bind('<Control-a>', lambda e:self.rel_marcar_todos())
             tree.bind('<Control-A>', lambda e:self.rel_marcar_todos())
-            tree.bind('<Double-1>', self.rel_detalhe)
+            if str(api['BASE']) not in sys.path:sys.path.insert(0,str(api['BASE']))
+            from relacionamento_bancario.edicao import EditorTabela
+            self.rel_editor=EditorTabela(tree,self.rel_salvar_edicao,lambda:not self.executando and not self.rel_operando,self.rel_detalhe)
             tree.bind('<<TreeviewSelect>>',lambda e:self.root.after_idle(self.rel_atualizar_visual))
             tree.bind('<Configure>',lambda e:self.root.after_idle(self.rel_atualizar_visual))
             self.rel_badges={}
@@ -154,6 +156,7 @@ def criar_aplicativo(base, api):
             novas = {k:v.get() for k,v in self.acoes_vars.items()}
             if self._rel_modo and any(novas.values()): desejado = False
             if desejado != self._rel_modo:
+                self.rel_editor.cancelar()
                 self._rel_mudando = True
                 try:
                     if desejado:
@@ -249,6 +252,7 @@ def criar_aplicativo(base, api):
             try:
                 self.validar_acoes_disponiveis()
                 _,planilhas,_=self.rel_backend()
+                self.rel_editor.cancelar()
                 self.rel_dados=planilhas.ler_planilha(self.planilha.get())
                 self.rel_entrada=self.planilha.get(); self.rel_destino=self.pasta.get()
                 self.rel_plano=[];self.rel_falhas.clear();self.rel_historicos=[]
@@ -280,6 +284,7 @@ def criar_aplicativo(base, api):
         def iniciar(self,lote,retomar=False):
             if not self._rel_pronto or not self._rel_modo:return super().iniciar(lote,retomar)
             if self.executando or self.rel_operando:return
+            self.rel_editor.salvar()
             try:
                 self.validar_acoes_disponiveis()
                 _,_,servico=self.rel_backend()
@@ -329,8 +334,9 @@ def criar_aplicativo(base, api):
             for iid in existentes-ids:self.rel_tabela.delete(iid)
             unicos={r['processo']:r for r in self.rel_dados}
             com=sum(r['resultado']=='COM RELACIONAMENTO' for r in unicos.values());sem=sum(r['resultado']=='SEM RELACIONAMENTO' for r in unicos.values())
-            self.rel_resumo.set(f'{len(unicos)} processos   |   {len(unicos)} válidos   |   {com} com   |   {sem} sem relacionamento')
-            for widget,texto in zip(self.rel_cards,(f'{len(unicos)} processos',f'{len(unicos)} válidos',f'{com} com relacionamento',f'{sem} sem relacionamento')):widget.configure(text=texto)
+            validos=len({r['processo'] for r in self.rel_dados if r.get('apto_consulta',True)})
+            self.rel_resumo.set(f'{len(unicos)} processos   |   {validos} válidos   |   {com} com   |   {sem} sem relacionamento')
+            for widget,texto in zip(self.rel_cards,(f'{len(unicos)} processos',f'{validos} válidos',f'{com} com relacionamento',f'{sem} sem relacionamento')):widget.configure(text=texto)
             self.root.after_idle(self.rel_atualizar_visual)
             if self.rel_plano:
                 prontos=sum(unicos[p]['resultado'] in SUCESSOS for p in self.rel_plano if p in unicos)
@@ -410,6 +416,15 @@ def criar_aplicativo(base, api):
                 self.rel_renderizar()
             return 'break'
 
+        def rel_salvar_edicao(self,iid,coluna,valor):
+            from relacionamento_bancario.planilhas import editar_registro
+            linha=next(r for r in self.rel_dados if str(r['linha'])==str(iid));antes=copy.deepcopy(linha)
+            editar_registro(self.rel_dados,iid,coluna,valor)
+            if linha==antes:return
+            self.rel_plano=[];self.rel_falhas.clear();self.rel_historicos=[]
+            self.rel_renderizar();self.definir_executando(False)
+            self.estado.set('Alteração salva nesta sessão. Inicie nova consulta; o Excel de origem foi preservado.')
+
         def rel_detalhe(self,event=None):
             ids=set(self.rel_tabela.selection())
             texto='\n\n'.join(r['processo']+': '+str(r.get('detalhe','')) for r in self.rel_dados if str(r['linha']) in ids)
@@ -418,6 +433,7 @@ def criar_aplicativo(base, api):
         def excluir_selecionados(self):
             if not self._rel_pronto or not self._rel_modo:return super().excluir_selecionados()
             if self.executando:return
+            self.rel_editor.cancelar()
             ids=set(self.rel_tabela.selection())
             self.rel_dados=[r for r in self.rel_dados if str(r['linha']) not in ids]
             existentes={r['processo'] for r in self.rel_dados}

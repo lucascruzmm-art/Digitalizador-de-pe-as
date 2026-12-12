@@ -1,4 +1,4 @@
-"""Consulta de relacionamento bancário — versão avulsa 0.1.2."""
+"""Consulta de relacionamento bancário — versão avulsa 0.1.3."""
 import json
 import os
 import queue
@@ -13,7 +13,7 @@ from servico import executar_sessao
 
 BASE=Path(__file__).resolve().parent
 DIR_CONFIG=Path(os.environ.get('LOCALAPPDATA',str(Path.home()/'.config')))/'RoboSisbajudRelacionamento'
-VERSAO='0.1.2'
+VERSAO='0.1.3'
 
 class Aplicativo(tk.Tk):
     def __init__(self):
@@ -60,6 +60,8 @@ class Aplicativo(tk.Tk):
         self.tabela.grid(row=0,column=0,sticky='nsew');sy.grid(row=0,column=1,sticky='ns');sx.grid(row=1,column=0,sticky='ew');tab.rowconfigure(0,weight=1);tab.columnconfigure(0,weight=1)
         self.tabela.tag_configure('sem',foreground='#08734f');self.tabela.tag_configure('com',foreground='#125ea8');self.tabela.tag_configure('erro',foreground='#bc2535');self.tabela.tag_configure('pendente',foreground='#68788a')
         self.tabela.bind('<<TreeviewSelect>>',self.mostrar_detalhe)
+        from edicao import EditorTabela
+        self.editor=EditorTabela(self.tabela,self.salvar_edicao,lambda:not self.ocupado)
         self.log_widget=tk.Text(self.notebook,wrap='word',font=('Consolas',10));self.notebook.add(self.log_widget,text='Histórico')
         self.detalhe=ttk.Label(self,text='',padding=(12,4),wraplength=1150);self.detalhe.pack(fill='x')
         barra=ttk.Frame(self,padding=(12,6));barra.pack(fill='x')
@@ -98,7 +100,7 @@ class Aplicativo(tk.Tk):
         if not caminho:return
         try:registros=ler_planilha(caminho)
         except Exception as exc:messagebox.showerror('Planilha',str(exc),parent=self);return
-        self.excel.set(caminho);self.registros=registros;self.historicos=[];self.pasta_atual=None;self.processos_rodada=set();self.inicio=None;self.fim=None;self.tempo.set('Tempo: 00:00:00');self.progresso['value']=0;self.atualizar_tabela();self.estado.set('Planilha carregada. Verifique o navegador antes de iniciar.')
+        self.editor.cancelar();self.excel.set(caminho);self.registros=registros;self.historicos=[];self.pasta_atual=None;self.processos_rodada=set();self.inicio=None;self.fim=None;self.tempo.set('Tempo: 00:00:00');self.progresso['value']=0;self.atualizar_tabela();self.estado.set('Planilha carregada. Verifique o navegador antes de iniciar.')
 
     def modelo(self):
         caminho=filedialog.asksaveasfilename(parent=self,defaultextension='.xlsx',initialfile='modelo_relacionamento.xlsx',filetypes=[('Excel','*.xlsx')])
@@ -151,6 +153,7 @@ class Aplicativo(tk.Tk):
         self.operacao('abas',lambda:listar_abas(endereco))
 
     def iniciar(self,modo):
+        self.editor.salvar()
         if self.ocupado:return
         if not self.registros:messagebox.showinfo('Consulta','Carregue a planilha primeiro.',parent=self);return
         if modo=='selecionados':
@@ -176,6 +179,14 @@ class Aplicativo(tk.Tk):
 
     def solicitar_parada(self):
         self.parar.set();self.estado.set('Parada solicitada. Aguardando a operação atual do site terminar; o navegador permanecerá aberto.')
+
+    def salvar_edicao(self,iid,coluna,valor):
+        from planilhas import editar_registro
+        linha=next(r for r in self.registros if str(r['linha'])==str(iid));antes=dict(linha)
+        editar_registro(self.registros,iid,coluna,valor)
+        if linha==antes:return
+        self.historicos=[];self.processos_rodada=set();self.atualizar_tabela()
+        self.estado.set('Alteração salva na sessão; Excel de origem preservado.')
 
     def atualizar_tabela(self):
         selecionados=self.tabela.selection();existentes=set(self.tabela.get_children())
