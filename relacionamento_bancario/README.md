@@ -1,4 +1,12 @@
-# Verificar relacionamento bancário — avulso 0.1.5 / integrado 1.3.64
+# Verificar relacionamento bancário — avulso 0.1.6 / integrado 1.3.65
+
+## CPF/CNPJ inexistente na Receita Federal — 1.3.65
+
+Quando o Sisbajud informar que o **CPF/CNPJ é inexistente na base de dados da Receita Federal**, o robô registra **CPF/CNPJ INEXISTENTE**, preserva a mensagem original nos detalhes e **segue ao próximo processo, sem repetir a consulta**. A ocorrência entra no contador de erros e em Retomar erros. Não gera certidão nem registra SEM RELACIONAMENTO, porque não houve consulta concluída do documento.
+
+O aviso de **situação cadastral não regular/ativa** continua apenas informativo e permite concluir a consulta, conforme a 1.3.64. Mantém erros de CPF/CNPJ inválido e cadastro/RFB, 3 segundos/100 tentativas para falhas temporárias, históricos, exibição adaptável e demais motores.
+
+A alteração é compartilhada pelo integrado e pelo avulso. Atualize a **pasta completa**, abra **iniciar.bat na raiz** e confira **Versão 1.3.65**. [Validação e detalhes](../docs/VALIDACAO_1_3_65.md). Registros anteriores abaixo.
 
 ## Situação cadastral informativa — 1.3.64
 

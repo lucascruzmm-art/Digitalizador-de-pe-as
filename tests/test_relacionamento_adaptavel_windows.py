@@ -51,8 +51,8 @@ def main():
    for copia,fonte in a._exibicao.rel_atalhos:assert copia.instate(['disabled'])==fonte.instate(['disabled'])
    a.definir_executando(False);pump()
    # As novas ocorrências entram no contador de erros e no botão Retomar erros.
-   a.rel_plano=[x['processo'] for x in a.rel_dados[:3]];a.metricas.iniciar(time.monotonic())
-   for row,status in zip(a.rel_dados,('ERRO_CADASTRO_RFB','CPF/CNPJ INVÁLIDO','LIMITE DE TENTATIVAS')):row.update(resultado=status,detalhe='Ocorrência simulada')
+   a.rel_plano=[x['processo'] for x in a.rel_dados[:4]];a.metricas.iniciar(time.monotonic())
+   for row,status in zip(a.rel_dados,('ERRO_CADASTRO_RFB','CPF/CNPJ INVÁLIDO','CPF/CNPJ INEXISTENTE','LIMITE DE TENTATIVAS')):row.update(resultado=status,detalhe='Ocorrência simulada')
    a.rel_fila.put(('linhas',copy.deepcopy(a.rel_dados)));a.rel_poll();a.definir_executando(False);pump()
    assert set(a.rel_plano)==a.rel_falhas and not a.btn_retomar_erros.instate(['disabled'])
    if dpi==96:

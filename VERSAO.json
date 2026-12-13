@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.64",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.65",
   "data": "2026-12-13",
-  "revisao": "aviso_situacao_cadastral_informativo_relacionamento",
-  "situacao": "1_3_64_aguardando_validacao_aviso_cadastral",
+  "revisao": "relacionamento_documento_inexistente_receita_federal",
+  "situacao": "1_3_65_aguardando_validacao_documento_inexistente",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -690,5 +690,18 @@
     "validado_no_sisbajud_real": false,
     "testes_especificos": 9,
     "testes_regressao": 40
+  },
+  "relacionamento_1_3_65": {
+    "documento_inexistente_receita_federal_sem_repeticao": true,
+    "resultado": "CPF/CNPJ INEXISTENTE",
+    "mensagem_original_nos_detalhes": true,
+    "nao_gera_certidao_negativa": true,
+    "segue_proximo_processo": true,
+    "contador_erros_e_retomada": true,
+    "situacao_cadastral_informativa_preservada": true,
+    "validado_no_sisbajud_real": false,
+    "testes_especificos": 5,
+    "testes_regressao": 49,
+    "interface_windows_emulada": true
   }
 }

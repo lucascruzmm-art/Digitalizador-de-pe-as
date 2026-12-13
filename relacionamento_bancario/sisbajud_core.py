@@ -182,6 +182,10 @@ class ErroCadastroRFB(AvisoConsulta):
     pass
 
 
+class DocumentoInexistente(ErroCadastroRFB):
+    pass
+
+
 class DocumentoInvalido(AvisoConsulta):
     pass
 
@@ -225,6 +229,9 @@ def _erro_aviso(texto):
     normal = _normalizar_aviso(texto)
     if re.search(r'\b(?:cpf|cnpj|cpnj)\b.{0,80}\binvalid[oa]s?\b', normal):
         return DocumentoInvalido('Aviso SISBAJUD: '+texto.strip())
+    if (re.search(r'\brfb\b|receita\s+federal', normal)
+            and re.search(r'\b(?:cpf|cnpj|cpnj)\b.{0,160}\b(?:inexistentes?|nao\s+existe(?:m)?)\b', normal)):
+        return DocumentoInexistente('Aviso SISBAJUD: '+texto.strip())
     if PADRAO_LIMITE.search(texto):
         espera=0
         for n,unidade in re.findall(r'(\d+)\s*(segundos?|minutos?|horas?)',texto,re.I):
@@ -571,6 +578,7 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                         except Exception: pass
                     if tmp is not None: tmp.unlink(missing_ok=True)
                     status='ERRO_CADASTRO_RFB' if isinstance(e,ErroCadastroRFB) else 'ERRO NA CONSULTA'
+                    if isinstance(e,DocumentoInexistente): status='CPF/CNPJ INEXISTENTE'
                     if isinstance(e,DocumentoInvalido): status='CPF/CNPJ INVÁLIDO'
                     if isinstance(e,ConsultaEsgotada): status='LIMITE DE TENTATIVAS'
                     if isinstance(e,LimiteConsultas): status='LIMITE DE REQUISICOES'
