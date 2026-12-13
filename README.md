@@ -1,8 +1,18 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.63
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.64
 
-**Documentação da versão:** [Relatório de alterações 1.3.61 → 1.3.63](docs/RELATORIO_ALTERACOES_1_3_63.md). O manual completo e os modelos de planilha foram fornecidos em pacote separado.
+## Situação cadastral informativa — 1.3.64
 
-Para abrir esta versão, extraia a pasta completa e execute **iniciar.bat** na raiz; confira **Versão 1.3.63** no topo. O módulo exibicao_adaptavel.py é carregado automaticamente.
+O aviso **“CPF/CNPJ informado não está com a situação cadastral regular/ativo na Receita Federal”** é informativo. O robô dispensa o aviso quando houver botão de fechamento identificado e **continua a mesma consulta até ler a quantidade de relacionamentos**, independentemente da cor do painel. Esse aviso também é reconhecido em alerta nativo e não aparece como erro, pendência ou observação na planilha de resultados.
+
+Com quantidade positiva, registra **COM RELACIONAMENTO**. Com zero, segue a geração/validação da certidão e registra **SEM RELACIONAMENTO**. O aviso sozinho não comprova qualquer resultado. Erro real de cadastro/RFB, CPF/CNPJ inválido e excesso de requisições continuam com seus tratamentos próprios; as tentativas temporárias permanecem em **3 segundos / 100 tentativas por processo**.
+
+A correção é compartilhada pelo integrado e pelo avulso. Exibição adaptável, históricos, juntada NEGATIVO 938 e demais motores foram preservados. As propostas da auditoria de continuidade e “Todas as pendências” não foram implementadas nesta revisão.
+
+Atualize a **pasta completa** e abra **iniciar.bat** na raiz. Confira **Versão 1.3.64** no topo. [Validação e detalhes](docs/VALIDACAO_1_3_64.md). Registros de versões anteriores abaixo.
+
+**Documentação da versão anterior:** [Relatório de alterações 1.3.61 → 1.3.63](docs/RELATORIO_ALTERACOES_1_3_63.md). O manual completo e os modelos de planilha foram fornecidos em pacote separado.
+
+Para abrir esta versão, extraia a pasta completa e execute **iniciar.bat** na raiz; confira **Versão 1.3.64** no topo. O módulo exibicao_adaptavel.py é carregado automaticamente.
 
 ## Relacionamento: ocorrências, tentativas e exibição — 1.3.63
 

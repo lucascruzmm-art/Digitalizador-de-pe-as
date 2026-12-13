@@ -204,19 +204,36 @@ class LimiteConsultas(AvisoConsulta):
         self.espera = espera
 
 
-def _erro_aviso(texto):
+def _normalizar_aviso(texto):
     import unicodedata
     normal = ''.join(c for c in unicodedata.normalize('NFKD', texto.lower()) if not unicodedata.combining(c))
-    normal = re.sub(r'\s+', ' ', normal)
+    return re.sub(r'\s+', ' ', normal)
+
+
+def _situacao_cadastral_informativa(normal):
+    """Situação não regular/ativa não impede a consulta de relacionamentos."""
+    return bool(
+        re.search(r'\b(?:cpf|cnpj|cpnj)\b', normal)
+        and re.search(r'\brfb\b|receita\s+federal', normal)
+        and re.search(r'\bsituacao\s+cadastral\b', normal)
+        and (re.search(r'\bnao\b.{0,120}\b(?:regular|ativ[oa])\b', normal)
+             or re.search(r'\b(?:irregular|inativ[oa])\b', normal))
+    )
+
+
+def _erro_aviso(texto):
+    normal = _normalizar_aviso(texto)
     if re.search(r'\b(?:cpf|cnpj|cpnj)\b.{0,80}\binvalid[oa]s?\b', normal):
         return DocumentoInvalido('Aviso SISBAJUD: '+texto.strip())
-    if re.search(r'\brfb\b|receita\s+federal', normal) and re.search(r'cadastr|base\s+de\s+dados', normal):
-        return ErroCadastroRFB('Aviso SISBAJUD: '+texto.strip())
     if PADRAO_LIMITE.search(texto):
         espera=0
         for n,unidade in re.findall(r'(\d+)\s*(segundos?|minutos?|horas?)',texto,re.I):
             espera=max(espera,int(n)*(3600 if unidade.lower().startswith('hora') else 60 if unidade.lower().startswith('minuto') else 1))
         return LimiteConsultas(espera,texto.strip())
+    if _situacao_cadastral_informativa(normal):
+        return None
+    if re.search(r'\brfb\b|receita\s+federal', normal) and re.search(r'cadastr|base\s+de\s+dados', normal):
+        return ErroCadastroRFB('Aviso SISBAJUD: '+texto.strip())
     return AvisoConsulta('Aviso SISBAJUD: '+texto.strip())
 
 
@@ -335,7 +352,13 @@ def _consultar_uma_vez(page, documento, log=print, cancelar=lambda: False, aviso
     informativos = set()
     while True:
         if cancelar(): raise RuntimeError('Execução interrompida pelo operador.')
-        if avisos_nativos:raise _erro_aviso(avisos_nativos.pop(0))
+        while avisos_nativos:
+            texto_aviso = avisos_nativos.pop(0)
+            erro_aviso = _erro_aviso(texto_aviso)
+            if erro_aviso is not None:raise erro_aviso
+            if texto_aviso not in informativos:
+                log('Aviso cadastral informativo; consulta de relacionamento mantida.')
+                informativos.add(texto_aviso)
         avisos = page.locator(PAINEIS_AVISO)
         for aviso in avisos.all():
             if not aviso.is_visible():
@@ -345,14 +368,14 @@ def _consultar_uma_vez(page, documento, log=print, cancelar=lambda: False, aviso
                 continue
             erro_aviso = _erro_aviso(texto_aviso)
             if isinstance(erro_aviso,(ErroCadastroRFB,DocumentoInvalido,LimiteConsultas)):raise erro_aviso
-            cor = _cor_aviso(aviso)
-            if cor == 'azul':
+            cor = 'informativo' if erro_aviso is None else _cor_aviso(aviso)
+            if erro_aviso is None or cor == 'azul':
                 if texto_aviso not in informativos:
-                    log('Aviso azul informativo: '+texto_aviso.strip())
+                    log('Aviso cadastral informativo; consulta de relacionamento mantida.' if erro_aviso is None else 'Aviso azul informativo: '+texto_aviso.strip())
                     informativos.add(texto_aviso)
                 # Dispensar apenas botão inequívoco de confirmação, se presente.
-                botoes = aviso.get_by_role('button', name=re.compile(r'^\s*(OK|Fechar|Entendi)\s*$', re.I))
-                visiveis = [b for b in botoes.all() if b.is_visible()]
+                botoes = aviso.get_by_role('button', name=re.compile(r'^\s*(OK|Fechar|Entendi|Close)\s*$', re.I))
+                visiveis = [b for b in botoes.all() if b.is_visible() and b.is_enabled()]
                 if len(visiveis) == 1:
                     visiveis[0].click(timeout=2000)
                 continue

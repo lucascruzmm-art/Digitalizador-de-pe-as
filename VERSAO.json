@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.63",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.64",
   "data": "2026-12-13",
-  "revisao": "relacionamento_ocorrencias_3s_100_tentativas_e_exibicao_integrada",
-  "situacao": "1_3_63_aguardando_validacao_relacionamento",
+  "revisao": "aviso_situacao_cadastral_informativo_relacionamento",
+  "situacao": "1_3_64_aguardando_validacao_aviso_cadastral",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -678,5 +678,17 @@
       ]
     ],
     "interface_windows_emulada": true
+  },
+  "relacionamento_1_3_64": {
+    "situacao_cadastral_irregular_inativa_informativa": true,
+    "aviso_sem_ocorrencia_no_resultado": true,
+    "aguarda_quantidade_relacionamentos": true,
+    "aviso_dom_independente_cor": true,
+    "alerta_nativo_informativo": true,
+    "intervalo_tentativas_segundos": 3,
+    "limite_tentativas": 100,
+    "validado_no_sisbajud_real": false,
+    "testes_especificos": 9,
+    "testes_regressao": 40
   }
 }
