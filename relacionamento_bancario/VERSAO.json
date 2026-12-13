@@ -2,7 +2,7 @@
   "robo": "Verificar relacionamento bancário",
   "versao": "0.1.6",
   "data": "2026-12-13",
-  "situacao": "documento_inexistente_rfb_aguardando_validacao",
+  "situacao": "integrado_1_3_65_aprovado_pelo_usuario",
   "integrado": "1.3.65",
   "origem_sha256": "0faf1a72c483acab121e290efcecfc4cd22803d595249a96286bad9210b38239",
   "testes_automatizados": 54,
@@ -29,5 +29,7 @@
   "testes_especificos_aviso_cadastral": 9,
   "documento_inexistente_receita_sem_repeticao": true,
   "resultado_documento_inexistente": "CPF/CNPJ INEXISTENTE",
-  "testes_especificos_documento_inexistente": 5
+  "testes_especificos_documento_inexistente": 5,
+  "aprovacao_usuario_versao_integrada": true,
+  "data_aprovacao_integrado": "2026-12-13"
 }

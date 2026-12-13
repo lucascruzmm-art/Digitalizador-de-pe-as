@@ -10,7 +10,7 @@ Classificação e fluxo em painel vermelho ou alerta nativo, mensagem com/sem �
 
 A ocorrência entra no controle de erros e em Retomar erros. A rotina mantém 3 s/100 tentativas para outros erros temporários e os tratamentos de CPF/CNPJ inválido, cadastro/RFB, certidões e situação cadastral apenas informativa. Demais funções e históricos preservados. Propostas da auditoria e Todas as pendências não são implementadas nesta revisão.
 
-Validação da mensagem na sessão real do usuário permanece pendente.
+Em 13/12/2026, o usuário declarou: “Aprovada a versão atual!”. A 1.3.65 passa a ser a referência aprovada no uso testado. Essa declaração não detalha quais mensagens ou combinações foram exercitadas; os testes técnicos descritos abaixo continuam sendo simulados. Veja [registro de aprovação](APROVACAO_1_3_65.md).
 
 ## Resultados
 
