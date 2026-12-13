@@ -27,10 +27,10 @@ class Regras(unittest.TestCase):
     out=load_workbook(saida);self.assertEqual([c.value for c in out.active[1]],['Número do Processo','Documento','Resultado'])
     self.assertEqual(out.active['B2'].value,'012.345.678-90');self.assertEqual(out.active['C2'].value,'COM RELACIONAMENTO');out.close()
     csv=p/'entrada.csv';escrever_csv_core(csv,r);self.assertEqual(core.ler_csv(csv)[0],[(P,'01234567890')])
- def test_numero_curto_excel_carrega_como_nao_apto(self):
+ def test_numero_curto_excel_restaurado_quando_cpf_confere(self):
   with tempfile.TemporaryDirectory() as tmp:
    f=Path(tmp)/'x.xlsx';w=Workbook();w.active.append(['Processo','Documento']);w.active.append([P,1234567890]);w.save(f)
-   dados=ler_planilha(f);self.assertEqual(dados[0]['documento_original'],'1234567890');self.assertFalse(dados[0]['apto_consulta']);self.assertEqual(dados[0]['resultado'],'NÃO APTO')
+   dados=ler_planilha(f);self.assertEqual(dados[0]['documento_recebido'],'1234567890');self.assertEqual(dados[0]['documento_original'],'01234567890');self.assertTrue(dados[0]['apto_consulta']);self.assertEqual(dados[0]['resultado'],'PENDENTE')
  def test_multiplos_e_repetidos(self):
   with tempfile.TemporaryDirectory() as tmp:
    f=Path(tmp)/'x.csv';f.write_text('Número do Processo;CPF/CNPJ do executado\n'+P+';01234567890\n'+P+';01234567890\n',encoding='utf-8-sig')

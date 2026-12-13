@@ -1,4 +1,4 @@
-"""Consulta de relacionamento bancário — versão avulsa 0.1.6."""
+"""Consulta de relacionamento bancário — versão avulsa 0.1.7."""
 import json
 import os
 import queue
@@ -7,13 +7,13 @@ import time
 from pathlib import Path
 import tkinter as tk
 from tkinter import ttk,filedialog,messagebox
-from planilhas import ler_planilha,modelo_excel,exportar_excel,SUCESSOS
+from planilhas import ler_planilha,modelo_excel,exportar_excel,SUCESSOS,detalhe_registro
 from navegador import abrir_navegador,listar_abas
 from servico import executar_sessao
 
 BASE=Path(__file__).resolve().parent
 DIR_CONFIG=Path(os.environ.get('LOCALAPPDATA',str(Path.home()/'.config')))/'RoboSisbajudRelacionamento'
-VERSAO='0.1.6'
+VERSAO='0.1.7'
 
 class Aplicativo(tk.Tk):
     def __init__(self):
@@ -210,7 +210,7 @@ class Aplicativo(tk.Tk):
 
     def mostrar_detalhe(self,event=None):
         ids=set(self.tabela.selection());r=next((r for r in self.registros if str(r['linha']) in ids),None)
-        self.detalhe.configure(text=(r.get('detalhe','') if r else ''))
+        self.detalhe.configure(text=(detalhe_registro(r) if r else ''))
 
     def exportar(self):
         if not self.registros:return

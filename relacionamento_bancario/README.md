@@ -1,4 +1,12 @@
-# Verificar relacionamento bancário — avulso 0.1.6 / integrado 1.3.65
+# Verificar relacionamento bancário — avulso 0.1.7 / integrado 1.3.66
+
+## Restauração de zero à esquerda — 1.3.66
+
+Na conferência da planilha de relacionamento, um **CPF com 10 dígitos** ou **CNPJ com 13 dígitos** recebe **um zero à esquerda** quando os dois dígitos verificadores do documento completo conferem. A mesma regra vale ao editar Documento e na revalidação antes de consultar. O número corrigido aparece na lista e nos novos relatórios e é usado na consulta; o valor recebido fica registrado nos detalhes. Funciona no integrado e no avulso, para Excel e CSV.
+
+Se o candidato não conferir, a linha continua **NÃO APTO** e é ignorada. Outros tamanhos, sinais e notação científica em texto não recebem preenchimento automático. Documentos que já têm 11/14 dígitos mantêm o tratamento anterior; um processo inválido ou numérico no Excel continua exigindo correção própria. O arquivo Excel/CSV de origem fica intacto, e os históricos existentes são preservados.
+
+Atualize a **pasta completa**, abra **iniciar.bat na raiz**, confira **Versão 1.3.66** e clique em **Conferir planilha** para recarregar os documentos. A **1.3.65 permanece como referência aprovada**; esta alteração aguarda validação em uso. [Validação e detalhes](../docs/VALIDACAO_1_3_66.md). Registros anteriores abaixo.
 
 ## CPF/CNPJ inexistente na Receita Federal — 1.3.65
 

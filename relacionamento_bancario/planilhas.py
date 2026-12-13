@@ -29,22 +29,76 @@ def texto_celula(valor):
     return str(valor).strip()
 
 
+def _digitos_verificadores_validos(documento):
+    """Confere apenas o candidato à restauração, sem mudar a regra dos completos."""
+    if len(set(documento)) == 1:
+        return False
+    if len(documento) == 11:
+        pesos = (range(10, 1, -1), range(11, 1, -1))
+    elif len(documento) == 14:
+        pesos = ((5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2),
+                 (6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2))
+    else:
+        return False
+    base = documento[:-2]
+    for etapa in pesos:
+        resto = sum(int(d) * peso for d, peso in zip(base, etapa)) % 11
+        base += str(0 if resto < 2 else 11 - resto)
+    return base == documento
+
+
+def _restaurar_zero(documento):
+    if documento.startswith(('-', '+')):
+        return None
+    compacto = re.sub(r'[.\-/\s]', '', documento)
+    if re.fullmatch(r'[0-9]{10}|[0-9]{13}', compacto):
+        candidato = '0' + compacto
+        if _digitos_verificadores_validos(candidato):
+            return candidato
+    return None
+
+
+def detalhe_registro(registro):
+    detalhe = str(registro.get('detalhe', ''))
+    if registro.get('documento_corrigido_automaticamente'):
+        nota = ('Zero à esquerda restaurado: '
+                + registro['documento_recebido'] + ' → ' + registro['documento'])
+        if nota not in detalhe:
+            detalhe = detalhe + (' | ' if detalhe else '') + nota
+    return detalhe
+
+
+def _preservar_correcao(antes, novo):
+    if (antes.get('documento_corrigido_automaticamente')
+            and antes['documento'] == novo['documento']):
+        novo['documento_corrigido_automaticamente'] = True
+        novo['documento_recebido'] = antes['documento_recebido']
+
+
 def preparar_registro(processo,documento,linha,*,processo_numerico=False):
     numerico=processo_numerico or isinstance(processo,(int,float))
     proc=texto_celula(processo);doc=texto_celula(documento);erros=[]
+    recebido=doc;corrigido=_restaurar_zero(doc)
+    if corrigido:doc=corrigido
     try:proc=core.formatar_cnj(proc)
     except ValueError:erros.append('Número do processo inválido')
     if numerico:erros.append('Processo numérico no Excel: confira os dígitos e confirme como texto na interface')
     completo=re.sub(r'[.\-/\s]','',doc)
     if doc.startswith(('-', '+')) or not re.fullmatch(r'[0-9]{11}|[0-9]{14}',completo):erros.append('Documento fora do formato CPF completo (11 dígitos) ou CNPJ completo (14 dígitos)')
     apto=not erros
-    return dict(linha=linha,processo=proc,documento=completo,documento_original=doc,processo_numerico_excel=numerico,apto_consulta=apto,resultado='PENDENTE' if apto else NAO_APTO,quantidade='',detalhe='' if apto else 'Não apto para consulta | '+'; '.join(erros)+' | Linha ignorada',data_hora='')
+    return dict(linha=linha,processo=proc,documento=completo,documento_original=doc,documento_recebido=recebido,documento_corrigido_automaticamente=bool(corrigido),processo_numerico_excel=numerico,apto_consulta=apto,resultado='PENDENTE' if apto else NAO_APTO,quantidade='',detalhe='' if apto else 'Não apto para consulta | '+'; '.join(erros)+' | Linha ignorada',data_hora='')
 
 
 def revalidar(registro):
     novo=preparar_registro(registro['processo'],registro.get('documento_original',registro['documento']),registro['linha'],processo_numerico=registro.get('processo_numerico_excel',False))
-    if not novo['apto_consulta']:registro.update(novo)
-    else:registro.update(apto_consulta=True,documento=novo['documento'])
+    _preservar_correcao(registro,novo)
+    if (not novo['apto_consulta'] or not registro.get('apto_consulta',True)
+            or registro.get('resultado')==NAO_APTO or registro['documento']!=novo['documento']):
+        registro.pop('pdf',None)
+        registro.update(novo)
+    else:
+        for campo in ('apto_consulta','documento','documento_original','documento_recebido','documento_corrigido_automaticamente'):
+            registro[campo]=novo[campo]
     return registro['apto_consulta']
 
 
@@ -54,11 +108,12 @@ def editar_registro(registros,linha,coluna,valor):
     proc=valor if coluna=='processo' else registro['processo']
     doc=valor if coluna=='documento' else registro.get('documento_original',registro['documento'])
     novo=preparar_registro(proc,doc,registro['linha'],processo_numerico=coluna!='processo' and registro.get('processo_numerico_excel',False))
+    _preservar_correcao(registro,novo)
     if all(registro.get(k)==novo.get(k) for k in ('processo','documento_original','processo_numerico_excel')):return registro
     afetados={antes,novo['processo']};registro.clear();registro.update(novo)
     for r in registros:
         if r is not registro and r['processo'] in afetados:
-            outro=preparar_registro(r['processo'],r.get('documento_original',r['documento']),r['linha'],processo_numerico=r.get('processo_numerico_excel',False));r.clear();r.update(outro)
+            outro=preparar_registro(r['processo'],r.get('documento_original',r['documento']),r['linha'],processo_numerico=r.get('processo_numerico_excel',False));_preservar_correcao(r,outro);r.clear();r.update(outro)
     return registro
 
 
@@ -108,7 +163,7 @@ def exportar_excel(caminho,registros):
     for n,r in enumerate(registros,2):
         valores=(r['processo'],r.get('documento_original',r['documento']),r['resultado'])
         for c,v in enumerate(valores,1):_texto(ws,n,c,v)
-        valores=(r['linha'],r['processo'],r.get('documento_original',r['documento']),r['resultado'],r.get('quantidade',''),r.get('detalhe',''),r.get('data_hora',''))
+        valores=(r['linha'],r['processo'],r.get('documento_original',r['documento']),r['resultado'],r.get('quantidade',''),detalhe_registro(r),r.get('data_hora',''))
         for c,v in enumerate(valores,1):_texto(detalhe,n,c,v)
     for folha in (ws,detalhe):
         folha.freeze_panes='A2';folha.auto_filter.ref=folha.dimensions

@@ -14,7 +14,7 @@ class Entrada(unittest.TestCase):
    arq=Path(tmp)/'entrada.xlsx';w=Workbook();w.active.append(['Número do Processo','Documento'])
    for i,d in enumerate(['123','ABC','',12345678901,1234567890,'012.345.678-90','001234567890123456789']):w.active.append([f'150000{i}-00.2026.8.26.0090',d])
    w.save(arq);original=arq.read_bytes();dados=p.ler_planilha(arq)
-   self.assertEqual(len(dados),7);self.assertEqual([r['apto_consulta'] for r in dados],[False,False,False,True,False,True,False]);self.assertEqual(dados[-1]['documento_original'],'001234567890123456789');self.assertEqual(original,arq.read_bytes())
+   self.assertEqual(len(dados),7);self.assertEqual([r['apto_consulta'] for r in dados],[False,False,False,True,True,True,False]);self.assertEqual(dados[4]['documento_original'],'01234567890');self.assertEqual(dados[-1]['documento_original'],'001234567890123456789');self.assertEqual(original,arq.read_bytes())
  def test_importa_csv_invalido_nao_perde_numero(self):
   with tempfile.TemporaryDirectory() as tmp:
    arq=Path(tmp)/'entrada.csv';arq.write_text('Processo;Documento\n'+f.P1+';0000123\nprocesso errado;12345678901\n',encoding='utf-8-sig');dados=p.ler_planilha(arq)
@@ -24,8 +24,8 @@ class Entrada(unittest.TestCase):
   p.editar_registro(dados,2,'documento',f.D2);self.assertTrue(dados[0]['apto_consulta']);self.assertEqual(dados[0]['resultado'],'PENDENTE');self.assertNotIn('pdf',dados[0])
   dados[0]['resultado']='COM RELACIONAMENTO';p.editar_registro(dados,2,'documento',f.D2);self.assertEqual(dados[0]['resultado'],'COM RELACIONAMENTO')
   p.editar_registro(dados,2,'processo','errado');self.assertFalse(dados[0]['apto_consulta']);p.editar_registro(dados,2,'processo',f.P2);self.assertTrue(dados[0]['apto_consulta']);self.assertEqual(dados[1]['resultado'],'PENDENTE')
- def test_nao_completa_zeros_nem_consulta_sinal_numero_ou_expoente(self):
-  for d in ['1234567890','1E+10','-12345678901','+12345678901',None]:
+ def test_nao_completa_candidato_invalido_nem_consulta_sinal_ou_expoente(self):
+  for d in ['1234567891','1E+10','-12345678901','+12345678901',None]:
    with self.subTest(d=d):self.assertFalse(p.preparar_registro(f.P1,d,2)['apto_consulta'])
  def test_processo_numerico_exige_confirmacao_manual(self):
   r=p.preparar_registro(15000010020268260090,f.D2,2);self.assertFalse(r['apto_consulta']);p.editar_registro([r],2,'documento',f.D2);self.assertFalse(r['apto_consulta']);p.editar_registro([r],2,'processo',f.P1);self.assertTrue(r['apto_consulta'])

@@ -320,12 +320,13 @@ def criar_aplicativo(base, api):
             threading.Thread(target=trabalho,daemon=True).start()
 
         def rel_renderizar(self):
+            from relacionamento_bancario.planilhas import detalhe_registro
             existentes=set(self.rel_tabela.get_children())
             selecionados=set(self.rel_tabela.selection())
             for r in self.rel_dados:
                 iid=str(r['linha']);status=r['resultado'];sucesso=status in SUCESSOS
                 quantidade=r.get('quantidade','')
-                texto=('Concluído: certidão salva' if status=='SEM RELACIONAMENTO' else f'Concluído: {quantidade} '+('relacionamento' if str(quantidade)=='1' else 'relacionamentos') if sucesso else r.get('detalhe','') or 'Pronto para consultar')
+                texto=('Concluído: certidão salva' if status=='SEM RELACIONAMENTO' else f'Concluído: {quantidade} '+('relacionamento' if str(quantidade)=='1' else 'relacionamentos') if sucesso else detalhe_registro(r) or 'Pronto para consultar')
                 values=(r['processo'],r.get('documento_original',r['documento']),status,texto)
                 opts=dict(text='',image=self.icone('box_checked' if iid in selecionados else 'box','#0876dc' if iid in selecionados else '#a1afc2',17),values=values,tags=('erro' if not sucesso and status!='PENDENTE' else 'alternada' if int(r['linha'])%2 else 'normal',))
                 if iid in existentes:self.rel_tabela.item(iid,**opts)
@@ -426,8 +427,9 @@ def criar_aplicativo(base, api):
             self.estado.set('Alteração salva nesta sessão. Inicie nova consulta; o Excel de origem foi preservado.')
 
         def rel_detalhe(self,event=None):
+            from relacionamento_bancario.planilhas import detalhe_registro
             ids=set(self.rel_tabela.selection())
-            texto='\n\n'.join(r['processo']+': '+str(r.get('detalhe','')) for r in self.rel_dados if str(r['linha']) in ids)
+            texto='\n\n'.join(r['processo']+': '+detalhe_registro(r) for r in self.rel_dados if str(r['linha']) in ids)
             if texto:messages.showinfo('Detalhamento',texto,parent=self.root)
 
         def excluir_selecionados(self):

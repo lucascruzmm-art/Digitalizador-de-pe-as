@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.65",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.66",
   "data": "2026-12-13",
-  "revisao": "relacionamento_documento_inexistente_receita_federal",
-  "situacao": "aprovada_pelo_usuario",
+  "revisao": "relacionamento_restauracao_zero_esquerda",
+  "situacao": "1_3_66_aguardando_validacao_zero_esquerda",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -709,5 +709,20 @@
     "commit_codigo": "fc2a22cd1367652a4ac335d2cd491fefe3e3b18f",
     "confirmacao_usuario": "Aprovada a versão atual!",
     "escopo": "Versão 1.3.65 aprovada pelo usuário no uso testado e definida como referência estável para próximas alterações. Não presume validação específica de combinações ou mensagens não testadas."
+  },
+  "relacionamento_1_3_66": {
+    "restaurar_um_zero_esquerda": true,
+    "tamanhos_elegiveis": [
+      10,
+      13
+    ],
+    "exige_digitos_verificadores_validos_para_correcao": true,
+    "documento_corrigido_na_interface_e_exportacao": true,
+    "documento_recebido_preservado_nos_detalhes": true,
+    "arquivo_origem_preservado": true,
+    "documentos_completos_mantem_regra_anterior": true,
+    "processo_numerico_nao_corrigido_automaticamente": true,
+    "testes_especificos": 12,
+    "validacao_usuario_pendente": true
   }
 }

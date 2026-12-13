@@ -1,17 +1,17 @@
 {
   "robo": "Verificar relacionamento bancário",
-  "versao": "0.1.6",
+  "versao": "0.1.7",
   "data": "2026-12-13",
-  "situacao": "integrado_1_3_65_aprovado_pelo_usuario",
-  "integrado": "1.3.65",
+  "situacao": "restauracao_zero_esquerda_aguardando_validacao",
+  "integrado": "1.3.66",
   "origem_sha256": "0faf1a72c483acab121e290efcecfc4cd22803d595249a96286bad9210b38239",
-  "testes_automatizados": 54,
+  "testes_automatizados": 66,
   "teste_interface_linux": true,
   "teste_interface_windows_emulado": true,
   "validado_no_sisbajud_real": false,
   "retentativas_mesmo_processo": true,
   "espera_progressiva": false,
-  "testes_disponiveis": 54,
+  "testes_disponiveis": 66,
   "intervalo_entre_tentativas_segundos": 3,
   "limite_automatico_de_tentativas": 100,
   "importacao_tolerante": true,
@@ -30,6 +30,8 @@
   "documento_inexistente_receita_sem_repeticao": true,
   "resultado_documento_inexistente": "CPF/CNPJ INEXISTENTE",
   "testes_especificos_documento_inexistente": 5,
-  "aprovacao_usuario_versao_integrada": true,
-  "data_aprovacao_integrado": "2026-12-13"
+  "aprovacao_usuario_versao_integrada": false,
+  "restauracao_zero_esquerda_com_digitos_validos": true,
+  "testes_especificos_zero_esquerda": 12,
+  "versao_integrada_anterior_aprovada": "1.3.65"
 }
