@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.69",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.70",
   "data": "2026-12-13",
-  "revisao": "continuidade_saj_dialogos_prazos_e_recuperacao",
-  "situacao": "1_3_69_aguardando_validacao_saj",
+  "revisao": "consulta_fluxo_rodape_textual_nova_pesquisa_e_nome_certidao",
+  "situacao": "1_3_70_aguardando_validacao_fluxo_e_certidoes",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -782,6 +782,26 @@
     "testes_especificos_simulados": 30,
     "dialogo_nativo_outro_processo_testado": true,
     "validado_no_saj_real": false,
+    "validacao_usuario_pendente": true
+  },
+  "correcoes_1_3_70": {
+    "rodape_texto_windows": true,
+    "rodape_ocr_local_alternativo": true,
+    "rodape_sem_faixa_inferior_fixa": true,
+    "exige_linha_e_resultado_unico": true,
+    "nova_pesquisa_contexto_janela_ativa": true,
+    "nao_escolhe_primeiro_alvo_ambiguo": true,
+    "caixas_observacao_liberacao_independentes_testadas": true,
+    "nome_certidao": "NUMERO_DO_PROCESSO.pdf",
+    "nome_sem_prefixo_certidao": true,
+    "historicos_prefixados_compativeis": true,
+    "originais_historicos_preservados": true,
+    "saj_testes_especificos": 17,
+    "saj_scripts_regressao": 34,
+    "relacionamento_testes_distintos": 95,
+    "windows_nativo_consulta_testado": true,
+    "validado_no_saj_real": false,
+    "validado_no_sisbajud_real": false,
     "validacao_usuario_pendente": true
   }
 }

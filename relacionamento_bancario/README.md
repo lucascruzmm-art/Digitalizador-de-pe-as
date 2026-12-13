@@ -1,4 +1,10 @@
-# Verificar relacionamento bancário — avulso 0.1.9 / integrado 1.3.68
+# Verificar relacionamento bancário — avulso 0.1.10 / integrado 1.3.70
+
+## Nome das certidões — integrado 1.3.70 / avulso 0.1.10
+
+As novas certidões de **SEM RELACIONAMENTO** usam apenas o número do processo, por exemplo **1506296-66.2022.8.26.0090.pdf**, na pasta da execução. O nome independe do título interno do PDF ou da sugestão do navegador. O histórico registra o caminho completo do arquivo final.
+
+Na importação de históricos, também aceita nomes antigos `CERTIDAO_...` ou `CERTIDÃO_...`, com CNJ numérico ou pontuado. Valida o documento e cria a cópia da nova execução com o nome padronizado; conserva o arquivo original. Conteúdo/validação da certidão e regras de consulta permanecem.
 
 ## Pausar, continuar, emergência e aviso de conclusão — 1.3.68
 

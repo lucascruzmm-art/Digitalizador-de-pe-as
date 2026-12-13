@@ -65,6 +65,30 @@ class Fluxo(unittest.TestCase):
    outros=[registro(P1,D1,2),registro(P2,'11111111111',3)]
    erro=executar_com_pagina(None,outros,tmp,historicos=[pasta/'RESULTADO_GERAL.csv'])
    self.assertIn('Documento do histórico difere',erro['motivo'])
+ def test_certidao_salva_so_com_cnj_mesmo_com_titulo_prefixado(self):
+  from io import BytesIO
+  from pypdf import PdfReader,PdfWriter
+  w=PdfWriter();w.append(PdfReader(BytesIO(pdf_bytes())))
+  w.add_metadata({'/Title':'CERTIDAO_'+P1});buf=BytesIO();w.write(buf)
+  self.site(pdf=base64.b64encode(buf.getvalue()).decode())
+  with tempfile.TemporaryDirectory() as tmp:
+   r=executar_com_pagina(self.pag,[registro(P1,D1,2)],tmp)
+   pasta=Path(r['pasta']);self.assertEqual([f.name for f in pasta.glob('*.pdf')],[P1+'.pdf'])
+   core.validar_certidao(pasta/(P1+'.pdf'),D1)
+   self.assertEqual(PdfReader(str(pasta/(P1+'.pdf'))).metadata.title,'CERTIDAO_'+P1)
+
+ def test_historico_com_certidao_prefixada_cria_copia_apenas_cnj(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   raiz=Path(tmp);legado=raiz/('CERTIDÃO_'+P1+'.pdf');legado.write_bytes(pdf_bytes())
+   historico=raiz/'historico.csv'
+   with historico.open('w',encoding='utf-8-sig',newline='') as f:
+    w=csv.writer(f,delimiter=';');w.writerow(['PROCESSO','STATUS','RELACIONAMENTOS','DETALHE','DOCUMENTO'])
+    w.writerow([P1,'SEM RELACIONAMENTO',0,str(legado),D1])
+   r=executar_com_pagina(None,[registro(P1,D1,2)],raiz,historicos=[historico])
+   self.assertEqual(r['motivo'],'CONCLUIDO')
+   self.assertEqual([f.name for f in Path(r['pasta']).glob('*.pdf')],[P1+'.pdf'])
+   self.assertEqual(legado.read_bytes(),pdf_bytes())
+
  def test_truncamento_sem_adicionar(self):
   self.site(truncar=True);self.formulario()
   with self.assertRaises(core.DocumentoTruncado):core.consultar(self.pag,D2)

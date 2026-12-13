@@ -483,6 +483,24 @@ def formatar_cnj(valor):
     return f'{d[:7]}-{d[7:9]}.{d[9:13]}.{d[13]}.{d[14:16]}.{d[16:]}'
 
 
+def caminho_certidao(pasta, processo, *, parcial=False):
+    """O nome final é sempre o CNJ formatado, sem prefixo do navegador."""
+    nome = formatar_cnj(processo)
+    return Path(pasta) / (nome + ('.parcial.pdf' if parcial else '.pdf'))
+
+
+def nome_historico_certidao_compativel(pdf, processo):
+    # Aceita a certidão de versão antiga na importação, conservando seu original.
+    import unicodedata
+    nome = ''.join(c for c in unicodedata.normalize('NFD', Path(pdf).stem)
+                   if unicodedata.category(c) != 'Mn')
+    nome = re.sub(r'^CERTIDAO_', '', nome, flags=re.I)
+    try:
+        return formatar_cnj(nome) == formatar_cnj(processo)
+    except ValueError:
+        return False
+
+
 def validar_certidao(pdf, doc):
     from pypdf import PdfReader
     if not pdf_valido(pdf): raise ValueError('PDF inválido.')
@@ -558,8 +576,8 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                     detalhe=''
                     if q==0:
                         pdf=Path(r['detalhe']); validar_certidao(pdf,todos[c])
-                        if pdf.stem not in (c,'CERTIDAO_'+re.sub(r'\D','',c)): raise ValueError('Nome histórico incompatível: '+c)
-                        final=pasta/(c+'.pdf')
+                        if not nome_historico_certidao_compativel(pdf,c): raise ValueError('Nome histórico incompatível: '+c)
+                        final=caminho_certidao(pasta,c)
                         if final.exists() and final.read_bytes()!=pdf.read_bytes(): raise ValueError('Certidões históricas conflitantes: '+c)
                         if not final.exists(): shutil.copyfile(pdf,final)
                         detalhe=str(final.resolve())
@@ -587,13 +605,14 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                         opc=page.locator('.mat-menu-item').filter(has_text=re.compile('Gerar Certid[aã]o de Impossibilidade de Protocolo',re.I))
                         with page.context.expect_page(timeout=20000) as evento: opc.click(timeout=10000)
                         aba=evento.value; aba.wait_for_url('blob:**',timeout=20000)
-                        final=pasta/(c+'.pdf'); tmp=pasta/(c+'.parcial.pdf')
+                        final=caminho_certidao(pasta,c); tmp=caminho_certidao(pasta,c,parcial=True)
                         tmp.write_bytes(obter_pdf_blob(page,aba)); validar_certidao(tmp,doc)
                         aba.close(); aba=None; page.bring_to_front()
                         if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
                         excluir(page,linha)
                         if final.exists(): raise RuntimeError('PDF já existente.')
                         tmp.replace(final); registrar_resultado(c,'SEM RELACIONAMENTO',0,str(final.resolve()))
+                        log('Certidão salva: '+str(final.resolve()))
                     else:
                         excluir(page,linha); registrar_resultado(c,'COM RELACIONAMENTO',qtd)
                 except Exception as e:

@@ -1,4 +1,14 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.69
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.70
+
+## Consulta do Fluxo e nome das certidões — 1.3.70
+
+A consulta compartilhada pelas rotinas SAJ passa a confirmar **Mostrando 1 de 1** pelo texto do Windows, pela referência visual ou, quando necessário, por OCR local. A procura do rodapé acompanha a linha do resultado, sem a antiga faixa inferior fixa. Continua exigindo linha disponível, contagem única e confirmação da caixa marcada antes de limpar/editar a observação. **Nova pesquisa** é localizado na janela ativa do SAJ, com preferência pelo botão nativo e pelo painel Pesquisar quando houver duplicatas.
+
+Para mudar o texto da planilha, marque **Alterar observação**. **Liberar peças** é uma função independente; marcar só essa caixa não altera observações. Os nomes das funções selecionadas são registrados ao conferir a planilha e iniciar o lote.
+
+As novas certidões de relacionamento usam **somente o número do processo.pdf**, sem prefixo, e o Histórico informa o caminho salvo na pasta da execução. Importa certidões antigas prefixadas sem renomear/apagar o original.
+
+Baixe a **pasta completa**, abra **iniciar.bat na raiz** e confira **Versão 1.3.70**. A referência aprovada **1.3.65** e os históricos são preservados. [Mudanças e validação](docs/VALIDACAO_1_3_70.md). Validação em SAJ/Sisbajud real pendente; registros anteriores abaixo.
 
 ## Continuidade e janelas inesperadas do SAJ — 1.3.69
 

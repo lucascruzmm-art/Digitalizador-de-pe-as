@@ -30,6 +30,7 @@ def executar_com_pagina(page,registros,pasta_base,*,processos=None,historicos=()
     extras={p:['MULTIPLOS_EXECUTADOS','',str(n),''] for p,n in multiplos.items()}
     def registrar_log(texto):
         evento('log',texto);evento('fase',texto)
+    registrar_log('Motor de relacionamento 1.3.70 | Certidões: número do processo.pdf | '+str(Path(__file__).resolve()))
     armazenamento=Armazenamento(dados,entrada,extras,evento,registrar_log,preservar_resultados_anteriores=bool(historicos),
                                desconsiderar_anteriores=ignorar_historico_processos)
     with tempfile.TemporaryDirectory(prefix='relacionamento_') as tmp:
