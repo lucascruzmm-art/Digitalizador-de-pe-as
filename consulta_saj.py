@@ -27,6 +27,42 @@ def dentro(caixa, area):
             caixa.left + caixa.width <= x + w and caixa.top + caixa.height <= y + h)
 
 
+def marca_de_expansao(imagem, caixa):
+    """Distingue o +/− ortogonal da árvore dos traços de um checkbox."""
+    import numpy as np
+    x,y,w,h = map(int,caixa)
+    margem = max(2,int(round(min(w,h)*.18)))
+    miolo = np.asarray(imagem.crop((x+margem,y+margem,x+w-margem,y+h-margem)).convert('L'))
+    if not miolo.size:
+        return False
+    yy,xx = np.nonzero(miolo < 155)
+    if len(xx)<3:
+        return False
+    largura,altura = int(xx.max()-xx.min()+1),int(yy.max()-yy.min()+1)
+    if largura>=3 and altura<=max(2,int(miolo.shape[0]*.25)):
+        return True
+    if altura>=3 and largura<=max(2,int(miolo.shape[1]*.25)):
+        return True
+    if min(largura,altura)<4:
+        return False
+    mascara = miolo < 155
+    linha = int(mascara.sum(axis=1).argmax())
+    coluna = int(mascara.sum(axis=0).argmax())
+    faixa = max(1,int(round(min(largura,altura)*.10)))
+    cruz = (abs(yy-linha)<=faixa) | (abs(xx-coluna)<=faixa)
+    return bool(mascara[linha,:].sum()>=largura*.8
+                and mascara[:,coluna].sum()>=altura*.8 and float(cruz.mean())>=.94)
+
+
+def caixas_de_processo(imagem, candidatos, ancora=None):
+    validas = [(caixa,estado,fundo) for caixa,estado,fundo in candidatos
+               if not marca_de_expansao(imagem,caixa)]
+    if ancora is not None:
+        validas = [(caixa,estado,fundo) for caixa,estado,fundo in validas
+                   if abs(caixa.left-ancora.left)<=3 and abs(caixa.top-ancora.top)<=3]
+    return validas
+
+
 @dataclass(frozen=True)
 class Alvo:
     hwnd: int
@@ -176,6 +212,13 @@ class ConsultaConferida:
             raise RuntimeError('A caixa do resultado não pertence à janela da consulta.')
 
     def selecionar_processo(self, registro):
+        self._ancora_selecao = None
+        try:
+            return self.selecionar_e_conferir_processo(registro)
+        finally:
+            self._ancora_selecao = None
+
+    def selecionar_e_conferir_processo(self, registro):
         self.verificar_foco_consulta()
         caixa, marcada, fundo = self.caixa_resultado_visivel()
         rodape = self.localizar('obs_rodape',tempo=0,opcional=True)
@@ -187,6 +230,7 @@ class ConsultaConferida:
             return
         if marcada is not False:
             raise RuntimeError('Estado da caixa não identificado; nenhum Espaço foi enviado.')
+        self._ancora_selecao = caixa
         for tentativa in (1,2):
             self.conferir_caixa_da_linha(caixa)
             self.log('Seleção: Espaço '+str(tentativa)+'/2; conferir se a caixa ficou marcada.')
@@ -370,10 +414,30 @@ class ConsultaConferida:
             pass
         return None
 
+    def preparar_regiao_resultado(self):
+        self._ancora_selecao = None
+        self._ultima_caixa_resultado = None
+        return super().preparar_regiao_resultado()
+
     def caixa_resultado_visivel(self):
-        caixa, estado, fundo = super().caixa_resultado_visivel()
-        self._ultima_caixa_resultado = caixa
-        return caixa, estado, fundo
+        from pyscreeze import Box
+        self.verificar()
+        x,y,w,h = self.area_linha_resultado
+        captura = self.pg.screenshot(region=self.area_linha_resultado)
+        referencia = self.api_consulta.carregar_referencia('obs_linha_resultado')
+        candidatos = self.api_consulta.detectar_caixas_resultado(captura,referencia.width)
+        ancora = getattr(self,'_ancora_selecao',None)
+        local = None if ancora is None else Box(int(ancora.left-x),int(ancora.top-y),int(ancora.width),int(ancora.height))
+        candidatos = caixas_de_processo(captura,candidatos,local)
+        if len(candidatos)>1:
+            raise RuntimeError('Mais de uma caixa de processo foi encontrada na área do resultado. Nenhuma caixa foi escolhida.')
+        if not candidatos:
+            self._ultima_caixa_resultado = None
+            return None,None,None
+        caixa,estado,fundo = candidatos[0]
+        absoluto = Box(int(x+caixa.left),int(y+caixa.top),int(caixa.width),int(caixa.height))
+        self._ultima_caixa_resultado = absoluto
+        return absoluto,estado,fundo
 
     def localizar(self, chave, regiao=None, tempo=20, opcional=False):
         if chave not in ('obs_rodape','obs_nova'):

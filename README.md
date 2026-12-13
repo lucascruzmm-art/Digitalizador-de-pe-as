@@ -1,4 +1,12 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.71
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.72
+
+## Caixa do processo separada do SubFluxo — 1.3.72
+
+Corrige a conferência depois do primeiro Espaço: o ícone **+/−** do cabeçalho SubFluxo, quando azul, podia ser contado como uma segunda caixinha. Agora o detector distingue esse ícone da caixa do processo e acompanha a mesma caixa enquanto confere a seleção.
+
+O comportamento informado pelo usuário foi mantido: **com cabeçalho de SubFluxo ainda sem foco, o primeiro Espaço seleciona o cabeçalho e o segundo marca a caixa; sem esse cabeçalho, o primeiro já marca**. A caixa é conferida após cada tecla. Se já estiver marcada, não recebe Espaço. Duas caixas reais antes de selecionar continuam gerando ocorrência; o robô não escolhe uma arbitrariamente.
+
+Abra **iniciar.bat na raiz da pasta completa** e confira **Versão 1.3.72**. O Histórico registra `Consulta SAJ 1.3.72` e `SubFluxo separado`. Históricos e referência aprovada preservados. [Detalhes e validação](docs/VALIDACAO_1_3_72.md). Teste no SAJ real pendente; registros anteriores abaixo.
 
 ## Foco do Fluxo e seleção com conferência — 1.3.71
 
