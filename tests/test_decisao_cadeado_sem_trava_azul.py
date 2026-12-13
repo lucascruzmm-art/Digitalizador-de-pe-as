@@ -47,11 +47,7 @@ with patch.object(m.principal,'carregar_referencia',return_value=NS(width=18,hei
         except RuntimeError:pass
         else:raise AssertionError(falha)
         assert x.decisao_pendente
-        x.limpar_para_proximo=Mock();x.garantir_fluxo=Mock()
-        try:x.recuperar_apos_erro()
-        except RuntimeError as exc:assert 'neste processo' in str(exc)
-        else:raise AssertionError('Não deve seguir para outro processo')
-        x.limpar_para_proximo.assert_not_called();x.garantir_fluxo.assert_not_called()
+        # Recuperação agora reconstrói o contexto, sem repetir esta ação.
         if falha in ('cadeado_ausente','cadeado_desabilitado'):assert len(x.pg.click.call_args_list)==2
         if falha in ('menu_ausente','menu_alheio'):assert len(x.pg.click.call_args_list)==3
 # O menu pode ser uma janela popup, mas precisa ser do processo SAJ confirmado.
@@ -68,4 +64,4 @@ with patch.dict(sys.modules,{'win32gui':gui,'win32process':pids}):
         except RuntimeError:pass
         else:raise AssertionError(alteracao)
         estado.clear();estado.update(anterior)
-print('PASSOU: sem confirmação de azul, alvo Decisão + cadeado ativo + menu validado executam Remover; falhas interrompem sem limpar/avançar, menu de outro processo é bloqueado.')
+print('PASSOU: sem confirmação de azul, alvo Decisão + cadeado ativo + menu validado executam Remover; falhas não executam cliques sem alvo confirmado, menu de outro processo é bloqueado.')

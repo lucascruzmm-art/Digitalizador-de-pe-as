@@ -201,6 +201,7 @@ def criar_aplicativo(base, api):
             return super().iniciar(lote,retomar)
 
         def evento(self,tipo,dados):
+            if tipo=='pausa_saj':self._controle_saj_motivo=str(dados)
             if getattr(self,'_controle_pronto',False) and self.parar.ativo:
                 if tipo=='fase' and str(dados).startswith('Execução encerrada:'):self._controle_normal=True
                 texto=str(dados).lower()
@@ -215,6 +216,7 @@ def criar_aplicativo(base, api):
         def definir_executando(self,ativo):
             pronto=getattr(self,'_controle_pronto',False)
             if pronto and ativo and not self.executando:
+                self._controle_saj_motivo=''
                 self._controle_normal=False;self._controle_assinatura=self.assinatura_controle()
                 self.parar.iniciar(self._controle_preparacao or ())
                 self._controle_pedido=None
@@ -285,7 +287,11 @@ def criar_aplicativo(base, api):
                 self.estado.set('Pausado — próximo processo: '+(proximos[0][1] if proximos else 'fim da lista'))
             elif estado=='INTERROMPIDO':
                 self.estado.set('Parada de emergência pelo mouse. Escolha como continuar.' if self.parar.motivo=='EMERGENCIA' else 'Execução interrompida. Use Continuar ou Iniciar lote.')
-                if self.parar.motivo=='EMERGENCIA':
+                if self.parar.motivo=='SAJ':
+                    motivo=getattr(self,'_controle_saj_motivo','O SAJ não permitiu confirmar a tela para continuar.')
+                    self.estado.set('Pausado por indisponibilidade do SAJ. Use Continuar após restabelecer a tela.')
+                    self.mostrar_aviso('SAJ indisponível',motivo+'\n\nOs processos restantes e as ações confirmadas foram preservados.\n\nRestabeleça o SAJ e use Continuar.',[('Continuar...',self.mostrar_escolha_continuacao),('Fechar',self.fechar_aviso_controle)])
+                elif self.parar.motivo=='EMERGENCIA':
                     atual=self.parar.processo_atual()
                     self.mostrar_aviso('Parada de emergência','Execução interrompida pelo canto superior esquerdo do mouse.\n\nÚltimo processo: '+(atual[1] if atual else 'nenhum processo iniciado')+'\n\nEscolha iniciar a lista do começo ou continuar.',
                                        [('Iniciar lote do começo',self.reiniciar_controle),('Continuar...',self.mostrar_escolha_continuacao),('Fechar',self.fechar_aviso_controle)])
@@ -328,6 +334,9 @@ def criar_aplicativo(base, api):
             janela.update_idletasks()
             largura,altura=janela.winfo_reqwidth(),janela.winfo_reqheight()
             x=max(0,(janela.winfo_screenwidth()-largura)//2);y=max(0,(janela.winfo_screenheight()-altura)//2)
-            janela.geometry(f'+{x}+{y}');janela.grab_set();manter_sobreposta(janela)
+            largura=min(janela.winfo_screenwidth()-40,max(640,largura+40))
+            altura=min(janela.winfo_screenheight()-40,altura+24)
+            janela.geometry(f'{largura}x{altura}+{x}+{y}');janela.update_idletasks()
+            janela.grab_set();manter_sobreposta(janela)
 
     return AplicativoComControle

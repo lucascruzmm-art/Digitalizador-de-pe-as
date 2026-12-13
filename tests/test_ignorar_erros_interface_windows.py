@@ -8,8 +8,8 @@ spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module
 r=tk.Tk();a=m.AplicativoVersao11(r);clock=[100.];chamadas=[]
 try:
  r.state('normal');r.geometry('1366x768+0+0');r.update()
- assert not a.ignorar_erros_var.get()
- assert a.caixa_ignorar_erros.cget('text')=='Ignorar erros'
+ assert a.ignorar_erros_var.get()
+ assert a.caixa_ignorar_erros.cget('text')=='Ocorrências: anotar e continuar'
  assert str(a.btn_retomar_erros.cget('state'))=='disabled'
  for v in a.acoes_vars.values():v.set(False)
  a.subopcoes_vars['sigilo']['decisao'].set(False);a.subopcoes_vars['transicao']['transicao_fila'].set(False);a.acoes_vars['liberacao'].set(True)
@@ -17,7 +17,7 @@ try:
  for n in range(1,5):
   iid=str(n);reg=dict(linha=n+1,processo=f'150000{n}-00.2026.8.26.0090',status='',codigo='',pdf='',erro='',resultado='')
   a.registros[iid]=reg;a.tabela.insert('','end',iid=iid,values=(reg['processo'],'','','Pronto'))
- a.caixa_ignorar_erros.invoke();assert a.ignorar_erros_var.get()
+ assert a.ignorar_erros_var.get()
  class ThreadImediata:
   def __init__(self,target,daemon):self.target=target
   def start(self):self.target()
@@ -56,5 +56,7 @@ try:
  r.geometry('1366x768+0+0');r.update()
  from PIL import ImageGrab
  ImageGrab.grab().save(str(b.parent/'interface_1_3_25.png'))
- print('PASSOU: Ignorar erros desmarcado por padrão, capturado/bloqueado durante execução; Retomar erros apenas da linha falha, sem sucessos/anotações/não iniciados; checkpoints, relógio e layout 1366/1024/850.',flush=True)
-finally:r.destroy()
+ print('PASSOU: Continuidade automática ativa, controles bloqueados durante execução; Retomar erros apenas da linha falha, sem sucessos/anotações/não iniciados; checkpoints, relógio e layout 1366/1024/850.',flush=True)
+finally:
+ for task in r.tk.call('after','info'):r.after_cancel(task)
+ r.destroy()

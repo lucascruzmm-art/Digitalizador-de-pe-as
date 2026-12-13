@@ -1,4 +1,12 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.68
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.69
+
+## Continuidade e janelas inesperadas do SAJ — 1.3.69
+
+Nas rotinas **SAJ do integrado**, o padrão passa a ser **anotar a ocorrência, recuperar a tela e continuar**. O robô examina janelas nativas do SAJ considerando a etapa atual, dispensa mensagens por um botão identificado e guarda mensagem, processo, etapa e captura local em `ocorrencias_saj`. Uma janela prevista, como o importador de PDF, mantém seu tratamento próprio. Ações confirmadas são preservadas; uma juntada sem confirmação fica pendente.
+
+A limpeza tem limite de **30 segundos**; a recuperação local tem **3 tentativas de até 10 segundos**; uma etapa sem avanço tem limite de **90 segundos**. Quando identifica perda de conexão, tenta restabelecer a tela por até **3 minutos**. Se não puder confirmar o contexto, a sessão terminar ou o histórico essencial não puder ser gravado, interrompe com aviso sobreposto e mantém as opções de **Continuar**. Um erro em uma função permite tentar outras funções independentes depois de recuperar e reconfirmar o processo. No Resultado aparece **Erro SAJ | Processo pendente**; a causa fica no Histórico.
+
+Atualize a **pasta completa**, abra **iniciar.bat na raiz** e confira **Versão 1.3.69**. A **1.3.65 permanece como referência aprovada**; a revisão atual aguarda validação em uso real. [Mudanças e validação](docs/VALIDACAO_1_3_69.md). Os diagnósticos ficam na máquina e não são enviados automaticamente. Relacionamento e desdobramento mantêm seus motores e regras. Registros anteriores abaixo.
 
 ## Pausar, continuar, emergência e aviso de conclusão — 1.3.68
 

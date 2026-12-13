@@ -74,11 +74,7 @@ with patch.dict(sys.modules,mods),patch.object(m,'ler_arvore_com_ocr_windows',si
     assert x.ler_grupo_sigiloso_nativo(registro)==['Pedido de Penhora On-Line']
 assert x.pg.screenshot.call_count==3
 
-# Falha durante a classificação não limpa a tela para seguir à próxima linha.
-x=object.__new__(m.MotorIntegrado);x.tela_atual='verificando_peticoes';x.log=Mock()
-try:x.recuperar_apos_erro()
-except RuntimeError as exc:assert 'Lote interrompido' in str(exc)
-else:raise AssertionError('Falha da verificação deve interromper o lote neste processo')
+# A recuperação limitada de falhas de classificação está em test_saj_continuidade.py.
 
 # Executável de OCR recebe apenas a captura local temporária; coordenadas voltam à escala original.
 proc=NS(returncode=0,poll=lambda:0,communicate=lambda **kwargs:(json.dumps([linha('Decisão',180,480)]).encode(),b''),kill=Mock())

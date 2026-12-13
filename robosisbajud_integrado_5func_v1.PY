@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.68'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.69'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -120,6 +120,7 @@ def carregar_modulo(nome, arquivo):
 principal = carregar_modulo('saj_principal_aprovado', ARQUIVO_PRINCIPAL)
 observacao = carregar_modulo('saj_observacao_aprovada', ARQUIVO_OBSERVACAO)
 transicao = carregar_modulo('saj_transicao_aprovada', ARQUIVO_TRANSICAO)
+continuidade = carregar_modulo('saj_continuidade', 'saj_continuidade.py')
 peticoes = carregar_modulo('saj_peticoes_aprovadas', 'peticoes_sigilosas/robo_retira_sigilo_peticao_v1.py')
 peticoes.Parada = principal.ParadaSolicitada
 MotorPrincipalAprovado = principal.Motor
@@ -237,6 +238,7 @@ class ObservadorIntegrado(observacao.Motor):
         super().verificar()
         if getattr(self.integrador, '_limite_recuperacao', None) is not None:
             self.integrador.conferir_prazo_recuperacao()
+        self.integrador.conferir_continuidade()
         self.integrador.conferir_pendencia()
 
     def aguardar_consulta(self):
@@ -482,6 +484,9 @@ class PeticoesIntegradas(peticoes.Motor):
         super().verificar()
         if getattr(self.integrador, '_limite_recuperacao', None) is not None:
             self.integrador.conferir_prazo_recuperacao()
+        gancho = getattr(self.integrador, 'conferir_continuidade', None)
+        if gancho:
+            gancho()
         if getattr(self, '_fechando_pendencias', False):
             return
         agora = time.monotonic()
@@ -489,6 +494,10 @@ class PeticoesIntegradas(peticoes.Motor):
             return
         self._ultima_busca_pendencias = agora
         self.fechar_pendencias_cadastro()
+
+    def processar_item(self, numero, identidade):
+        self.integrador.etapa('conferir petição ' + str(numero) + ' no cadastro do processo')
+        return super().processar_item(numero, identidade)
 
     def fechar_pendencias_cadastro(self):
         import win32gui
@@ -674,6 +683,84 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.autos_iniciados = False
         self.autos_hwnd = None
         self.autos_rotulo_relativo = None
+        self.supervisor = continuidade.Supervisor(self, BASE / 'ocorrencias_saj')
+        self._continuidade_preparacao = False
+        self._instalar_observacao_continuidade()
+
+    @property
+    def supervisor(self):
+        if '_supervisor' not in self.__dict__:
+            self._supervisor = continuidade.Supervisor(self, BASE / 'ocorrencias_saj')
+        return self._supervisor
+
+    @supervisor.setter
+    def supervisor(self, valor):
+        self._supervisor = valor
+
+    def _instalar_observacao_continuidade(self):
+        # Observação e transição têm esperas próprias; todos compartilham o prazo.
+        for motor in (self.observador, self.pendencias):
+            original = motor.verificar
+            def verificar(original=original):
+                original()
+                self.conferir_continuidade()
+            motor.verificar = verificar
+
+    def conferir_continuidade(self):
+        supervisor = getattr(self, 'supervisor', None)
+        if supervisor is not None:
+            try:
+                supervisor.verificar()
+            except continuidade.FalhaEtapa:
+                if (getattr(self, 'registro_corrente', None) is None
+                        and not supervisor.recuperando and getattr(self, 'acoes_integradas', ())):
+                    self.recuperar_apos_erro()
+                    return
+                raise
+
+    def pausar_indisponibilidade(self, motivo):
+        self._bloqueio_recuperacao = True
+        self.log('Pausa técnica: ' + motivo + ' Processos restantes e ações confirmadas preservados.')
+        self.evento('pausa_saj', motivo)
+        sinal = getattr(self.parar, 'interromper', None)
+        if sinal:
+            sinal('SAJ')
+        raise RecuperacaoBloqueada(motivo)
+
+    def descartar_autos_fechados(self):
+        hwnd = getattr(self, 'autos_hwnd', None)
+        supervisor = getattr(self, 'supervisor', None)
+        if hwnd and supervisor is not None and not supervisor.leitor.autos_valido(hwnd):
+            self.autos_hwnd = None
+            self.autos_iniciados = False
+            self.autos_rotulo_relativo = None
+            self.tela_atual = 'fluxo'
+            self.log('Autos fechados: descartar referência antiga e reconstruir consulta pelo Fluxo.')
+
+    def conferir_processo_recuperado(self, registro, autos):
+        if autos:
+            confirmado = self.reconhecer_autos_pelo_cabecalho(registro)
+            if confirmado is None:
+                confirmado = self.reconhecer_autos_na_tela(registro)
+            if confirmado is None:
+                raise RuntimeError('O número do processo não foi reconfirmado nos autos após a recuperação.')
+        else:
+            # Na Digitalização a prova deve estar no campo Processo da própria janela.
+            from pywinauto import Desktop
+            rotulo = self.localizar_rotulo_processo(tempo=3)
+            janela = observacao.janela_saj_no_ponto(rotulo)
+            numero = principal.digitos(registro['processo'])
+            campos = []
+            for controle in Desktop(backend='win32').window(handle=janela.handle).descendants():
+                if not controle.is_visible() or 'EDIT' not in controle.class_name().upper():
+                    continue
+                r = controle.rectangle()
+                if abs(r.top - rotulo.top) < 100 and abs(r.left - rotulo.left) < 400:
+                    campos.append(principal.digitos(controle.window_text()))
+            if numero not in campos and not (numero[:13] in campos and numero[13:] in campos):
+                raise RuntimeError('O número do processo não foi reconfirmado na Digitalização após a recuperação.')
+        self._exigir_reconferencia = False
+        self.log('Processo reconfirmado após recuperação: ' + registro['processo'])
 
     def conferir_foco_codigo(self, caixa, hwnd):
         import win32gui
@@ -769,6 +856,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
     def verificar(self):
         super().verificar()
         self.conferir_prazo_recuperacao()
+        self.conferir_continuidade()
         self.conferir_pendencia()
 
     def conferir_pendencia(self, forcar=False):
@@ -835,10 +923,12 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self._bloqueio_recuperacao = False
         callback = self.evento
         def evento_execucao(tipo, dados):
+            if tipo == 'log' and str(dados).startswith('Falha no histórico:'):
+                self.pausar_indisponibilidade('Não foi possível gravar o histórico essencial do SAJ. ' + str(dados))
             if tipo == 'linha' and str(dados[1]).startswith('Erro'):
                 # Só encurta a apresentação. O motor grava a causa técnica
                 # original no histórico e mantém seus checkpoints de execução.
-                dados = (dados[0], resultado_erro(self.acoes_integradas, self.concluidas))
+                dados = (dados[0], 'Erro SAJ | Processo pendente')
             if self._bloqueio_recuperacao:
                 if tipo == 'fase' and str(dados).startswith('Interrompido'):
                     dados = 'Execução interrompida: SAJ não permite seguir ao próximo processo'
@@ -848,6 +938,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.evento = evento_execucao
         try:
             return super().executar(tarefas, self.acoes_integradas, False)
+        except continuidade.FalhaEtapa as exc:
+            self.pausar_indisponibilidade(str(exc))
         finally:
             self.evento = callback
 
@@ -2139,12 +2231,19 @@ class MotorIntegrado(MotorPrincipalAprovado):
     def processo(self, registro, acoes):
         self.resumos_acoes = {a: dict(r) for a, r in registro.get('_retomada_resumos', {}).items()}
         self.registro_corrente = registro
+        if hasattr(self, 'supervisor'):
+            self.supervisor.fase_observada = None
         self._dispensar_pendencias = 'juntada' in acoes and 'transicao' not in acoes
         self.monitorar_pendencias = False
         self.pendencias_vistas = 0
+        self.falhas_acoes = []
         try:
             self.processo_integrado(registro, acoes)
+            if self.falhas_acoes:
+                raise RuntimeError('Erro SAJ | Processo pendente | ' + ' | '.join(self.falhas_acoes))
             return resultado_concluido(acoes, self.resumos_acoes)
+        except continuidade.FalhaEtapa as exc:
+            raise RuntimeError('Erro SAJ | Processo pendente | ' + str(exc)) from None
         finally:
             self.monitorar_pendencias = False
             self._dispensar_pendencias = False
@@ -2156,52 +2255,94 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.decisao_pendente = False
         self.grupo_apos_peticoes = None
         self.acao_atual = ''
-        self.tentadas = []
-        self.concluidas = []
-        self.resultados_acoes = []
-        self.preparar_tela(acoes)
-        precisa_autos = any(a in acoes for a in ACOES_AUTOS) or ('transicao' in acoes and 'juntada' not in acoes)
-        if 'juntada' in acoes:
-            self.carregar_processo(registro)
-            self.executar_acao(registro, acoes, 'juntada', lambda: self.juntar_pdf(registro))
-            self.limpar_para_proximo()
-            if precisa_autos or 'observacao' in acoes:
-                self.fechar_digitalizacao()
-        if precisa_autos:
-            self.preparar_autos_do_processo(registro)
-        tem_sigilo = self.ha_pecas_sigilosas() if any(a in acoes for a in ('peticoes','sigilo')) else True
-        if 'peticoes' in acoes:
-            self.executar_acao(registro, acoes, 'peticoes', lambda: self.retirar_sigilo_peticoes(registro) if tem_sigilo else 'Sem peças sigilosas; Cadastro dispensado')
-        if 'sigilo' in acoes:
+        self.tentadas, self.concluidas, self.resultados_acoes = [], [], []
+        self.falhas_acoes = []
+        contexto = {'autos': False, 'digitalizacao': False, 'recuperar': False, 'tem_sigilo': None}
 
-            def sigilo():
-                if not tem_sigilo:
-                    return 'sem decisão sigilosa'
-                return 'Sigilo da Decisão removido' if self.tratar_sigilo() else 'sem decisão sigilosa'
-            self.executar_acao(registro, acoes, 'sigilo', sigilo)
-        if 'liberacao' in acoes:
-            self.executar_acao(registro, acoes, 'liberacao', self.liberar_pecas)
-        if 'sem decisão sigilosa' in self.resultados_acoes and 'sem peças ag. liberação' in self.resultados_acoes:
-            aviso = 'sem decisão sigilosa e sem peças aguardando liberação'
-            self.resultados_acoes = [detalhe for detalhe in self.resultados_acoes if detalhe not in ('sem decisão sigilosa', 'sem peças ag. liberação')]
-            self.resultados_acoes.append(aviso)
-            self.log(aviso)
-        if precisa_autos:
+        def preparar(acao):
+            if contexto['recuperar']:
+                self.recuperar_apos_erro()
+                contexto.update(autos=False, digitalizacao=False, recuperar=False, tem_sigilo=None)
+            self.descartar_autos_fechados()
+            if acao == 'juntada':
+                self.preparar_tela(('juntada',))
+                self.carregar_processo(registro)
+                contexto['digitalizacao'] = True
+                if getattr(self, '_exigir_reconferencia', False):
+                    self.conferir_processo_recuperado(registro, autos=False)
+            elif acao != 'observacao' and not contexto['autos']:
+                if contexto['digitalizacao']:
+                    self.limpar_para_proximo()
+                    self.fechar_digitalizacao()
+                    contexto['digitalizacao'] = False
+                self.preparar_tela(tuple(a for a in acoes if a != 'juntada'))
+                self.preparar_autos_do_processo(registro)
+                contexto['autos'] = True
+                if getattr(self, '_exigir_reconferencia', False):
+                    self.conferir_processo_recuperado(registro, autos=True)
+
+        def rodar(acao, funcao):
+            if acao not in acoes:
+                return
+            # Etapas concluídas são preservadas; uma falha não repete a ação.
+            def trabalho():
+                preparar(acao)
+                return funcao()
+            try:
+                self.executar_acao(registro, acoes, acao, trabalho)
+            except principal.ParadaSolicitada:
+                raise
+            except (Exception, continuidade.FalhaEtapa) as exc:
+                if isinstance(exc, getattr(self.pg, 'FailSafeException', principal.ParadaSolicitada)):
+                    raise principal.ParadaSolicitada('Parada de emergência pelo mouse') from exc
+                detalhe = principal.NOMES_ACOES[acao] + ': ' + str(exc)
+                self.falhas_acoes.append(detalhe)
+                self.log('Erro SAJ; ação pendente: ' + detalhe)
+                if hasattr(self, 'supervisor'):
+                    self.supervisor.registrar(None, 'acao_pendente', detalhe)
+                # Não confirmar sucesso nem repetir salvamento de resultado incerto.
+                contexto['recuperar'] = True
+                self.monitorar_pendencias = False
+
+        rodar('juntada', lambda: self.juntar_pdf(registro))
+        if 'transicao' in acoes and 'juntada' not in acoes and not any(a in acoes for a in ACOES_AUTOS):
+            # A consulta trata Pendências e Prazos pelo caminho já aprovado.
+            try:
+                preparar('transicao')
+            except principal.ParadaSolicitada:
+                raise
+            except (Exception, continuidade.FalhaEtapa) as exc:
+                self.falhas_acoes.append('Encerrar pendência: ' + str(exc))
+                contexto['recuperar'] = True
+        def tem_sigilo():
+            if contexto['tem_sigilo'] is None:
+                contexto['tem_sigilo'] = self.ha_pecas_sigilosas()
+            return contexto['tem_sigilo']
+        def peticoes_acao():
+            return self.retirar_sigilo_peticoes(registro) if tem_sigilo() else 'Sem peças sigilosas; Cadastro dispensado'
+        rodar('peticoes', peticoes_acao)
+        def sigilo_acao():
+            if not tem_sigilo():
+                return 'sem decisão sigilosa'
+            return 'Sigilo da Decisão removido' if self.tratar_sigilo() else 'sem decisão sigilosa'
+        rodar('sigilo', sigilo_acao)
+        rodar('liberacao', self.liberar_pecas)
+        # Limpar só em contexto conhecido; a recuperação da próxima ação/linha
+        # cuida das telas que falharam. Observação consulta o próprio processo.
+        if not contexto['recuperar'] and (contexto['autos'] or contexto['digitalizacao']):
             self.limpar_para_proximo()
-        if 'observacao' in acoes:
-            self.executar_acao(registro, acoes, 'observacao', lambda: self.mudar_observacao(registro))
-        complemento = ' | Pesquisa preparada' if 'observacao' in acoes else ' | Tela limpa'
-        return 'Concluído: ' + ' | '.join(self.resultados_acoes) + complemento
+            if contexto['digitalizacao'] and 'observacao' in acoes:
+                self.fechar_digitalizacao()
+        rodar('observacao', lambda: self.mudar_observacao(registro))
+        return 'Concluído: ' + ' | '.join(self.resultados_acoes)
 
     def conferir_prazo_recuperacao(self):
-        limite = getattr(self, '_limite_recuperacao', None)
-        if limite is not None and time.monotonic() >= limite:
-            self._bloqueio_recuperacao = True
-            self.log('O SAJ não permitiu preparar o próximo processo em 20 segundos. Lote interrompido; erro original e ações salvas preservados.')
-            raise RecuperacaoBloqueada('SAJ indisponível para continuar após o erro.')
+        # O supervisor limita também as esperas normais e os motores auxiliares.
+        self.conferir_continuidade()
 
     def preparar_proximo_apos_erro(self):
         """Reutiliza Fechar/Limpar aprovados e exige confirmação da limpeza."""
+        self.descartar_autos_fechados()
         if self.tela_atual in ('cadastro_peticoes', 'verificando_peticoes'):
             motor = getattr(self, 'peticoes_correntes', None)
             if motor is not None and motor.localizar('titulo', tempo=0, opcional=True):
@@ -2217,7 +2358,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.limpar_para_proximo(recuperar=True)
         elif self.tela_atual in ('fluxo', 'abrindo_fluxo') or not getattr(self, 'autos_hwnd', None):
             self.garantir_fluxo()
-            self.observador.recuperar()
+            with self.supervisor.prazo('recuperar pesquisa do Fluxo', 30):
+                self.observador.recuperar()
             self.tela_atual = 'fluxo'
             # Falha anterior à confirmação dos autos: a próxima consulta terá
             # sua própria abertura inicial, sem reaproveitar campo/handle ausente.
@@ -2241,60 +2383,56 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.decisao_pendente = False
         self.grupo_apos_peticoes = None
         self.peticoes_correntes = None
-        self.log('Ignorar erros: tela preparada e conferida. Erro mantido; seguir para o próximo processo.')
+        self.log('Tela preparada e conferida. Ocorrência preservada; continuar o lote.')
 
     def recuperar_ignorando_erros(self):
-        self._limite_recuperacao = time.monotonic() + 20
-        self.monitorar_pendencias = False
-        self.log('Ignorar erros marcado: tentar preparar o próximo processo por até 20 segundos, preservando o resultado da falha.')
-        try:
-            while True:
-                self.verificar()
-                try:
-                    self.preparar_proximo_apos_erro()
-                    return
-                except principal.ParadaSolicitada:
-                    raise
-                except Exception as exc:
-                    if isinstance(exc, getattr(self.pg, 'FailSafeException', principal.ParadaSolicitada)):
-                        raise principal.ParadaSolicitada('Parada de emergência pelo mouse') from exc
-                    self.log('O SAJ ainda não permite seguir: ' + str(exc))
-                    self.aguardar(.5)
-        finally:
-            self._limite_recuperacao = None
-            self.monitorar_pendencias = False
+        return self.recuperar_apos_erro()
 
     def recuperar_apos_erro(self):
-        if getattr(self, 'ignorar_erros', False):
-            return self.recuperar_ignorando_erros()
+        supervisor = self.supervisor
+        supervisor.recuperando = True
+        self.monitorar_pendencias = False
+        self._limite_recuperacao = None
+        try:
+            # 3 tentativas, cada uma até 10 s: 30 s no total. Só indisponibilidade
+            # de conexão identificada recebe a janela global de até 180 s.
+            while True:
+                for tentativa in range(1, 4):
+                    self.log('Recuperação SAJ: tentativa ' + str(tentativa) + '/3.')
+                    try:
+                        with supervisor.prazo('preparar tela após ocorrência', 10):
+                            self.verificar()
+                            self.preparar_proximo_apos_erro()
+                        supervisor.recuperou()
+                        self._exigir_reconferencia = True
+                        return
+                    except principal.ParadaSolicitada:
+                        raise
+                    except (Exception, continuidade.FalhaEtapa) as exc:
+                        if isinstance(exc, getattr(self.pg, 'FailSafeException', principal.ParadaSolicitada)):
+                            raise principal.ParadaSolicitada('Parada de emergência pelo mouse') from exc
+                        supervisor.registrar(None, 'recuperacao', str(exc))
+                if supervisor.conexao_desde is None:
+                    self.pausar_indisponibilidade('Não foi possível confirmar a tela do SAJ após 3 tentativas em até 30 segundos.')
+                self.evento('fase', 'Aguardando SAJ: recuperação da conexão (até 3 minutos)')
+                # Não executar a próxima linha até o retorno e limpeza confirmados.
+                try:
+                    self.aguardar(1)
+                except continuidade.FalhaEtapa:
+                    pass
+        finally:
+            supervisor.recuperando = False
+            self.monitorar_pendencias = False
+            self._limite_recuperacao = None
 
-        if getattr(self,'_arvore_pendente',False):
-            raise RuntimeError('Lote interrompido neste processo: árvore/rolagem não confirmada. A tela não foi limpa e nenhuma função foi dispensada.')
+    def limpar_para_proximo(self, recuperar=False):
+        with self.supervisor.prazo('limpar e conferir campo Processo', 30):
+            return super().limpar_para_proximo(recuperar=recuperar)
 
-        if getattr(self, 'decisao_pendente', False):
-            self.log('Lote interrompido na decisão: não limpar nem consultar o próximo processo com uma etapa ou menu pendente.')
-            raise RuntimeError('Lote interrompido neste processo para conferir a retirada de sigilo da decisão; alterações anteriores mantidas.')
+    def clicar_quando_disponivel(self, chave, pausa=principal.INTERVALO, recuperar=False):
+        with self.supervisor.prazo('aguardar botão ' + chave, 30):
+            return super().clicar_quando_disponivel(chave, pausa=pausa, recuperar=recuperar)
 
-        if self.tela_atual in ('verificando_peticoes', 'cadastro_peticoes', 'abrindo_autos'):
-            self.log('Lote interrompido neste processo porque a etapa de petições não terminou. Próximas linhas não serão executadas e a juntada concluída não será repetida automaticamente.')
-            raise RuntimeError('Lote interrompido para conferir a etapa de petições; o motivo e as alterações já salvas foram mantidos no resultado.')
-        while True:
-            self.verificar()
-            try:
-                if self.tela_atual == 'abrindo_digitalizacao':
-                    self.abrir_digitalizacao()
-                if self.tela_atual in ('digitalizacao', 'autos'):
-                    return super().recuperar_apos_erro()
-                self.garantir_fluxo()
-                self.observador.recuperar()
-                self.tela_atual = 'fluxo'
-                return
-            except principal.ParadaSolicitada:
-                raise
-            except Exception as exc:
-                self.log('A recuperação da integração ainda não terminou: ' + str(exc) + '. Nova tentativa em 6 segundos.')
-                self.evento('fase', 'Aguardando recuperação do SAJ')
-                self.aguardar(6)
 
 def visitar_widgets(widget):
     for filho in widget.winfo_children():
@@ -2473,7 +2611,7 @@ def formatar_duracao(segundos):
 class AplicativoVersao11(AplicativoIntegrado):
 
     def __init__(self, root):
-        self.ignorar_erros_var = tk.BooleanVar(master=root, value=False)
+        self.ignorar_erros_var = tk.BooleanVar(master=root, value=True)
         self.metricas = MetricasExecucao()
         self.eventos_metricas = queue.SimpleQueue()
         self.lote_retomavel = None
@@ -2730,7 +2868,7 @@ class AplicativoVersao11(AplicativoIntegrado):
             if diretorio:self.entrada_pasta,self.botao_pasta=entrada,botao
         caixa_inicio=ttk.Checkbutton(config,text='Abrir tela do SAJ ao iniciar',variable=self.inicio,style='Small.Action.TCheckbutton')
         caixa_inicio.pack(anchor='w',pady=(1,2));self.controles.append(caixa_inicio)
-        self.caixa_ignorar_erros=ttk.Checkbutton(config,text='Ignorar erros',variable=self.ignorar_erros_var,style='Small.Action.TCheckbutton')
+        self.caixa_ignorar_erros=ttk.Label(config,text='Ocorrências: anotar e continuar',style='Sidebar.TLabel')
         self.caixa_ignorar_erros.pack(anchor='w',pady=(0,4));self.controles.append(self.caixa_ignorar_erros)
         botoes=ttk.Frame(config,style='Sidebar.TFrame');botoes.pack(fill='x',pady=(2,0))
         botoes.columnconfigure(0,weight=3);botoes.columnconfigure(1,weight=2)
@@ -2825,7 +2963,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.68', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.69', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -3032,8 +3170,8 @@ class AplicativoVersao11(AplicativoIntegrado):
         for iid in ids:
             registro = self.registros[iid]
             if registro['erro']:
-                if retomar or not lote:
-                    raise ValueError(f'{registro["processo"]}: {registro["erro"]}')
+                self.tabela.set(iid, 'resultado', 'Erro de entrada | Processo pendente')
+                self.evento('log', str(registro['processo']) + ': ' + str(registro['erro']))
                 continue
             copia = dict(registro)
             repetir_explicito=iid in getattr(self,'_repetir_explicitos',set())
@@ -3450,7 +3588,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Label(cabecalho,text='Versão 1.3.68',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Label(cabecalho,text='Versão 1.3.69',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)

@@ -58,9 +58,5 @@ with patch.dict(sys.modules,{'win32gui':NS(),'win32process':NS()}):
     try:x.preparar_foco_arvore()
     except RuntimeError:pass
     else:raise AssertionError('Não clicar sem confirmar árvore')
-x.limpar_para_proximo=Mock();x.garantir_fluxo=Mock()
-try:x.recuperar_apos_erro()
-except RuntimeError as exc:assert 'neste processo' in str(exc)
-else:raise AssertionError('Falha deve interromper o lote')
-x.limpar_para_proximo.assert_not_called();x.garantir_fluxo.assert_not_called()
-print('PASSOU: azul/branco × com/sem barra; clique físico primeiro, árvore superior nativa sem imagem da ordenação, arraste quando preciso, ausência de sigilo → liberação Alt+L, coordenadas int e erro interrompe sem avançar.')
+# A recuperação limitada e a reconferência de contexto são testadas na suíte 1.3.69.
+print('PASSOU: azul/branco × com/sem barra; clique físico primeiro, árvore superior nativa sem imagem da ordenação, arraste quando preciso, ausência de sigilo → liberação Alt+L, coordenadas int e erro impede clique sem árvore confirmada.')

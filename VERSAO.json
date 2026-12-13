@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.68",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.69",
   "data": "2026-12-13",
-  "revisao": "pausa_continuacao_emergencia_e_aviso_sobreposto",
-  "situacao": "1_3_68_aguardando_validacao_controles",
+  "revisao": "continuidade_saj_dialogos_prazos_e_recuperacao",
+  "situacao": "1_3_69_aguardando_validacao_saj",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -760,5 +760,28 @@
     "validacao_usuario_pendente": true,
     "testes_distintos": 121,
     "validado_no_sisbajud_real": false
+  },
+  "continuidade_1_3_69": {
+    "escopo": "rotinas SAJ da interface integrada",
+    "continuar_apos_ocorrencias_por_padrao": true,
+    "janelas_nativas_com_contexto": true,
+    "diagnosticos_locais": "ocorrencias_saj",
+    "limite_limpeza_segundos": 30,
+    "tentativas_recuperacao_local": 3,
+    "prazo_tentativa_local_segundos": 10,
+    "limite_etapa_sem_avanco_segundos": 90,
+    "limite_reconexao_segundos": 180,
+    "reconferir_processo_apos_recuperacao": true,
+    "reconstruir_autos_fechados": true,
+    "acoes_independentes_apos_recuperacao": true,
+    "incerteza_nao_repete_salvamento": true,
+    "linha_invalida_na_retomada_nao_bloqueia_demais": true,
+    "historico_essencial_indisponivel_pausa": true,
+    "aviso_tecnico_sobreposto": true,
+    "historicos_preservados": true,
+    "testes_especificos_simulados": 30,
+    "dialogo_nativo_outro_processo_testado": true,
+    "validado_no_saj_real": false,
+    "validacao_usuario_pendente": true
   }
 }

@@ -1,5 +1,5 @@
 """Sem pendência/sigilo/liberação é sucesso; esperar apenas indisponibilidade real."""
-import importlib.machinery,importlib.util,sys
+import importlib.machinery,importlib.util,sys,threading
 from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest.mock import Mock,patch
@@ -40,7 +40,7 @@ for caso in ('pronto','modal_fechando','pagina_desabilitada','arvore_tardia','ha
    elif caso!='handle_transitorio':assert clock[0]>=2
   x.reconhecer_autos_pelo_cabecalho.assert_not_called();x.reconhecer_autos_na_tela.assert_not_called()
 # Motor real em duas linhas sem nada para fazer: consulta Tab, resumo e Limpar.
-x=object.__new__(m.MotorIntegrado);clock=[0.];eventos=[];x.fase='teste'
+x=object.__new__(m.MotorIntegrado);x.parar=threading.Event();clock=[0.];eventos=[];x.fase='teste'
 x.evento=lambda tipo,dados:eventos.append((tipo,dados));x.verificar=x.log=x.etapa=Mock()
 x.aguardar=lambda t:clock.__setitem__(0,clock[0]+t)
 x.pg=NS(write=Mock(),hotkey=Mock(),click=Mock(),screenshot=Mock(side_effect=AssertionError('Sem nova barreira de pixels')))
