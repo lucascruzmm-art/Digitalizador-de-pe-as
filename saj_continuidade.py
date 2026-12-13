@@ -62,10 +62,16 @@ def esperada(janela, fase, recuperando=False):
         return True  # Há tratamento próprio, inclusive no cadastro de petições.
     if ('CADASTRO' in titulo and 'PETIC' in titulo):
         return any(t in fase for t in ('PETIC', 'CADASTRO', 'SIGILO', 'SALVAR'))
-    if ('OBSERVAC' in titulo or 'CONFIRMACAO' == titulo):
-        return 'OBSERVAC' in fase or (any(t in fase for t in ('CONFIRMAR LIMPEZA', 'LIMPAR OBSERVACAO ANTERIOR')) and 'LIMPEZA' in texto)
-    if any(t in fase for t in ('CONFIRMAR LIMPEZA', 'LIMPAR OBSERVACAO ANTERIOR')) and 'LIMPEZA' in texto:
-        return True
+    if 'OBSERVAC' in titulo:
+        return 'OBSERVAC' in fase
+    limpeza = fase in ('LIMPAR OBSERVACAO ANTERIOR','CONFIRMAR LIMPEZA')
+    if limpeza and classificar(janela) not in ('tecnica','conexao','sessao'):
+        if titulo == 'CONFIRMACAO' and (texto in ('','CONFIRMACAO') or 'LIMPEZA' in texto):
+            # O SAJ pode desenhar a pergunta sem expor texto nativo. Nesta
+            # etapa a rotina acabou de clicar Limpar e trata o Sim aprovado.
+            return True
+        if 'LIMPEZA' in texto:
+            return True
     return False
 
 

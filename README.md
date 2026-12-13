@@ -1,4 +1,12 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.72
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.73
+
+## Confirmação da limpeza de observação — 1.3.73
+
+Corrige o monitor que interrompia a janela **Confirmação** depois de clicar em Limpar. O SAJ pode desenhar a pergunta sem expor texto nativo ao Windows. Nas etapas **limpar observação anterior** e **confirmar limpeza**, essa janela agora é esperada mesmo com o texto nativo vazio. O fluxo aprovado continua clicando em **Sim → Editar → preencher/conferir → Salvar → Fechar**.
+
+Mantém a seleção da 1.3.72, que o usuário confirmou. A correção foi testada no Windows emulado com monitor ativo, cliques reais, colagem de texto com acentos/quebra de linha, leitura do campo e próxima pesquisa somente após gravar e fechar.
+
+Baixe a **pasta completa**, abra **iniciar.bat na raiz** e confira **Versão 1.3.73**. Históricos e referência aprovada preservados. [Detalhes e validação](docs/VALIDACAO_1_3_73.md). Validação do fluxo completo no SAJ real pendente; registros anteriores abaixo.
 
 ## Caixa do processo separada do SubFluxo — 1.3.72
 
