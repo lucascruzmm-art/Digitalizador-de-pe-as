@@ -39,6 +39,20 @@ class ConsultaIndisponivel(RuntimeError):
     """O próprio SAJ desabilitou a pesquisa enquanto carrega."""
 
 
+def fluxo_vinculado(janela, raiz, gui):
+    """Fluxo independente só é aceito quando está ligado ao mesmo SAJ."""
+    if (not normalizar(gui.GetWindowText(janela)).startswith('FLUXO DE TRABALHO')
+            or gui.GetClassName(janela) == '#32770'):
+        return False
+    atual, vistos = janela, set()
+    while atual and atual not in vistos:
+        if atual == raiz:
+            return True
+        vistos.add(atual)
+        atual = gui.GetWindow(atual,4) or gui.GetParent(atual)
+    return False
+
+
 class LeitorConsultaWindows:
     def __init__(self, motor):
         self.motor = motor
@@ -49,15 +63,31 @@ class LeitorConsultaWindows:
         hwnd = int(janela.handle)
         if not w.IsWindow(hwnd) or not w.IsWindowVisible(hwnd):
             raise RuntimeError('A janela da pesquisa foi fechada ou não está visível.')
-        if not w.IsWindowEnabled(hwnd):
-            raise ConsultaIndisponivel('O SAJ ainda está carregando a pesquisa.')
-        if w.GetForegroundWindow() != hwnd:
-            raise RuntimeError('Outra janela está ativa; aguardar retorno ao SAJ.')
-        pid = p.GetWindowThreadProcessId(hwnd)[1]
+        raiz = int(w.GetAncestor(hwnd, 2) or hwnd)
+        pid = p.GetWindowThreadProcessId(raiz)[1]
         esperado = getattr(self.motor, 'pid_saj', None)
-        if esperado is not None and esperado != pid:
-            raise RuntimeError('A pesquisa mudou para outro processo do Windows.')
-        return hwnd, pid
+        pid_consulta = p.GetWindowThreadProcessId(hwnd)[1]
+        if esperado is not None and esperado not in (pid,pid_consulta):
+            raise RuntimeError('O processo da janela de consulta mudou; contexto não confirmado: PID esperado '
+                               +str(esperado)+', PID da janela '+str(pid_consulta)+', raiz '+str(pid)+'.')
+        ativo = int(w.GetForegroundWindow() or 0)
+        if not ativo or not w.IsWindow(ativo):
+            raise ConsultaIndisponivel('Aguardando o SAJ recuperar o foco da consulta.')
+        raiz_ativa = int(w.GetAncestor(ativo, 2) or ativo)
+        pid_ativo = p.GetWindowThreadProcessId(ativo)[1]
+        if (raiz_ativa != raiz and pid_ativo == pid and w.IsWindowEnabled(raiz)
+                and fluxo_vinculado(raiz_ativa,raiz,w)):
+            raiz = raiz_ativa
+        if raiz_ativa != raiz or pid_ativo != pid:
+            titulo = w.GetWindowText(ativo)
+            raise ConsultaIndisponivel('Aguardando retorno à consulta do SAJ; janela ativa: '
+                                      + repr(titulo) + ' (PID ' + str(pid_ativo) + ').')
+        if (not w.IsWindowEnabled(hwnd) or not w.IsWindowEnabled(raiz)
+                or not w.IsWindowEnabled(ativo)):
+            raise ConsultaIndisponivel('O SAJ ainda está carregando a pesquisa.')
+        if w.GetClassName(ativo) == '#32770':
+            raise ConsultaIndisponivel('Aguardando fechamento da caixa de diálogo do SAJ.')
+        return raiz, pid
 
     def visivel(self, caixa, janela, controle=None):
         import win32gui as w
@@ -111,8 +141,79 @@ class ConsultaConferida:
             aba = getattr(self, 'aba_pesquisa', None) or self.garantir_pesquisar()
             self.aba_pesquisa = aba
             janela = self.api_consulta.janela_saj_no_ponto(aba)
-        self.leitor_consulta().conferir(janela)
+        raiz,pid = self.leitor_consulta().conferir(janela)
+        if int(janela.handle) != int(raiz):
+            from pywinauto import Desktop
+            janela = Desktop(backend='win32').window(handle=raiz).wrapper_object()
+        self.janela_consulta = janela
+        self.pid_saj = pid
         return janela
+
+    def verificar_foco_consulta(self):
+        # Uma troca transitória de foco após Alt+C não é falha imediata da linha.
+        # Aguarda sem ativar outro programa nem enviar teclas enquanto encoberto.
+        limite = time.monotonic()+5
+        avisou = False
+        while True:
+            self.verificar()
+            try:
+                return self.janela_pesquisa_conferida()
+            except ConsultaIndisponivel as exc:
+                if time.monotonic() >= limite:
+                    raise RuntimeError('O SAJ não recuperou o foco da pesquisa em 5 segundos. '
+                                       + str(exc)) from None
+                if not avisou:
+                    self.log('Aguardando o foco voltar à consulta do SAJ, sem enviar teclas.')
+                    avisou = True
+                self.aguardar(min(.2,max(0,limite-time.monotonic())))
+
+    def conferir_caixa_da_linha(self, caixa):
+        self.verificar_foco_consulta()
+        janela = self.api_consulta.janela_saj_no_ponto(caixa)
+        raiz_linha,_ = self.leitor_consulta().conferir(janela)
+        raiz_consulta,_ = self.leitor_consulta().conferir(self.janela_consulta)
+        if raiz_linha != raiz_consulta:
+            raise RuntimeError('A caixa do resultado não pertence à janela da consulta.')
+
+    def selecionar_processo(self, registro):
+        self.verificar_foco_consulta()
+        caixa, marcada, fundo = self.caixa_resultado_visivel()
+        rodape = self.localizar('obs_rodape',tempo=0,opcional=True)
+        if caixa is None or rodape is None:
+            raise RuntimeError('Linha e resultado único precisam estar confirmados antes da seleção.')
+        self.conferir_caixa_da_linha(caixa)
+        if marcada is True:
+            self.log('A caixa do processo já está marcada. Seguir sem enviar Espaço.')
+            return
+        if marcada is not False:
+            raise RuntimeError('Estado da caixa não identificado; nenhum Espaço foi enviado.')
+        for tentativa in (1,2):
+            self.conferir_caixa_da_linha(caixa)
+            self.log('Seleção: Espaço '+str(tentativa)+'/2; conferir se a caixa ficou marcada.')
+            self.pg.press('space')
+            self.aguardar(.5)
+            if self.aguardar_caixa_marcada(caixa,tempo=.5):
+                self.log('Caixa marcada e conferida após '+str(tentativa)+' Espaço(s).')
+                return
+            atual,estado,_ = self.caixa_resultado_visivel()
+            mesma_linha = (atual is not None and abs(atual.left-caixa.left)<=3
+                           and abs(atual.top-caixa.top)<=3)
+            if mesma_linha and estado is True:
+                self.log('Caixa marcada na reconferência; nenhuma tecla adicional enviada.')
+                return
+            if not mesma_linha or estado is not False:
+                raise RuntimeError('A caixa não permaneceu desmarcada na mesma linha; nenhuma tecla adicional enviada.')
+            caixa = atual
+        # Recurso já existente: um único clique, somente com estado desmarcado
+        # reconfirmado depois dos dois Espaços, nunca sobre caixa já marcada.
+        self.conferir_caixa_da_linha(caixa)
+        self.log('Dois Espaços não marcaram a caixa. Tentar um clique no centro e conferir.')
+        self.pg.click(int(caixa.left+caixa.width//2),int(caixa.top+caixa.height//2))
+        self.aguardar(.5)
+        if self.aguardar_caixa_marcada(caixa,tempo=5):
+            self.log('Caixa marcada e conferida após o clique.')
+            return
+        raise RuntimeError('Caixa não marcada após dois Espaços e um clique; Limpar/Editar não acionados.')
 
     def area_consulta(self, janela, rodape=False):
         area = self.regiao_janela(janela)

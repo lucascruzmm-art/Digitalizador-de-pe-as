@@ -48,6 +48,10 @@ def esperada(janela, fase, recuperando=False):
     texto = normalizar(janela.texto)
     if titulo.startswith(('DIGITALIZACAO DE PECAS', 'VISUALIZACAO DE AUTOS', 'FLUXO DE TRABALHO')) and classificar(janela) not in ('tecnica', 'conexao', 'sessao'):
         return True
+    if (not janela.botoes and titulo in ('AGUARDE','CONSULTANDO','PESQUISANDO')
+            and any(t in fase for t in ('CONSULTAR','CONSULTA','AGUARDAR A LINHA'))
+            and classificar(janela) == 'desconhecida'):
+        return True  # Progresso da consulta: só esperar; nunca enviar teclas ao aviso.
     if recuperando:
         return titulo in ('PENDENCIAS E PRAZOS',)
     if titulo in ('ABRIR', 'OPEN'):

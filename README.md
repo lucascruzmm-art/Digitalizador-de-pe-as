@@ -1,4 +1,12 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.70
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.71
+
+## Foco do Fluxo e seleção com conferência — 1.3.71
+
+A seleção do processo agora faz **um Espaço → confere a caixa → segundo Espaço apenas se continuar desmarcada na mesma linha**. Se já estiver marcada, não envia Espaço. A regra é igual para fundo branco e azul. Mantém o recurso existente de um clique central se os dois Espaços falharem, com nova conferência e sem acionar Limpar/Editar se a marcação não for comprovada.
+
+A checagem de foco reconhece o Fluxo como painel interno/MDI da janela principal. Após Alt+C, aguarda até **5 segundos** pelo retorno do foco antes de enviar teclas. A leitura opcional do rodapé continua aguardando durante essa transição no prazo da consulta. Uma janela Aguarde sem botões e sem mensagem de erro é esperada apenas na consulta. Outros programas e diálogos não recebem teclas.
+
+Atualize a **pasta completa**, abra **iniciar.bat na raiz** e confira **Versão 1.3.71**. O Histórico registra também `Consulta SAJ 1.3.71`. Históricos e referência aprovada 1.3.65 preservados. [Detalhes e validação](docs/VALIDACAO_1_3_71.md). Teste no SAJ real ainda pendente; registros anteriores abaixo.
 
 ## Consulta do Fluxo e nome das certidões — 1.3.70
 

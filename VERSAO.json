@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.70",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.71",
   "data": "2026-12-13",
-  "revisao": "consulta_fluxo_rodape_textual_nova_pesquisa_e_nome_certidao",
-  "situacao": "1_3_70_aguardando_validacao_fluxo_e_certidoes",
+  "revisao": "foco_fluxo_mdi_e_selecao_por_espaco_com_conferencia",
+  "situacao": "1_3_71_aguardando_validacao_foco_e_selecao",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -802,6 +802,26 @@
     "windows_nativo_consulta_testado": true,
     "validado_no_saj_real": false,
     "validado_no_sisbajud_real": false,
+    "validacao_usuario_pendente": true
+  },
+  "correcoes_1_3_71": {
+    "foco_normaliza_raiz_janela_mdi": true,
+    "fluxo_independente_exige_vinculo_ao_mesmo_saj": true,
+    "foco_transitorio_aguarda_5_segundos": true,
+    "nao_envia_teclas_a_outro_programa_ou_dialogo": true,
+    "primeiro_espaco_conferido_antes_do_segundo": true,
+    "caixa_ja_marcada_sem_espaco": true,
+    "nao_envia_segundo_se_caixa_sumiu_ou_mudou": true,
+    "fallback_mouse_existente_preservado": true,
+    "aguarde_sem_botoes_na_consulta_esperado": true,
+    "testes_especificos": 24,
+    "scripts_regressao_saj": 35,
+    "consulta_regressao_testes": 17,
+    "continuidade_regressao_testes": 30,
+    "windows_mdi_e_espacos_reais_testados": true,
+    "motores_sisbajud_preservados_em_bytes": true,
+    "historicos_preservados": true,
+    "validado_no_saj_real": false,
     "validacao_usuario_pendente": true
   }
 }

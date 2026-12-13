@@ -37,7 +37,7 @@ class BaseConsulta(unittest.TestCase):
   x.pg=NS(size=lambda:(1000,700),screenshot=Mock(return_value=Image.new('RGB',(1000,700),'white')),
           press=Mock(),click=Mock(),hotkey=Mock(),write=Mock(),keyDown=Mock(),keyUp=Mock())
   x.regiao_janela=Mock(return_value=(0,0,1000,700))
-  x._leitor_consulta=NS(conferir=Mock(),alvos=Mock(return_value=[]),visivel=Mock(return_value=True))
+  x._leitor_consulta=NS(conferir=Mock(return_value=(42,1)),alvos=Mock(return_value=[]),visivel=Mock(return_value=True))
   x.alvos_imagem_consulta=Mock(return_value=[])
   x.ler_ocr_consulta=Mock(return_value=[])
   x.painel_pesquisa=Mock(return_value=(None,None))
