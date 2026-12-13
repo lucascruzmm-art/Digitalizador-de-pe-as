@@ -1,4 +1,14 @@
-# Verificar relacionamento bancário — avulso 0.1.7 / integrado 1.3.66
+# Verificar relacionamento bancário — avulso 0.1.8 / integrado 1.3.67
+
+## Relacionamento: lotes grandes e retomada — 1.3.67
+
+Cada resultado é confirmado em um **registro individual recuperável**, antes de seguir ao próximo processo. O Excel/CSV consolidado é atualizado **a cada 20 resultados ou 60 segundos**, além da parada e do encerramento. Um temporizador atualiza o relatório durante consultas demoradas. A interface recebe somente as linhas alteradas e mantém os contadores por índices; seleção e barras foram preservadas.
+
+Se o Excel estiver ocupado, o robô anota que o relatório está pendente, mantém os resultados no registro individual e continua as consultas. Tenta atualizar o relatório novamente no intervalo e ao finalizar. Se o próprio registro individual não puder ser gravado, interrompe com o motivo indicado no Histórico, pois não há como preservar o progresso.
+
+Após um encerramento inesperado, selecione **a mesma planilha e a mesma pasta de resultados**, clique em **Conferir planilha**, verifique a conexão e use **Retomar lote** ou **Retomar erros**. A última execução pendente correspondente é recuperada, inclusive os resultados posteriores ao último Excel. **Iniciar lote** inicia uma nova consulta. Históricos CSV anteriores continuam compatíveis. No avulso, a recuperação ocorre ao carregar a planilha; use Executar pendentes para continuar. Para uma nova rodada no avulso, remova os históricos selecionados no botão Históricos.
+
+Atualize a **pasta completa**, abra **iniciar.bat na raiz** e confira **Versão 1.3.67**. Mantém as regras do Sisbajud, correção do zero à esquerda e demais motores. Testes com 5.000 resultados simulados e 1.000 PDFs fictícios; validação desta revisão em uso real pendente. A referência aprovada continua sendo a **1.3.65**. [Validação e detalhes](../docs/VALIDACAO_1_3_67.md). Registros anteriores abaixo.
 
 ## Restauração de zero à esquerda — 1.3.66
 

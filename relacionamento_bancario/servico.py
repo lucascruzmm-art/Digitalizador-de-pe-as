@@ -7,10 +7,12 @@ if __package__:
     from . import sisbajud_core as core
     from .planilhas import escrever_csv_core,exportar_excel,aplicar_snapshot,revalidar
     from .navegador import verificar_conexao,escolher_pagina,preparar_pagina
+    from .persistencia import Armazenamento, ler_registro, recuperar_execucao
 else:
     import sisbajud_core as core
     from planilhas import escrever_csv_core,exportar_excel,aplicar_snapshot,revalidar
     from navegador import verificar_conexao,escolher_pagina,preparar_pagina
+    from persistencia import Armazenamento, ler_registro, recuperar_execucao
 
 
 def executar_com_pagina(page,registros,pasta_base,*,processos=None,historicos=(),cancelar=lambda:False,evento=lambda tipo,dados:None):
@@ -26,28 +28,28 @@ def executar_com_pagina(page,registros,pasta_base,*,processos=None,historicos=()
     aptos=[r for r in entrada if r['apto_consulta'] and r['processo'] not in multiplos]
     inaptos=[r for r in entrada if not r['apto_consulta']]
     extras={p:['MULTIPLOS_EXECUTADOS','',str(n),''] for p,n in multiplos.items()}
-    pastas_vistas=set()
-    def salvar(pasta,resultados):
-        pasta=Path(pasta)
-        if pasta not in pastas_vistas:
-            pastas_vistas.add(pasta);evento('pasta',str(pasta.resolve()))
-            exportar_excel(pasta/'ENTRADA_CONSULTADA.xlsx',entrada)
-        consolidado=dict(resultados,**extras)
-        aplicar_snapshot(dados,consolidado)
-        docs={r['processo']:r['documento'] for r in entrada}
-        core._csv_atomico(pasta/'RESULTADO_GERAL.csv',['PROCESSO','STATUS','RELACIONAMENTOS','DETALHE','DATA_HORA','DOCUMENTO'],
-            [[c,*valores,docs.get(c,'')] for c,valores in consolidado.items()]+[[r['processo'],r['resultado'],'',r['detalhe'],r['data_hora'],r['documento_original']] for r in inaptos])
-        exportar_excel(pasta/'RESULTADO.xlsx',dados)
-        evento('linhas',copy.deepcopy(dados))
     def registrar_log(texto):
         evento('log',texto);evento('fase',texto)
+    armazenamento=Armazenamento(dados,entrada,extras,evento,registrar_log)
     with tempfile.TemporaryDirectory(prefix='relacionamento_') as tmp:
         for r in inaptos:registrar_log('Linha '+str(r['linha'])+' | '+r['processo']+' | '+r['detalhe'])
         origem=Path(tmp)/'entrada.csv';escrever_csv_core(origem,aptos)
         filtrados=[]
         for n,arquivo in enumerate(historicos):
-            with Path(arquivo).open(encoding='utf-8-sig',newline='') as f:
-                leitor=csv.DictReader(f,delimiter=';');campos=leitor.fieldnames;linhas=list(leitor)
+            if Path(arquivo).suffix.lower()=='.jsonl':
+                _,salvos=ler_registro(arquivo)
+                campos=['PROCESSO','STATUS','RELACIONAMENTOS','DETALHE','DATA_HORA','DOCUMENTO']
+                linhas=[dict(zip(campos,[p,*r['valores'],r['documento']])) for p,r in salvos.items()]
+            else:
+                # Prefere o registro individual quando o CSV é um checkpoint antigo.
+                individual=Path(arquivo).with_name('REGISTRO_RELACIONAMENTO.jsonl')
+                if Path(arquivo).name.upper()=='RESULTADO_GERAL.CSV' and individual.is_file():
+                    _,salvos=ler_registro(individual)
+                    campos=['PROCESSO','STATUS','RELACIONAMENTOS','DETALHE','DATA_HORA','DOCUMENTO']
+                    linhas=[dict(zip(campos,[p,*r['valores'],r['documento']])) for p,r in salvos.items()]
+                else:
+                    with Path(arquivo).open(encoding='utf-8-sig',newline='') as f:
+                        leitor=csv.DictReader(f,delimiter=';');campos=leitor.fieldnames;linhas=list(leitor)
             status=next((c for c in campos or [] if c.lower()=='status'),None)
             if not status:filtrados.append(arquivo);continue
             historico=Path(tmp)/('historico_'+str(n)+'.csv')
@@ -56,9 +58,11 @@ def executar_com_pagina(page,registros,pasta_base,*,processos=None,historicos=()
                 escritor.writerows(r for r in linhas if r[status] in ('COM RELACIONAMENTO','SEM RELACIONAMENTO','COM_RELACIONAMENTOS','CERTIDAO_SALVA'))
             filtrados.append(historico)
         retorno=core.executar_consultas(page,origem,pasta_base,historicos=filtrados,
-            cancelar=cancelar,log=registrar_log,progresso=lambda d:evento('progresso',d),ao_salvar=salvar)
+            cancelar=cancelar,log=registrar_log,progresso=lambda d:evento('progresso',d),armazenamento=armazenamento)
     retorno.update(total=len({r['processo'] for r in entrada}),nao_aptos=len(inaptos))
     if retorno['motivo']=='CONCLUIDO' and (inaptos or extras):retorno['motivo']='CONCLUIDO COM PENDENCIAS'
+    if retorno.get('relatorio_pendente'):
+        retorno['motivo']+=' | Relatório pendente de atualização; registro individual preservado'
     retorno['resultado_excel']=Path(retorno['pasta'])/'RESULTADO.xlsx'
     return retorno
 

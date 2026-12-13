@@ -10,3 +10,6 @@ relatorio*
 *.xls
 *.pdf
 *.zip
+Execucao_*/
+REGISTRO_RELACIONAMENTO.jsonl
+EXECUCAO_RELACIONAMENTO.json

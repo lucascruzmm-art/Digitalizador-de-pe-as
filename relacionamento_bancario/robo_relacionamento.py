@@ -1,4 +1,4 @@
-"""Consulta de relacionamento bancário — versão avulsa 0.1.7."""
+"""Consulta de relacionamento bancário — versão avulsa 0.1.8."""
 import json
 import os
 import queue
@@ -13,7 +13,7 @@ from servico import executar_sessao
 
 BASE=Path(__file__).resolve().parent
 DIR_CONFIG=Path(os.environ.get('LOCALAPPDATA',str(Path.home()/'.config')))/'RoboSisbajudRelacionamento'
-VERSAO='0.1.7'
+VERSAO='0.1.8'
 
 class Aplicativo(tk.Tk):
     def __init__(self):
@@ -101,6 +101,14 @@ class Aplicativo(tk.Tk):
         try:registros=ler_planilha(caminho)
         except Exception as exc:messagebox.showerror('Planilha',str(exc),parent=self);return
         self.editor.cancelar();self.excel.set(caminho);self.registros=registros;self.historicos=[];self.pasta_atual=None;self.processos_rodada=set();self.inicio=None;self.fim=None;self.tempo.set('Tempo: 00:00:00');self.progresso['value']=0;self.atualizar_tabela();self.estado.set('Planilha carregada. Verifique o navegador antes de iniciar.')
+        try:
+            from servico import recuperar_execucao
+            recuperada=recuperar_execucao(self.pasta.get(),self.registros)
+            if recuperada:
+                self.historicos=[recuperada['registro']];self.pasta_atual=recuperada['pasta']
+                self.processos_rodada=set(recuperada['processos']);self.atualizar_tabela()
+                self.estado.set('Progresso recuperado. Use Executar pendentes para continuar.')
+        except (OSError,ValueError) as exc:self.registrar('Não foi possível recuperar o histórico: '+str(exc))
 
     def modelo(self):
         caminho=filedialog.asksaveasfilename(parent=self,defaultextension='.xlsx',initialfile='modelo_relacionamento.xlsx',filetypes=[('Excel','*.xlsx')])
@@ -113,7 +121,7 @@ class Aplicativo(tk.Tk):
         if p:self.pasta.set(p);self.salvar_config()
 
     def escolher_historicos(self):
-        caminhos=filedialog.askopenfilenames(parent=self,title='Relatórios RESULTADO_GERAL.csv do mesmo lote para aproveitar resultados',filetypes=[('Relatório CSV','*.csv')])
+        caminhos=filedialog.askopenfilenames(parent=self,title='Históricos do mesmo lote para aproveitar resultados',filetypes=[('Histórico CSV ou registro individual','*.csv *.jsonl')])
         self.historicos=list(caminhos);self.estado.set(f'{len(caminhos)} histórico(s) selecionado(s). Use somente relatórios conferidos do mesmo lote.')
 
     def conexao(self):
@@ -188,25 +196,36 @@ class Aplicativo(tk.Tk):
         self.historicos=[];self.processos_rodada=set();self.atualizar_tabela()
         self.estado.set('Alteração salva na sessão; Excel de origem preservado.')
 
-    def atualizar_tabela(self):
-        selecionados=self.tabela.selection();existentes=set(self.tabela.get_children())
-        for r in self.registros:
+    def atualizar_tabela(self,mudancas=None):
+        from indice_interface import IndiceLinhas
+        if mudancas is None or not hasattr(self,'indice') or self.indice.dados is not self.registros:
+            self.indice=IndiceLinhas(self.registros);transicoes=[]
+        else:transicoes=self.indice.aplicar(mudancas)
+        selecionados=self.tabela.selection() if mudancas is None else ();existentes=set(self.tabela.get_children()) if mudancas is None else None
+        for r in (self.registros if mudancas is None else mudancas):
             iid=str(r['linha']);status=r['resultado'];tag='sem' if status=='SEM RELACIONAMENTO' else 'com' if status=='COM RELACIONAMENTO' else 'pendente' if status=='PENDENTE' else 'erro'
             valores=(r['processo'],r.get('documento_original',r['documento']),status)
-            if iid in existentes:self.tabela.item(iid,values=valores,tags=(tag,))
+            if (iid in existentes if existentes is not None else self.tabela.exists(iid)):self.tabela.item(iid,values=valores,tags=(tag,))
             else:self.tabela.insert('','end',iid=iid,values=valores,tags=(tag,))
-        ids={str(r['linha']) for r in self.registros}
-        for iid in existentes-ids:self.tabela.delete(iid)
-        self.tabela.selection_set([iid for iid in selecionados if iid in ids])
-        self.atualizar_resumo()
+        if mudancas is None:
+            ids=set(self.indice.posicoes)
+            for iid in existentes-ids:self.tabela.delete(iid)
+            self.tabela.selection_set([iid for iid in selecionados if iid in ids])
+        self.atualizar_resumo(recalcular=mudancas is None,transicoes=transicoes)
 
-    def atualizar_resumo(self):
-        unicos={r['processo']:r for r in self.registros};com=sum(r['resultado']=='COM RELACIONAMENTO' for r in unicos.values());sem=sum(r['resultado']=='SEM RELACIONAMENTO' for r in unicos.values())
-        erros=sum(r['resultado'] not in SUCESSOS|{'PENDENTE'} for r in unicos.values())
-        self.resumo.set(f'{len(unicos)} processos | Consultados: {com+sem} | Com: {com} | Sem: {sem} | Conferir: {erros}')
+    def atualizar_resumo(self,recalcular=False,transicoes=()):
+        from indice_interface import IndiceLinhas
+        if not hasattr(self,'indice') or self.indice.dados is not self.registros:self.indice=IndiceLinhas(self.registros);recalcular=True
+        com=self.indice.contagens['COM RELACIONAMENTO'];sem=self.indice.contagens['SEM RELACIONAMENTO']
+        total=len(self.indice.processos);erros=total-com-sem-self.indice.contagens['PENDENTE']
+        self.resumo.set(f'{total} processos | Consultados: {com+sem} | Com: {com} | Sem: {sem} | Conferir: {erros}')
+        if recalcular or getattr(self,'_plano_obj',None) is not self.processos_rodada:
+            self._plano_obj=self.processos_rodada;self._prontos=len(self.indice.sucessos & self.processos_rodada)
+        else:
+            for p,antes,depois in transicoes:
+                if p in self.processos_rodada:self._prontos+=int(depois in SUCESSOS)-int(antes in SUCESSOS)
         if self.processos_rodada:
-            prontos=sum(r['resultado'] in SUCESSOS for p,r in unicos.items() if p in self.processos_rodada)
-            self.progresso['value']=100*prontos/len(self.processos_rodada)
+            self.progresso['value']=100*self._prontos/len(self.processos_rodada)
 
     def mostrar_detalhe(self,event=None):
         ids=set(self.tabela.selection());r=next((r for r in self.registros if str(r['linha']) in ids),None)
@@ -235,7 +254,9 @@ class Aplicativo(tk.Tk):
                 if tipo=='log':self.registrar(dados)
                 elif tipo=='fase':self.estado.set(str(dados))
                 elif tipo=='pasta':self.pasta_atual=dados;self.registrar('Resultados: '+dados)
+                elif tipo=='registro':self.historicos=[str(dados)]
                 elif tipo=='linhas':self.registros=dados;self.atualizar_tabela()
+                elif tipo=='linhas_alteradas':self.atualizar_tabela(dados)
                 elif tipo=='progresso':self.atualizar_resumo()
                 elif tipo=='abas':
                     self.abas=dados;self.combo['values']=[f'{n+1}. {v["titulo"]} — {v["url"]}' for n,v in enumerate(dados)]

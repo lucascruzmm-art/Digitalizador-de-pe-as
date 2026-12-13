@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.66",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.67",
   "data": "2026-12-13",
-  "revisao": "relacionamento_restauracao_zero_esquerda",
-  "situacao": "1_3_66_aguardando_validacao_zero_esquerda",
+  "revisao": "relacionamento_persistencia_incremental_e_recuperacao",
+  "situacao": "1_3_67_aguardando_validacao_otimizacao",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -723,6 +723,23 @@
     "documentos_completos_mantem_regra_anterior": true,
     "processo_numerico_nao_corrigido_automaticamente": true,
     "testes_especificos": 12,
+    "validacao_usuario_pendente": true
+  },
+  "relacionamento_1_3_67": {
+    "registro_individual": "REGISTRO_RELACIONAMENTO.jsonl",
+    "confirmacao_duravel_por_resultado": true,
+    "checkpoint_a_cada_processos": 20,
+    "checkpoint_intervalo_segundos": 60,
+    "temporizador_independente_de_consultas": true,
+    "excel_ocupado_nao_interrompe_consultas": true,
+    "recuperacao_ao_conferir_mesma_planilha_e_pasta": true,
+    "retomar_erros_e_historicos_csv_preservados": true,
+    "interface_incremental_integrado_e_avulso": true,
+    "testes_distintos": 83,
+    "carga_5000_com_consultas_substituidas": true,
+    "pdfs_ficticios_validados": 1000,
+    "gravacoes_excel_na_carga": 252,
+    "validado_no_sisbajud_real": false,
     "validacao_usuario_pendente": true
   }
 }

@@ -71,6 +71,9 @@ def botao_adicionar(page, campo):
 class DocumentoTruncado(RuntimeError):
     pass
 
+class FalhaRegistro(RuntimeError):
+    pass
+
 def _abrir_nova_minuta(page, log=print, timeout=15000, cancelar=lambda: False):
     """Espera cooperativa, com identificação contextual do aviso."""
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
@@ -496,7 +499,8 @@ def _csv_atomico(path, header, rows):
 
 
 def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
-                       cancelar=lambda: False, progresso=lambda dados: None, ao_salvar=lambda pasta, resultados: None):
+                       cancelar=lambda: False, progresso=lambda dados: None, ao_salvar=lambda pasta, resultados: None,
+                       armazenamento=None):
     """Executa lote sequencial. Retorna caminhos, contadores e motivo de parada.
     historicos: relatórios RESULTADO_GERAL.csv deste core ou relatorio_execucao.csv
     da v5.0.27, provenientes do mesmo lote e conferidos pelo operador.
@@ -507,6 +511,8 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
     geral = pasta/'RESULTADO_GERAL.csv'; negativos = pasta/'SEM_RELACIONAMENTO.csv'
     resultados = {c: ['PENDENTE', '', '', ''] for c in todos}
     resultados.update({c: ['MULTIPLOS_EXECUTADOS', '', str(n), ''] for c,n in multiplos})
+    from collections import Counter
+    status_contagens = Counter(r[0] for r in resultados.values())
     def salvar():
         _csv_atomico(geral, ['PROCESSO','STATUS','RELACIONAMENTOS','DETALHE','DATA_HORA','DOCUMENTO'],
                      ([c,*r,todos.get(c,'')] for c,r in resultados.items()))
@@ -516,13 +522,24 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                      ((c,d) for c,d in todos.items() if resultados[c][0] not in ('SEM RELACIONAMENTO','COM RELACIONAMENTO')))
         ao_salvar(pasta, {c:list(r) for c,r in resultados.items()})
     def contadores():
-        a=sum(r[0]=='SEM RELACIONAMENTO' for r in resultados.values()); b=sum(r[0]=='COM RELACIONAMENTO' for r in resultados.values())
+        a=status_contagens['SEM RELACIONAMENTO']; b=status_contagens['COM RELACIONAMENTO']
         return dict(total=len(resultados), pesquisados=a+b, sem_relacionamento=a, com_relacionamento=b)
     def registrar_resultado(c, status, qtd='', detalhe=''):
+        anterior=resultados[c]
+        status_contagens[resultados[c][0]] -= 1
         resultados[c]=[status,qtd,detalhe,datetime.now().isoformat(timespec='seconds')]
-        salvar(); progresso(contadores())
+        status_contagens[status] += 1
+        if armazenamento is None:salvar()
+        else:
+            try:armazenamento.registrar(c,resultados[c])
+            except FalhaRegistro:
+                resultados[c]=anterior
+                status_contagens[status]-=1;status_contagens[anterior[0]]+=1
+                raise
+        progresso(contadores())
     motivo='CONCLUIDO'
-    salvar()
+    if armazenamento is None:salvar()
+    else:armazenamento.iniciar(pasta,resultados,todos)
     try:
         for arquivo in historicos:
             with open(arquivo, encoding='utf-8-sig', newline='') as f:
@@ -573,6 +590,7 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                     else:
                         excluir(page,linha); registrar_resultado(c,'COM RELACIONAMENTO',qtd)
                 except Exception as e:
+                    if isinstance(e,FalhaRegistro):raise
                     if aba is not None:
                         try: aba.close()
                         except Exception: pass
@@ -592,6 +610,9 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
         if cancelar(): motivo='INTERROMPIDO'
     except Exception as e:
         motivo='INTERROMPIDO: '+str(e); log(motivo)
-    finally: salvar()
+    finally:
+        if armazenamento is None:salvar()
+        else:armazenamento.finalizar(motivo)
     return dict(pasta=pasta, sem_relacionamento_csv=negativos, resultado_geral_csv=geral,
-                pendentes_csv=pasta/'Processos_pendentes.csv', motivo=motivo, **contadores())
+                pendentes_csv=pasta/'Processos_pendentes.csv', motivo=motivo, **contadores(),
+                **(armazenamento.resumo() if armazenamento is not None else {}))

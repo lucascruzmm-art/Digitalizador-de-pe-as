@@ -257,8 +257,18 @@ def criar_aplicativo(base, api):
                 self.rel_entrada=self.planilha.get(); self.rel_destino=self.pasta.get()
                 self.rel_plano=[];self.rel_falhas.clear();self.rel_historicos=[]
                 self.rel_metricas=api['MetricasExecucao']();self.metricas=self.rel_metricas
+                try:
+                    from relacionamento_bancario.servico import recuperar_execucao
+                    recuperada=recuperar_execucao(self.pasta.get(),self.rel_dados)
+                    if recuperada:
+                        self.rel_plano=recuperada['processos'];self.rel_historicos=[recuperada['registro']]
+                        self.rel_pasta_atual=recuperada['pasta']
+                        self.rel_execucao.set('Execução recuperada: '+Path(self.rel_pasta_atual).name)
+                        self.rel_falhas={r['processo'] for r in self.rel_dados if r['resultado'].startswith('ERRO') or r['resultado'] in ('CPF/CNPJ INVÁLIDO','CPF/CNPJ INEXISTENTE','LIMITE DE TENTATIVAS','LIMITE DE REQUISICOES')}
+                except (OSError,ValueError) as exc:
+                    recuperada=None;self.evento('log','Não foi possível recuperar o histórico: '+str(exc))
                 self.rel_renderizar(); self.definir_executando(False)
-                self.estado.set('Planilha conferida. Verifique a conexão e inicie a consulta.')
+                self.estado.set('Progresso recuperado. Use Retomar lote/Retomar erros ou Iniciar lote para uma nova consulta.' if recuperada else 'Planilha conferida. Verifique a conexão e inicie a consulta.')
             except Exception as exc:messages.showerror('Relacionamento',str(exc),parent=self.root)
 
         def selecionar(self, variavel, diretorio):
@@ -320,41 +330,72 @@ def criar_aplicativo(base, api):
             threading.Thread(target=trabalho,daemon=True).start()
 
         def rel_renderizar(self):
-            from relacionamento_bancario.planilhas import detalhe_registro
+            from relacionamento_bancario.indice_interface import IndiceLinhas
+            self.rel_indice=IndiceLinhas(self.rel_dados)
             existentes=set(self.rel_tabela.get_children())
             selecionados=set(self.rel_tabela.selection())
-            for r in self.rel_dados:
-                iid=str(r['linha']);status=r['resultado'];sucesso=status in SUCESSOS
-                quantidade=r.get('quantidade','')
-                texto=('Concluído: certidão salva' if status=='SEM RELACIONAMENTO' else f'Concluído: {quantidade} '+('relacionamento' if str(quantidade)=='1' else 'relacionamentos') if sucesso else detalhe_registro(r) or 'Pronto para consultar')
-                values=(r['processo'],r.get('documento_original',r['documento']),status,texto)
-                opts=dict(text='',image=self.icone('box_checked' if iid in selecionados else 'box','#0876dc' if iid in selecionados else '#a1afc2',17),values=values,tags=('erro' if not sucesso and status!='PENDENTE' else 'alternada' if int(r['linha'])%2 else 'normal',))
-                if iid in existentes:self.rel_tabela.item(iid,**opts)
-                else:self.rel_tabela.insert('','end',iid=iid,**opts)
-            ids={str(r['linha']) for r in self.rel_dados}
+            for r in self.rel_dados:self.rel_desenhar_linha(r,existentes,selecionados)
+            ids=set(self.rel_indice.posicoes)
             for iid in existentes-ids:self.rel_tabela.delete(iid)
-            unicos={r['processo']:r for r in self.rel_dados}
-            com=sum(r['resultado']=='COM RELACIONAMENTO' for r in unicos.values());sem=sum(r['resultado']=='SEM RELACIONAMENTO' for r in unicos.values())
-            validos=len({r['processo'] for r in self.rel_dados if r.get('apto_consulta',True)})
-            self.rel_resumo.set(f'{len(unicos)} processos   |   {validos} válidos   |   {com} com   |   {sem} sem relacionamento')
-            for widget,texto in zip(self.rel_cards,(f'{len(unicos)} processos',f'{validos} válidos',f'{com} com relacionamento',f'{sem} sem relacionamento')):widget.configure(text=texto)
-            self.root.after_idle(self.rel_atualizar_visual)
+            self._rel_caixas_desenhadas={iid:iid in selecionados for iid in ids}
+            self._rel_selecao_anterior=selecionados
+            self.rel_resumir(recalcular=True)
+            self.rel_agendar_visual()
+
+        def rel_desenhar_linha(self,r,existentes=None,selecionados=None):
+            from relacionamento_bancario.planilhas import detalhe_registro
+            if selecionados is None:selecionados=set(self.rel_tabela.selection())
+            iid=str(r['linha']);status=r['resultado'];sucesso=status in SUCESSOS
+            quantidade=r.get('quantidade','')
+            texto=('Concluído: certidão salva' if status=='SEM RELACIONAMENTO' else f'Concluído: {quantidade} '+('relacionamento' if str(quantidade)=='1' else 'relacionamentos') if sucesso else detalhe_registro(r) or 'Pronto para consultar')
+            values=(r['processo'],r.get('documento_original',r['documento']),status,texto)
+            opts=dict(text='',image=self.icone('box_checked' if iid in selecionados else 'box','#0876dc' if iid in selecionados else '#a1afc2',17),values=values,tags=('erro' if not sucesso and status!='PENDENTE' else 'alternada' if int(r['linha'])%2 else 'normal',))
+            if (iid in existentes if existentes is not None else self.rel_tabela.exists(iid)):self.rel_tabela.item(iid,**opts)
+            else:self.rel_tabela.insert('','end',iid=iid,**opts)
+
+        def rel_resumir(self,recalcular=False,transicoes=()):
+            indice=self.rel_indice;com=indice.contagens['COM RELACIONAMENTO'];sem=indice.contagens['SEM RELACIONAMENTO']
+            validos=len(indice.validos);total=len(indice.processos)
+            self.rel_resumo.set(f'{total} processos   |   {validos} válidos   |   {com} com   |   {sem} sem relacionamento')
+            for widget,texto in zip(self.rel_cards,(f'{total} processos',f'{validos} válidos',f'{com} com relacionamento',f'{sem} sem relacionamento')):widget.configure(text=texto)
+            if recalcular or getattr(self,'_rel_plano_obj',None) is not self.rel_plano:
+                self._rel_plano_obj=self.rel_plano;self._rel_plano_set=set(self.rel_plano)
+                self._rel_prontos=len(indice.sucessos & self._rel_plano_set)
+            else:
+                for p,antes,depois in transicoes:
+                    if p in self._rel_plano_set:self._rel_prontos+=int(depois in SUCESSOS)-int(antes in SUCESSOS)
             if self.rel_plano:
-                prontos=sum(unicos[p]['resultado'] in SUCESSOS for p in self.rel_plano if p in unicos)
-                self.progresso['value']=100*prontos/len(self.rel_plano)
-                self.atual.set(f'{prontos}/{len(self.rel_plano)} processos concluídos')
+                self.progresso['value']=100*self._rel_prontos/len(self._rel_plano_set)
+                self.atual.set(f'{self._rel_prontos}/{len(self._rel_plano_set)} processos concluídos')
+
+        def rel_atualizar_linhas(self,mudancas):
+            if not hasattr(self,'rel_indice') or self.rel_indice.dados is not self.rel_dados:
+                self.rel_renderizar()
+            transicoes=self.rel_indice.aplicar(mudancas)
+            selecionados=getattr(self,'_rel_selecao_anterior',set())
+            for r in mudancas:self.rel_desenhar_linha(r,selecionados=selecionados)
+            self.rel_resumir(transicoes=transicoes)
+            self.rel_agendar_visual()
+
+        def rel_agendar_visual(self):
+            if getattr(self,'_rel_visual_pendente',False):return
+            self._rel_visual_pendente=True
+            def atualizar():
+                self._rel_visual_pendente=False;self.rel_atualizar_visual()
+            self.root.after_idle(atualizar)
 
         def rel_atualizar_visual(self):
             if not self._rel_pronto or not self.rel_tabela.winfo_ismapped():return
             tree=self.rel_tabela
-            selecionados=set(tree.selection());ids=tree.get_children()
+            selecionados=set(tree.selection());ids=getattr(getattr(self,'rel_indice',None),'posicoes',{})
             tree.heading('#0',image=self.icone('box_checked' if ids and len(selecionados)==len(ids) else 'box','#7189a4',17))
-            self._rel_caixas_desenhadas={i:v for i,v in self._rel_caixas_desenhadas.items() if i in ids}
-            for iid in ids:
+            for iid in selecionados ^ getattr(self,'_rel_selecao_anterior',set()):
+                if iid not in ids:continue
                 marcado=iid in selecionados
                 if self._rel_caixas_desenhadas.get(iid) is not marcado:
                     tree.item(iid,image=self.icone('box_checked' if marcado else 'box','#0876dc' if marcado else '#a1afc2',17))
                     self._rel_caixas_desenhadas[iid]=marcado
+            self._rel_selecao_anterior=selecionados
             visiveis={tree.identify_row(y) for y in range(25,max(25,tree.winfo_height()),12)}-{''}
             for iid in tuple(self.rel_badges):
                 if iid not in visiveis or not tree.exists(iid):self.rel_badges.pop(iid).destroy()
@@ -406,15 +447,15 @@ def criar_aplicativo(base, api):
                 if iid:
                     if iid in self.rel_tabela.selection():self.rel_tabela.selection_remove(iid)
                     else:self.rel_tabela.selection_add(iid)
-                    self.rel_renderizar();return 'break'
-            self.root.after_idle(self.rel_renderizar)
+                    self.rel_atualizar_visual();return 'break'
+            self.root.after_idle(self.rel_atualizar_visual)
 
         def rel_marcar_todos(self):
             if not self.executando:
                 ids=self.rel_tabela.get_children()
                 if len(self.rel_tabela.selection())==len(ids):self.rel_tabela.selection_remove(ids)
                 else:self.rel_tabela.selection_set(ids)
-                self.rel_renderizar()
+                self.rel_atualizar_visual()
             return 'break'
 
         def rel_salvar_edicao(self,iid,coluna,valor):
@@ -453,18 +494,21 @@ def criar_aplicativo(base, api):
                         self.rel_pasta_atual=str(dados);self.rel_execucao.set('Execução atual: '+Path(dados).name)
                         historico=str(Path(dados)/'RESULTADO_GERAL.csv')
                         if historico not in self.rel_historicos:self.rel_historicos.append(historico)
-                    elif tipo=='linhas':
-                        self.rel_dados=dados
+                    elif tipo=='registro':
+                        self.rel_historicos=[str(dados)]
+                    elif tipo in ('linhas','linhas_alteradas'):
+                        if tipo=='linhas':
+                            self.rel_dados=dados;self.rel_renderizar()
+                        else:self.rel_atualizar_linhas(dados)
                         for r in dados:
                             p,status=r['processo'],r['resultado']
-                            if p not in self.rel_plano:continue
+                            if p not in self._rel_plano_set:continue
                             if status in SUCESSOS:
                                 self.rel_falhas.discard(p);prefix='Concluído'
                             elif status.startswith('ERRO') or status in ('LIMITE DE REQUISICOES','CPF/CNPJ INVÁLIDO','CPF/CNPJ INEXISTENTE','LIMITE DE TENTATIVAS'):
                                 self.rel_falhas.add(p);prefix='Erro'
                             else:continue
                             self.metricas.registrar('linha',(p,prefix),time.monotonic())
-                        self.rel_renderizar()
                     elif tipo=='abas':
                         self.rel_abas=dados;self.rel_combo['values']=[f'{v["titulo"]} — {v["url"]}' for v in dados]
                         if len(dados)==1:self.rel_combo.current(0)
