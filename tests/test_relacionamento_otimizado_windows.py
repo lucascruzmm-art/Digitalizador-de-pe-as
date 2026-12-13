@@ -11,7 +11,7 @@ def main():
     import tkinter as tk
     from openpyxl import Workbook
     loader=importlib.machinery.SourceFileLoader('ui1367',str(base/'robosisbajud_integrado_5func_v1.PY'))
-    spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m)
+    spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m);m.controle_execucao.posicao_mouse=lambda:(300,300)
     medidas={}
     with tempfile.TemporaryDirectory() as tmp:
         os.environ['LOCALAPPDATA']=tmp

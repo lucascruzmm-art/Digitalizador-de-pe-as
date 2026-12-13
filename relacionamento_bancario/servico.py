@@ -15,7 +15,7 @@ else:
     from persistencia import Armazenamento, ler_registro, recuperar_execucao
 
 
-def executar_com_pagina(page,registros,pasta_base,*,processos=None,historicos=(),cancelar=lambda:False,evento=lambda tipo,dados:None):
+def executar_com_pagina(page,registros,pasta_base,*,processos=None,historicos=(),cancelar=lambda:False,evento=lambda tipo,dados:None,ignorar_historico_processos=()):
     dados=copy.deepcopy(registros)
     for registro in dados:revalidar(registro)
     escolhidos=set(processos) if processos is not None else {r['processo'] for r in dados}
@@ -30,7 +30,8 @@ def executar_com_pagina(page,registros,pasta_base,*,processos=None,historicos=()
     extras={p:['MULTIPLOS_EXECUTADOS','',str(n),''] for p,n in multiplos.items()}
     def registrar_log(texto):
         evento('log',texto);evento('fase',texto)
-    armazenamento=Armazenamento(dados,entrada,extras,evento,registrar_log)
+    armazenamento=Armazenamento(dados,entrada,extras,evento,registrar_log,preservar_resultados_anteriores=bool(historicos),
+                               desconsiderar_anteriores=ignorar_historico_processos)
     with tempfile.TemporaryDirectory(prefix='relacionamento_') as tmp:
         for r in inaptos:registrar_log('Linha '+str(r['linha'])+' | '+r['processo']+' | '+r['detalhe'])
         origem=Path(tmp)/'entrada.csv';escrever_csv_core(origem,aptos)
@@ -55,7 +56,9 @@ def executar_com_pagina(page,registros,pasta_base,*,processos=None,historicos=()
             historico=Path(tmp)/('historico_'+str(n)+'.csv')
             with historico.open('w',encoding='utf-8-sig',newline='') as f:
                 escritor=csv.DictWriter(f,fieldnames=campos,delimiter=';');escritor.writeheader()
-                escritor.writerows(r for r in linhas if r[status] in ('COM RELACIONAMENTO','SEM RELACIONAMENTO','COM_RELACIONAMENTOS','CERTIDAO_SALVA'))
+                processo_col=next((c for c in campos if c.lower()=='processo'),None)
+                ignorados={core.formatar_cnj(p) for p in ignorar_historico_processos}
+                escritor.writerows(r for r in linhas if r[status] in ('COM RELACIONAMENTO','SEM RELACIONAMENTO','COM_RELACIONAMENTOS','CERTIDAO_SALVA') and (not ignorados or core.formatar_cnj(r.get(processo_col)) not in ignorados))
             filtrados.append(historico)
         retorno=core.executar_consultas(page,origem,pasta_base,historicos=filtrados,
             cancelar=cancelar,log=registrar_log,progresso=lambda d:evento('progresso',d),armazenamento=armazenamento)

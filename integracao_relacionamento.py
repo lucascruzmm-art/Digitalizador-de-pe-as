@@ -306,6 +306,8 @@ def criar_aplicativo(base, api):
                 if retomar=='erros':processos=set(self.rel_falhas)
                 elif retomar:processos={p for p in self.rel_plano if statuses.get(p) not in SUCESSOS}
                 else:processos={r['processo'] for r in self.rel_dados if lote or str(r['linha']) in indices}
+                if hasattr(self,'ajustar_processos_continuacao'):
+                    processos=self.ajustar_processos_continuacao(processos,retomar)
                 if not processos:raise ValueError('Nenhum processo nessa seleção.')
                 indice=self.rel_combo.current()
                 if not 0<=indice<len(self.rel_abas):raise ValueError('Clique em Verificar conexão e escolha a aba de Minutas Pendentes.')
@@ -324,7 +326,8 @@ def criar_aplicativo(base, api):
             def trabalho():
                 retorno=None
                 try:
-                    retorno=servico.executar_sessao(f'http://127.0.0.1:{self.rel_porta}',identificador,dados,pasta,processos=selecionados,historicos=historicos,cancelar=self.parar.is_set,evento=lambda t,d:self.rel_fila.put((t,d)))
+                    retorno=servico.executar_sessao(f'http://127.0.0.1:{self.rel_porta}',identificador,dados,pasta,processos=selecionados,historicos=historicos,cancelar=self.parar.is_set,evento=lambda t,d:self.rel_fila.put((t,d)),
+                                                  ignorar_historico_processos=tuple(getattr(self,'_repetir_explicitos',())))
                 except Exception as exc:self.rel_fila.put(('mensagem','Erro de execução: '+str(exc)))
                 finally:self.rel_fila.put(('fim',(retorno,time.monotonic())))
             threading.Thread(target=trabalho,daemon=True).start()
@@ -517,6 +520,7 @@ def criar_aplicativo(base, api):
                         self.rel_indicador.configure(foreground='#269852' if dados else '#71839a')
                     elif tipo=='livre':self.rel_operando=False;self.definir_executando(False)
                     elif tipo=='fim':
+                        if hasattr(self,'encerramento_execucao'):self.encerramento_execucao(dados[0])
                         retorno,instante=dados;self.metricas.encerrar(instante);self.definir_executando(False)
                         self.estado.set('Consulta finalizada: '+str(retorno['motivo']) if retorno else 'Consulta interrompida. Consulte o Histórico e retome o lote.')
                         self.root.deiconify()

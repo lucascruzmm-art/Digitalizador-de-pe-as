@@ -10,7 +10,7 @@ def main():
  if os.environ.get('ROBO_TEST_DEPS'):sys.path.insert(0,os.environ['ROBO_TEST_DEPS'])
  import tkinter as tk
  from tkinter import ttk
- loader=importlib.machinery.SourceFileLoader('rel_adaptavel1363',str(b/'robosisbajud_integrado_5func_v1.PY'));spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m)
+ loader=importlib.machinery.SourceFileLoader('rel_adaptavel1363',str(b/'robosisbajud_integrado_5func_v1.PY'));spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m);m.controle_execucao.posicao_mouse=lambda:(300,300)
  with tempfile.TemporaryDirectory() as tmp:
   os.environ['LOCALAPPDATA']=tmp
   dpi=int(sys.argv[1]) if len(sys.argv)>1 else 96

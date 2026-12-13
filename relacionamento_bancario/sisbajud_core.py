@@ -542,8 +542,10 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
     else:armazenamento.iniciar(pasta,resultados,todos)
     try:
         for arquivo in historicos:
+            if cancelar():motivo='INTERROMPIDO';break
             with open(arquivo, encoding='utf-8-sig', newline='') as f:
                 for linha in csv.DictReader(f, delimiter=';'):
+                    if cancelar():motivo='INTERROMPIDO';break
                     r={k.lower():v for k,v in linha.items()}; c=formatar_cnj(r['processo'])
                     status={'CERTIDAO_SALVA':'SEM RELACIONAMENTO','COM_RELACIONAMENTOS':'COM RELACIONAMENTO'}.get(r['status'],r['status'])
                     if c not in todos or status not in ('SEM RELACIONAMENTO','COM RELACIONAMENTO'): continue
@@ -567,6 +569,8 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
             url_minutas=_abrir_nova_minuta(page,log,timeout=180000,cancelar=cancelar)
             page.wait_for_url('**/minuta/cadastrar**',timeout=15000)
             for c,doc in pendentes:
+                gancho=getattr(getattr(cancelar,'__self__',None),'antes_processo',None)
+                if gancho:gancho(c)
                 if cancelar(): motivo='INTERROMPIDO'; break
                 qtd=''; aba=None; tmp=None
                 try:
@@ -575,6 +579,7 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                     if linhas.count() or campo.input_value().strip(): raise RecuperacaoInsegura('Minuta não está vazia.')
                     log('Consultando '+c)
                     qtd,linha=consultar(page,doc,lambda texto:log(c+' | '+texto),cancelar,url_minutas)
+                    if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
                     if qtd==0:
                         menu=linha.locator('td.mat-column-acoes button')
                         if menu.count()!=1: raise RuntimeError('Menu Ações ambíguo.')
@@ -584,7 +589,9 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                         aba=evento.value; aba.wait_for_url('blob:**',timeout=20000)
                         final=pasta/(c+'.pdf'); tmp=pasta/(c+'.parcial.pdf')
                         tmp.write_bytes(obter_pdf_blob(page,aba)); validar_certidao(tmp,doc)
-                        aba.close(); aba=None; page.bring_to_front(); excluir(page,linha)
+                        aba.close(); aba=None; page.bring_to_front()
+                        if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
+                        excluir(page,linha)
                         if final.exists(): raise RuntimeError('PDF já existente.')
                         tmp.replace(final); registrar_resultado(c,'SEM RELACIONAMENTO',0,str(final.resolve()))
                     else:

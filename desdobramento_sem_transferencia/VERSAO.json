@@ -80,5 +80,11 @@
     "parcial_integral": "Transferência; PDF somente com Resultado se Transferência desmarcada",
     "excesso": "Sem ações/PDF; Valor excedente | Pendente de desbloqueio"
   },
-  "sem_restricao_periodo": true
+  "sem_restricao_periodo": true,
+  "controle_integrado_1_3_68": {
+    "gancho_antes_processo": true,
+    "pausa_preserva_resultado_anterior": true,
+    "regras_financeiras_e_historico_preservados": true,
+    "interface_avulsa_sem_alteracao": true
+  }
 }

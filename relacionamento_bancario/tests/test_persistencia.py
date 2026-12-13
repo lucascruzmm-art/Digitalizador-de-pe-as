@@ -148,10 +148,12 @@ class Persistencia(unittest.TestCase):
 
     def test_parada_com_7_resultados_fecha_relatorio_e_retomada_pula_sucessos(self):
         with tempfile.TemporaryDirectory() as tmp:
-            eventos=[];numero={'n':0}
+            eventos=[];numero={'n':0,'registrados':0}
             def consultar(*a):numero['n']+=1;return 3,Mock()
-            r=executar(dados(30),tmp,consultar=consultar,cancelar=lambda:numero['n']>=7,
-                       evento=lambda k,v:eventos.append((k,copy.deepcopy(v))))
+            def evento(k,v):
+                eventos.append((k,copy.deepcopy(v)))
+                if k=='linhas_alteradas':numero['registrados']+=1
+            r=executar(dados(30),tmp,consultar=consultar,cancelar=lambda:numero['registrados']>=7,evento=evento)
             self.assertEqual(r['pesquisados'],7);self.assertEqual(r['motivo'],'INTERROMPIDO')
             self.assertEqual(sum(row[2]=='COM RELACIONAMENTO' for row in linhas_excel(r['resultado_excel'])),7)
             info=p.recuperar_execucao(tmp,dados(30));self.assertIsNotNone(info)

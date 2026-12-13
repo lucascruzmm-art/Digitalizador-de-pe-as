@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.67",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.68",
   "data": "2026-12-13",
-  "revisao": "relacionamento_persistencia_incremental_e_recuperacao",
-  "situacao": "1_3_67_aguardando_validacao_otimizacao",
+  "revisao": "pausa_continuacao_emergencia_e_aviso_sobreposto",
+  "situacao": "1_3_68_aguardando_validacao_controles",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -741,5 +741,24 @@
     "gravacoes_excel_na_carga": 252,
     "validado_no_sisbajud_real": false,
     "validacao_usuario_pendente": true
+  },
+  "controles_1_3_68": {
+    "pausar_apos_processo_atual": true,
+    "continuar_sem_reiniciar": true,
+    "emergencia_canto_superior_esquerdo": true,
+    "monitor_mouse_global": true,
+    "repetir_ultimo_ou_seguir_proximo": true,
+    "iniciar_do_comeco_disponivel_apos_emergencia": true,
+    "aviso_conclusao_topmost": true,
+    "parada_nao_exibe_conclusao": true,
+    "modos": [
+      "SAJ",
+      "Relacionamento",
+      "Desdobramento"
+    ],
+    "executar_selecao_multiplos_processos_saj": true,
+    "validacao_usuario_pendente": true,
+    "testes_distintos": 121,
+    "validado_no_sisbajud_real": false
   }
 }

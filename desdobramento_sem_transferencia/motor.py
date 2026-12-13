@@ -715,9 +715,13 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
         salvar()
     salvar_estado(pasta/'PARAMETROS.json',dict(data_inicial=periodo[0],data_final=periodo[1],limite_irrisorio='150.00',versao='0.1.7'))
     exportar_excel(pasta/'ENTRADA_CONSULTADA.xlsx',[r for r in dados if r['processo'] in escolhidos]);salvar()
+    em_processo=False
     try:
         for processo in lista:
+            gancho=getattr(getattr(cancelar,'__self__',None),'antes_processo',None)
+            if gancho:gancho(processo)
             conferir_parada(cancelar);reg=next(r for r in dados if r['processo']==processo)
+            em_processo=True
             reg.update(observacao='',ordens=[],pdf='',pdfs=[],estado='EM EXECUCAO',resultado='Consultando ordens...',data_hora=datetime.now().isoformat(timespec='seconds'),data_inicial=periodo[0],data_final=periodo[1]);atualizar(processo,reg)
             evento('log','Consultando '+processo)
             try:
@@ -758,9 +762,9 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
                 reg.update(estado='ERRO',resultado='Erro! '+str(exc));atualizar(processo,reg);evento('log',reg['resultado'])
                 try:recuperar(page,cancelar,lambda t:evento('log',t))
                 except Exception as rec:raise RecuperacaoInsegura(str(rec)) from rec
-            pesquisados+=1;evento('progresso',dict(pesquisados=pesquisados,total=len(lista)))
+            pesquisados+=1;em_processo=False;evento('progresso',dict(pesquisados=pesquisados,total=len(lista)))
     except (Interrompido,LimiteConsultas,RecuperacaoInsegura) as exc:
-        if 'reg' in locals() and reg['estado'] not in ('CONCLUIDO','SEM ORDENS'):
+        if 'reg' in locals() and em_processo and reg['estado'] not in ('CONCLUIDO','SEM ORDENS'):
             reg.update(estado='INTERROMPIDO' if isinstance(exc,Interrompido) else 'ERRO',resultado='Interrompido: '+str(exc))
             atualizar(processo,reg)
         motivo='INTERROMPIDO: '+str(exc);evento('log',motivo)

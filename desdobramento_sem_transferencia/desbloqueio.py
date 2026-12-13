@@ -812,14 +812,18 @@ def _executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,canc
  salvar_estado(pasta/'PARAMETROS.json',dict(rotina='desdobramento_integrado',desbloquear_irrisorios=opcoes()['desbloquear'],transferir=opcoes()['transferir'],conta_judicial='1897',juizes=list(opcoes()['juizes'] or ()),data_inicial=periodo[0],data_final=periodo[1],sem_restricao_periodo=not any(periodo),limite_exclusivo='150.00',revisao_humana_por_ordem=not encaminhar_aprovacao,aprovacao_final_humana=True,encaminhar_aprovacao=bool(encaminhar_aprovacao),exportar_resultado=bool(exportar_resultado)))
  with historico_execucao(pasta_base,estado_base) as diario:
   etapa('Histórico de controle: '+str(diario.caminho.resolve()))
+  em_processo=False
   try:
    for processo in lista:
+    gancho=getattr(getattr(cancelar,'__self__',None),'antes_processo',None)
+    if gancho:gancho(processo)
     consulta.conferir_parada(cancelar);reg=next(r for r in dados if r['processo']==processo)
+    em_processo=True
     reg.update(estado='EM EXECUCAO',observacao='',resultado='Consultando para desbloqueio...',ordens=[],pdf='',pdfs=[],data_inicial=periodo[0],data_final=periodo[1]);atualizar(reg)
     try:
      primeiras=consulta.consultar(page,processo,cancelar,periodo,etapa);ordens=consulta.coletar_ordens(page,processo,primeiras,cancelar);consulta.conferir_periodo_ordens(ordens,periodo);reg['ordens']=ordens
     except Exception as exc:
-     ocorrencia(reg,None,exc);pesquisados+=1;continue
+     ocorrencia(reg,None,exc);pesquisados+=1;em_processo=False;continue
     for indice,ordem in enumerate(ordens):
      consulta.conferir_parada(cancelar);ordem.update(sequencia=indice+1,arquivo=consulta.nome_pdf_ordem(processo,indice));destino=pasta/ordem['arquivo']
      try:
@@ -859,11 +863,11 @@ def _executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,canc
       try:consulta.recuperar(page,cancelar,etapa)
       except consulta.Interrompido:raise
       except Exception as exc:raise consulta.RecuperacaoInsegura('Consulta indisponível para continuar: '+str(exc)) from exc
-    consulta.atualizar_arquivos(reg);resumir_desbloqueio(reg);atualizar(reg);pesquisados+=1
+    consulta.atualizar_arquivos(reg);resumir_desbloqueio(reg);atualizar(reg);pesquisados+=1;em_processo=False
     if processo!=lista[-1]:consulta.recuperar(page,cancelar,etapa)
   except Exception as exc:
    motivo=('INTERROMPIDO' if isinstance(exc,consulta.Interrompido) or cancelar() else 'ERRO GLOBAL')+': '+str(exc);etapa(motivo)
-   if 'reg' in locals():
+   if 'reg' in locals() and em_processo:
     if 'ordem' in locals() and ordem in reg['ordens']:ordem.update(estado='ERRO',detalhe=str(exc))
     resumir_desbloqueio(reg);reg.update(estado='INTERROMPIDO' if isinstance(exc,consulta.Interrompido) or cancelar() else 'ERRO',resultado=motivo);atualizar(reg)
   finally:salvar()

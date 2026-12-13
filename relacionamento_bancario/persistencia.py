@@ -87,7 +87,8 @@ def recuperar_execucao(pasta_base, registros):
 
 class Armazenamento:
     def __init__(self, dados, entrada, extras, evento, log, *, intervalo_processos=INTERVALO_PROCESSOS,
-                 intervalo_segundos=INTERVALO_SEGUNDOS):
+                 intervalo_segundos=INTERVALO_SEGUNDOS, preservar_resultados_anteriores=False,
+                 desconsiderar_anteriores=()):
         self.dados = dados; self.entrada = entrada; self.extras = extras
         self.evento = evento; self.log = log
         self.intervalo_processos = intervalo_processos; self.intervalo_segundos = intervalo_segundos
@@ -101,6 +102,13 @@ class Armazenamento:
             if r.get('apto_consulta', True):
                 self.indice[r['processo']].append(r)
         self.assinatura = assinatura(dados)
+        selecionados={r['processo'] for r in entrada}
+        desconsiderados={core.formatar_cnj(p) for p in desconsiderar_anteriores}
+        self.anteriores={r['processo']:dict(processo=r['processo'],documento=r['documento'],
+                        valores=[r['resultado'],r.get('quantidade',''),r.get('detalhe',''),r.get('data_hora','')])
+                        for r in dados if (r['processo'] not in selecionados or preservar_resultados_anteriores)
+                        and r.get('apto_consulta',True) and r['resultado']!='PENDENTE' and r['processo'] not in desconsiderados}
+        self.preservar_anteriores=preservar_resultados_anteriores
         self.resultados = {}; self.docs = {}; self.motivo = 'EM ANDAMENTO'; self.timer = None
 
     def _meta(self, situacao):
@@ -120,14 +128,12 @@ class Armazenamento:
         self.pasta = Path(pasta); self.docs = dict(docs)
         self.docs.update({r['processo']:r['documento'] for r in self.entrada})
         self.resultados = dict(resultados, **self.extras)
+        if self.preservar_anteriores:
+            self.resultados.update({p:r['valores'] for p,r in self.anteriores.items() if p in self.resultados})
         for processo, valores in self.resultados.items():
             self._aplicar(processo, valores)
         self.caminho = self.pasta/REGISTRO
-        selecionados={r['processo'] for r in self.entrada}
-        anteriores={r['processo']:dict(processo=r['processo'],documento=r['documento'],
-                    valores=[r['resultado'],r.get('quantidade',''),r.get('detalhe',''),r.get('data_hora','')])
-                    for r in self.dados if r['processo'] not in selecionados and r.get('apto_consulta',True) and r['resultado']!='PENDENTE'}
-        cabecalho = dict(schema=1, tipo='relacionamento', assinatura=self.assinatura, anteriores=list(anteriores.values()))
+        cabecalho = dict(schema=1, tipo='relacionamento', assinatura=self.assinatura, anteriores=list(self.anteriores.values()))
         self.arquivo = None
         try:
             self.arquivo = self.caminho.open('xb')

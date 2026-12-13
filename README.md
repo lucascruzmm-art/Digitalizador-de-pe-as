@@ -1,4 +1,16 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.67
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.68
+
+## Pausar, continuar, emergência e aviso de conclusão — 1.3.68
+
+No integrado, o antigo Retomar lote passa a ser **Pausar / Continuar**. Ao pausar, o robô termina e registra o processo atual, suspende antes do próximo e mostra qual será o seguinte. Iniciar lote e Executar seleção ficam desabilitados durante a pausa. **Parar** mantém a solicitação de interrupção; após uma interrupção, Continuar oferece repetir o último processo ou seguir ao próximo. **Repetir erros** continua disponível para novas tentativas dos casos com ocorrência. Executar seleção também aceita várias linhas no SAJ.
+
+Mover o mouse para o **canto superior esquerdo da tela principal** solicita parada de emergência, mesmo com outra janela em primeiro plano. Os motores respeitam o sinal nos seus pontos de verificação; operações já em andamento precisam devolver o controle. Depois do encerramento, uma janela oferece **Iniciar lote do começo** ou **Continuar...**; ao continuar, escolha **Repetir último processo** ou **Seguir para o próximo**. O fail-safe original do PyAutoGUI permanece ativo no SAJ.
+
+Ao terminar a lista da execução, aparece **Lote concluído**, centralizado e sobreposto às outras janelas do Windows, até clicar em OK. O aviso orienta conferir os resultados e ocorrências. Pausa, emergência, interrupção e impossibilidade de continuar não geram aviso de conclusão. As funções de SAJ, relacionamento e desdobramento usam os mesmos controles.
+
+Iniciar lote do começo percorre toda a lista carregada. Continuar uma pausa conserva o lote e o avanço; Repetir erros conserva o tratamento próprio de erros. Ao repetir explicitamente o último processo, o SAJ prepara novamente suas ações e o relacionamento consulta novamente esse documento, preservando os históricos das demais linhas. O desdobramento continua aplicando seu histórico de ordens e os comandos disponíveis na página. Os dados/configurações do lote pausado precisam permanecer compatíveis; use Parar para encerrar a pausa antes de conferir outra lista ou iniciar outro lote.
+
+Atualize a **pasta completa**, abra **iniciar.bat na raiz** e confira **Versão 1.3.68**. A referência aprovada continua sendo a 1.3.65; esta revisão aguarda validação em uso real. [Validação e detalhes](docs/VALIDACAO_1_3_68.md). Registros anteriores abaixo.
 
 ## Relacionamento: lotes grandes e retomada — 1.3.67
 

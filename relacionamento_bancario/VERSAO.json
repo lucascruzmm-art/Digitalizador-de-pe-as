@@ -1,17 +1,17 @@
 {
   "robo": "Verificar relacionamento bancário",
-  "versao": "0.1.8",
+  "versao": "0.1.9",
   "data": "2026-12-13",
-  "situacao": "persistencia_incremental_aguardando_validacao",
-  "integrado": "1.3.67",
+  "situacao": "controle_lote_integrado_aguardando_validacao",
+  "integrado": "1.3.68",
   "origem_sha256": "0faf1a72c483acab121e290efcecfc4cd22803d595249a96286bad9210b38239",
-  "testes_automatizados": 83,
+  "testes_automatizados": 89,
   "teste_interface_linux": true,
   "teste_interface_windows_emulado": true,
   "validado_no_sisbajud_real": false,
   "retentativas_mesmo_processo": true,
   "espera_progressiva": false,
-  "testes_disponiveis": 83,
+  "testes_disponiveis": 89,
   "intervalo_entre_tentativas_segundos": 3,
   "limite_automatico_de_tentativas": 100,
   "importacao_tolerante": true,
@@ -41,5 +41,8 @@
   "interface_incremental": true,
   "recuperacao_registro_ao_carregar": true,
   "carga_5000_consultas_substituidas": true,
-  "excel_ocupado_preserva_continuidade": true
+  "excel_ocupado_preserva_continuidade": true,
+  "pausa_emergencia_no_integrado": true,
+  "repeticao_explicita_processos": true,
+  "retomada_interrompida_preserva_resultados": true
 }

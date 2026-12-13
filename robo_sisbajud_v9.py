@@ -2962,6 +2962,9 @@ class Motor:
         falhas = 0
 
         for indice, (iid, registro) in enumerate(tarefas, 1):
+            gancho = getattr(self.parar, 'antes_processo', None)
+            if gancho:
+                gancho(registro['processo'])
             try:
                 self.verificar()
             except ParadaSolicitada:

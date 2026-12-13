@@ -374,6 +374,8 @@ def criar_aplicativo(base, api):
                 if retomar=='erros':processos=set(self.des_falhas)
                 elif retomar:processos={p for p in self.des_plano if estados.get(p) not in SUCESSOS}
                 else:processos={r['processo'] for r in self.des_dados if lote or str(r['linha']) in indices}
+                if hasattr(self,'ajustar_processos_continuacao'):
+                    processos=self.ajustar_processos_continuacao(processos,retomar)
                 if not processos:raise ValueError('Nenhum processo nessa seleção.')
                 indice=self.des_combo.current()
                 if not 0<=indice<len(self.des_abas):raise ValueError('Clique em Verificar conexão e escolha a aba de Ordens Judiciais.')
@@ -573,6 +575,7 @@ def criar_aplicativo(base, api):
                         self.des_indicador.configure(foreground='#269852' if dados else '#71839a')
                     elif tipo=='livre':self.des_operando=False;self.definir_executando(False)
                     elif tipo=='fim':
+                        if hasattr(self,'encerramento_execucao'):self.encerramento_execucao(dados[0])
                         retorno,instante=dados;self.metricas.encerrar(instante);self.definir_executando(False)
                         self.estado.set('Desdobramento finalizado: '+str(retorno['motivo']) if retorno else 'Execução interrompida. Consulte o Histórico.')
                         self.root.deiconify()

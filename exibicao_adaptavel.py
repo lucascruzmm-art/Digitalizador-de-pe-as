@@ -142,7 +142,7 @@ def criar_aplicativo(base,api):
                 for widget,(texto,style) in self.botao_original.items():
                     novo='Adaptavel.'+(str(style) or 'TButton')
                     self.styles.configure(novo,padding=(5,4),font=('Segoe UI',9))
-                    widget.configure(style=novo if pequeno else style,text=({'Executar selecionado':'Selecionado','Retomar lote':'Retomar','Exportar relatório':'Exportar'}.get(str(texto),texto) if pequeno else texto))
+                    widget.configure(style=novo if pequeno else style,text=({'Executar selecionado':'Selecionado','Executar seleção':'Seleção','Retomar lote':'Retomar','Exportar relatório':'Exportar'}.get(str(texto),texto) if pequeno else texto))
                     if widget.winfo_manager()=='pack':widget.pack_configure(padx=(0,3 if pequeno else 7))
                 if pequeno:self.ativar_compacto()
                 else:self.restaurar()

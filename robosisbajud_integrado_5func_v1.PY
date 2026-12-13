@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.67'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.68'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -2825,7 +2825,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.67', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.68', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -3023,8 +3023,10 @@ class AplicativoVersao11(AplicativoIntegrado):
             ids = plano.somente_erros(self.registros) if retomar == 'erros' else plano.pendentes(self.registros)
         else:
             ids = list(self.tabela.get_children() if lote else self.tabela.selection())
-            if not lote and len(ids) != 1:
-                raise ValueError('Selecione exatamente um processo para Executar selecionado.')
+            if not lote and not ids:
+                raise ValueError('Selecione pelo menos um processo para Executar seleção.')
+        if hasattr(self,'ajustar_ids_continuacao'):
+            ids=self.ajustar_ids_continuacao(ids,retomar)
         anteriores = principal.ler_historico() if 'juntada' in acoes else set()
         tarefas = []
         for iid in ids:
@@ -3034,9 +3036,10 @@ class AplicativoVersao11(AplicativoIntegrado):
                     raise ValueError(f'{registro["processo"]}: {registro["erro"]}')
                 continue
             copia = dict(registro)
-            feitas = plano.concluidas.get(iid, set()) if retomar else set()
+            repetir_explicito=iid in getattr(self,'_repetir_explicitos',set())
+            feitas = plano.concluidas.get(iid, set()) if retomar and not repetir_explicito else set()
             tentativa_incerta = retomar and 'juntada' in plano.tentadas.get(iid, set()) and 'juntada' not in feitas
-            if 'juntada' in acoes and 'juntada' not in feitas and (principal.digitos(registro['processo']) in anteriores or tentativa_incerta):
+            if not repetir_explicito and 'juntada' in acoes and 'juntada' not in feitas and (principal.digitos(registro['processo']) in anteriores or tentativa_incerta):
                 if lote and not retomar:
                     self.tabela.set(iid, 'resultado', 'Juntada já tentada no histórico — revisar; nenhuma ação iniciada')
                     continue
@@ -3048,10 +3051,12 @@ class AplicativoVersao11(AplicativoIntegrado):
                 principal.validar_codigo(registro['codigo'])
             copia['_iid_lote'] = iid
             copia['_retomada_concluidas'] = tuple(feitas)
-            copia['_retomada_resumos'] = {a: dict(r) for a, r in plano.resumos.get(iid, {}).items()} if retomar else {}
+            copia['_retomada_resumos'] = {a: dict(r) for a, r in plano.resumos.get(iid, {}).items()} if retomar and not repetir_explicito else {}
             tarefas.append((iid, copia))
         if not tarefas:
             raise ValueError('Não há processos pendentes elegíveis para esta execução.')
+        if hasattr(self,'preparar_controle'):
+            self.preparar_controle((iid,r['processo']) for iid,r in tarefas)
         return tarefas, assinatura
 
     def executar_interface(self, lote, retomar=False):
@@ -3445,7 +3450,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Label(cabecalho,text='Versão 1.3.67',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Label(cabecalho,text='Versão 1.3.68',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)
@@ -3691,6 +3696,8 @@ integracao_desdobramento = carregar_modulo('saj_integracao_desdobramento', 'inte
 AplicativoVisual = integracao_desdobramento.criar_aplicativo(AplicativoVisual, globals())
 exibicao_adaptavel = carregar_modulo('saj_exibicao_adaptavel', 'exibicao_adaptavel.py')
 AplicativoVisual = exibicao_adaptavel.criar_aplicativo(AplicativoVisual, globals())
+controle_execucao = carregar_modulo('saj_controle_execucao', 'controle_execucao.py')
+AplicativoVisual = controle_execucao.criar_aplicativo(AplicativoVisual, globals())
 principal.Motor = MotorIntegrado
 principal.Aplicativo = AplicativoVisual
 if __name__ == '__main__':
