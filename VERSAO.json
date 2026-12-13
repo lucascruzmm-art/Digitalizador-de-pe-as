@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.73",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.74",
   "data": "2026-12-13",
-  "revisao": "confirmacao_esperada_da_limpeza_de_observacao",
-  "situacao": "1_3_73_aguardando_validacao_limpar_editar_salvar",
+  "revisao": "editor_observacao_conferido_com_reabertura_limitada",
+  "situacao": "1_3_74_aguardando_validacao_editor_observacao",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -860,5 +860,24 @@
     "historicos_preservados": true,
     "validado_no_saj_real": false,
     "validacao_usuario_pendente": true
+  },
+  "correcoes_1_3_74": {
+    "campo_multilinha_nativo_do_mesmo_saj": true,
+    "foco_confirmado_antes_de_enviar_texto": true,
+    "texto_completo_conferido_antes_de_salvar": true,
+    "falha_de_conferencia_fecha_e_reabre_editar_no_mesmo_processo": true,
+    "limite_tentativas_por_observacao": 3,
+    "novo_handle_do_editor_a_cada_reabertura": true,
+    "escrita_unicode_direta_com_notificacao_de_alteracao": true,
+    "recuperacao_pelo_botao_fechar_em_vez_de_esc": true,
+    "falha_persistente_preserva_ocorrencia_e_prepara_proxima_consulta": true,
+    "testes_especificos": 24,
+    "historicos_preservados": true,
+    "selecao_1_3_72_preservada_em_bytes": true,
+    "motores_relacionamento_desdobramento_e_bases_aprovadas_preservados_em_bytes": true,
+    "validado_no_saj_real": false,
+    "validacao_usuario_pendente": true,
+    "scripts_regressao_saj": 38,
+    "windows_monitor_ativo_com_reabertura_e_recuperacao_integrada": true
   }
 }

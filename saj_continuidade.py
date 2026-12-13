@@ -53,7 +53,9 @@ def esperada(janela, fase, recuperando=False):
             and classificar(janela) == 'desconhecida'):
         return True  # Progresso da consulta: só esperar; nunca enviar teclas ao aviso.
     if recuperando:
-        return titulo in ('PENDENCIAS E PRAZOS',)
+        return (titulo in ('PENDENCIAS E PRAZOS',) or
+                (titulo == 'OBSERVACAO' and 'OBSERVACAO' in fase
+                 and classificar(janela) not in ('tecnica','conexao','sessao')))
     if titulo in ('ABRIR', 'OPEN'):
         return False  # O importador aprovado é Importar arquivo, nunca Abrir.
     if titulo == 'IMPORTAR ARQUIVO':
@@ -162,7 +164,7 @@ class LeitorWindows:
             classe_filho = normalizar(w.GetClassName(hwnd))
             if 'BUTTON' in classe_filho:
                 botoes.append(Botao(int(hwnd), texto, bool(w.IsWindowEnabled(hwnd))))
-            elif texto and not any(t in classe_filho for t in ('EDIT', 'PASSWORD')):
+            elif texto and not any(t in classe_filho for t in ('EDIT', 'MEMO', 'RICH', 'PASSWORD')):
                 textos.append(texto)  # Não registrar senhas/campos editáveis.
         w.EnumChildWindows(ativo, filho, None)
         return Janela(int(ativo), pid, w.GetWindowText(ativo), '\n'.join(dict.fromkeys(textos)),

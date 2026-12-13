@@ -1,4 +1,14 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.73
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.74
+
+## Editor de observação e nova tentativa — 1.3.74
+
+Corrige a falha intermitente de preenchimento/conferência do texto. Identifica o campo multilinha nativo da janela **Observação** do mesmo SAJ, confirma o foco e lê o conteúdo completo antes de salvar. Não depende da cor de um pequeno ponto do campo quando o controle nativo está disponível.
+
+Se o texto não conferir, usa **Fechar → Editar no mesmo processo → preencher/conferir novamente**, com limite total de **3 tentativas**. Cada reabertura busca o campo e a janela novos. Nas novas tentativas usa escrita Unicode dirigida ao controle, sem depender do clipboard, notificando o formulário para habilitar Salvar. Controles sem acesso nativo conservam a conferência visual/cópia.
+
+Se continuar sem conferir, não aciona Salvar: registra a ocorrência, fecha o editor pelo botão **Fechar** e prepara a próxima consulta. Não depende mais de Esc para fechar esse editor. Se outra janela bloquear a recuperação, permanecem os limites e a pausa por impossibilidade de confirmar o contexto.
+
+Baixe a **pasta completa**, abra **iniciar.bat na raiz** e confira **Versão 1.3.74**. Históricos, seleção aprovada e demais motores preservados. [Mudanças e validação](docs/VALIDACAO_1_3_74.md). Validação no SAJ real pendente.
 
 ## Confirmação da limpeza de observação — 1.3.73
 
