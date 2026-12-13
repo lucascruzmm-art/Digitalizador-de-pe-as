@@ -1,4 +1,34 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.61
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.63
+
+**Documentação da versão:** [Relatório de alterações 1.3.61 → 1.3.63](docs/RELATORIO_ALTERACOES_1_3_63.md). O manual completo e os modelos de planilha foram fornecidos em pacote separado.
+
+Para abrir esta versão, extraia a pasta completa e execute **iniciar.bat** na raiz; confira **Versão 1.3.63** no topo. O módulo exibicao_adaptavel.py é carregado automaticamente.
+
+## Relacionamento: ocorrências, tentativas e exibição — 1.3.63
+
+- **Erro de cadastro na RFB/Receita Federal** e **CPF/CNPJ inválido apontado pelo Sisbajud:** registra a ocorrência e a mensagem original e segue ao próximo processo, sem repetir esse documento.
+- Outros avisos, excesso de requisições, demora/ausência de tabela ou quantidade não reconhecida: **3 segundos** entre tentativas, até **100 tentativas no total por processo**, incluindo a primeira. Uma resposta válida na centésima é aceita. Após a centésima falha, registra **LIMITE DE TENTATIVAS**, com o último erro, e continua. O contador reinicia no próximo processo. Falhas temporárias ao reconstruir a pesquisa também consomem o limite.
+- Resultados dessas falhas não são SEM RELACIONAMENTO e não geram certidão negativa. Continuam disponíveis na aba Detalhes/CSV, no contador de erros e em Retomar erros.
+- Os painéis do **integrado — SAJ, desdobramento e relacionamento —** agora usam a apresentação compacta nas janelas baixas ou com escala maior: no SAJ, os cartões viram um resumo em linha; nos painéis Sisbajud, conexão e seletor ficam juntos. Os comandos ocupam uma faixa menor. A lista e suas barras vertical/horizontal continuam acessíveis; em janela maior, voltam os cartões completos. Seleção, aba e dados permanecem.
+
+Parar continua disponível durante a espera. A saída da rotina, login expirado ou impossibilidade de reconstruir uma pesquisa vazia continuam interrompendo a execução quando não há como seguir. A atualização não apaga históricos, preserva a edição dos documentos e mantém **NEGATIVO → 938** na juntada. Atualize a **pasta completa**. Testes usam páginas fictícias; validação em uso real pendente. As regras acima prevalecem sobre os registros históricos abaixo.
+
+
+## Juntada: NEGATIVO com código 938 — 1.3.62
+
+**NEGATIVO → 938** agora é aceito na juntada de PDF, pela coluna **Status** ou **Observação**. A leitura da planilha, a edição do status na interface e a revalidação da linha usam a mesma associação. São aceitas diferenças de maiúsculas/minúsculas e espaços nas extremidades.
+
+| Classificação na planilha | Código padrão |
+|---|---|
+| NEGATIVO | 938 |
+| IRRISÓRIO | 938 |
+| SEM RELACIONAMENTO | 938 |
+| PARCIAL | 939 |
+| INTEGRAL | 939 |
+
+Se Status e Observação estiverem presentes, Status continua classificando o documento; a Observação própria mantém o texto livre. A alteração manual do código continua disponível. Atualize a **pasta completa**. A atualização não apaga os históricos nem modifica as regras de desdobramento e relacionamento.
+
+Verificação com planilhas fictícias e interface Windows emulada; conferência desta revisão no SAJ real pendente. Detalhes em [docs/VALIDACAO_1_3_62.md](docs/VALIDACAO_1_3_62.md). As seções seguintes registram versões anteriores.
 
 ## Relacionamento: entrada flexível e edição — 1.3.61
 

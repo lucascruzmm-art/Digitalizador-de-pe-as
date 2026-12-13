@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.61'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.63'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -2366,8 +2366,8 @@ def aplicar_status(registro, texto, acoes, codigo_manual=None):
         erro = ''
     categoria = principal.normalizar(texto)
     if 'juntada' in acoes:
-        copia['codigo'] = codigo_manual or {'IRRISORIO': '938', 'SEM RELACIONAMENTO': '938', 'PARCIAL': '939', 'INTEGRAL': '939'}.get(categoria, '')
-        if not erro and categoria not in ('IRRISORIO', 'PARCIAL', 'INTEGRAL', 'SEM RELACIONAMENTO'):
+        copia['codigo'] = codigo_manual or {'NEGATIVO': '938', 'IRRISORIO': '938', 'SEM RELACIONAMENTO': '938', 'PARCIAL': '939', 'INTEGRAL': '939'}.get(categoria, '')
+        if not erro and categoria not in ('NEGATIVO', 'IRRISORIO', 'PARCIAL', 'INTEGRAL', 'SEM RELACIONAMENTO'):
             erro = 'Status inválido para Juntar PDF'
         if not erro and (not copia.get('pdf')):
             erro = 'PDF ausente ou mais de um correspondente'
@@ -2825,7 +2825,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.61', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.63', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -3174,7 +3174,7 @@ class AplicativoVersao11(AplicativoIntegrado):
         if 'juntada' in acoes:
             pdfs = [p for p in Path(self.pasta.get()).glob('*') if p.is_file() and p.suffix.lower() == '.pdf' and principal.digitos(p.stem) == chave]
             novo['pdf'] = str(pdfs[0].resolve()) if len(pdfs) == 1 else ''
-            if not erro and principal.normalizar(novo.get('status', '')) not in ('IRRISORIO', 'PARCIAL', 'INTEGRAL', 'SEM RELACIONAMENTO'):
+            if not erro and principal.normalizar(novo.get('status', '')) not in ('NEGATIVO', 'IRRISORIO', 'PARCIAL', 'INTEGRAL', 'SEM RELACIONAMENTO'):
                 erro = 'Status inválido para Juntar PDF'
             if not erro and len(pdfs) != 1:
                 erro = 'PDF ausente ou mais de um correspondente'
@@ -3203,7 +3203,7 @@ class AplicativoVersao11(AplicativoIntegrado):
             novo = dict(original)
             novo[coluna] = texto
             if coluna == 'status':
-                novo['codigo'] = {'IRRISORIO': '938', 'SEM RELACIONAMENTO': '938', 'PARCIAL': '939', 'INTEGRAL': '939'}.get(principal.normalizar(texto), novo.get('codigo', ''))
+                novo['codigo'] = {'NEGATIVO': '938', 'IRRISORIO': '938', 'SEM RELACIONAMENTO': '938', 'PARCIAL': '939', 'INTEGRAL': '939'}.get(principal.normalizar(texto), novo.get('codigo', ''))
                 manual = self.codigos_manuais.get((novo['linha'], principal.digitos(novo['processo'])))
                 if manual is not None:
                     novo['codigo'] = manual
@@ -3445,7 +3445,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Label(cabecalho,text='Versão 1.3.61',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Label(cabecalho,text='Versão 1.3.63',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)

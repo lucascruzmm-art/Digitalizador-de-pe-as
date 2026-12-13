@@ -1,4 +1,14 @@
-# Verificar relacionamento bancário — avulso 0.1.3 / integrado 1.3.61
+# Verificar relacionamento bancário — avulso 0.1.4 / integrado 1.3.63
+
+## Relacionamento: ocorrências, tentativas e exibição — 1.3.63
+
+- **Erro de cadastro na RFB/Receita Federal** e **CPF/CNPJ inválido apontado pelo Sisbajud:** registra a ocorrência e a mensagem original e segue ao próximo processo, sem repetir esse documento.
+- Outros avisos, excesso de requisições, demora/ausência de tabela ou quantidade não reconhecida: **3 segundos** entre tentativas, até **100 tentativas no total por processo**, incluindo a primeira. Uma resposta válida na centésima é aceita. Após a centésima falha, registra **LIMITE DE TENTATIVAS**, com o último erro, e continua. O contador reinicia no próximo processo. Falhas temporárias ao reconstruir a pesquisa também consomem o limite.
+- Resultados dessas falhas não são SEM RELACIONAMENTO e não geram certidão negativa. Continuam disponíveis na aba Detalhes/CSV, no contador de erros e em Retomar erros.
+- Os painéis do **integrado — SAJ, desdobramento e relacionamento —** agora usam a apresentação compacta nas janelas baixas ou com escala maior: no SAJ, os cartões viram um resumo em linha; nos painéis Sisbajud, conexão e seletor ficam juntos. Os comandos ocupam uma faixa menor. A lista e suas barras vertical/horizontal continuam acessíveis; em janela maior, voltam os cartões completos. Seleção, aba e dados permanecem.
+
+Parar continua disponível durante a espera. A saída da rotina, login expirado ou impossibilidade de reconstruir uma pesquisa vazia continuam interrompendo a execução quando não há como seguir. A atualização não apaga históricos, preserva a edição dos documentos e mantém **NEGATIVO → 938** na juntada. Atualize a **pasta completa**. Testes usam páginas fictícias; validação em uso real pendente. As regras acima prevalecem sobre os registros históricos abaixo.
+
 
 ## Relacionamento: entrada flexível e edição — 1.3.61
 
@@ -20,7 +30,7 @@ Motor compartilhado pelo avulso e pela função Verificar relacionamento do prin
 
 ## Atualização: avisos e excesso de requisições
 
-Fecha avisos com botão seguro e consulta o mesmo documento novamente até obter resposta numérica. Reconstrói uma minuta vazia antes de repetir. Cada nova tentativa usa uma pausa fixa de 5 segundos, tanto para excesso de requisições quanto para outros avisos, sem aumento progressivo. Não há limite automático de tentativas; Parar interrompe inclusive durante a espera. O rodapé e o Histórico informam a etapa. Alertas sem resposta nunca geram SEM RELACIONAMENTO. A geração e validação da certidão continuam obrigatórias quando a quantidade é zero. Perguntas desconhecidas não são aceitas. Não há troca de sessão nem consultas em paralelo.
+Fecha avisos com botão seguro e consulta o mesmo documento novamente até obter resposta numérica. Reconstrói uma minuta vazia antes de repetir. Cada nova tentativa por erro temporário usa pausa fixa de 3 segundos, até 100 tentativas no total por processo. RFB e CPF/CNPJ inválidos não são repetidos. Ao esgotar o limite, anota e segue. Parar interrompe inclusive durante a espera. O rodapé e o Histórico informam a etapa. Alertas sem resposta nunca geram SEM RELACIONAMENTO. A geração e validação da certidão continuam obrigatórias quando a quantidade é zero. Perguntas desconhecidas não são aceitas. Não há troca de sessão nem consultas em paralelo.
 
 ## Primeiro teste no Windows
 
@@ -78,7 +88,7 @@ O Excel é atualizado após os resultados. **Exportar Excel** permite salvar out
 
 **Parar** solicita interrupção cooperativa: algumas operações do site precisam terminar ou atingir seu prazo antes de o motor parar. O navegador fica aberto.
 
-Avisos de cadastro/RFB e indisponibilidade, excesso de requisições ou falta de resposta numérica provocam novas tentativas do mesmo processo, com pausas fixas de 5 segundos. Documento truncado, PDF incorreto e erros técnicos não viram SEM RELACIONAMENTO. Saída da rotina, login não confirmado ou recuperação com dados inesperados interrompem a consulta.
+Erros de cadastro/RFB e CPF/CNPJ inválidos são registrados e pulados. Indisponibilidade, excesso de requisições ou falta de resposta numérica permitem até 100 tentativas por processo, com pausas fixas de 3 segundos; ao esgotar, registra a ocorrência e segue. Documento truncado, PDF incorreto e erros técnicos não viram SEM RELACIONAMENTO. Saída da rotina, login não confirmado ou recuperação com dados inesperados interrompem a consulta.
 
 **Retomar pendentes** consulta os casos ainda não concluídos na lista atual, em outra pasta de execução. Depois de fechar/reabrir o programa, carregue a entrada e selecione os **Históricos (opcional)**: relatórios RESULTADO_GERAL.csv do mesmo lote, conferidos por você. O motor aproveita sucessos anteriores, valida/copia suas certidões para a pasta nova e consulta o restante. Novos relatórios também conferem se o documento corresponde ao da entrada. O suporte aos relatórios antigos do motor recebido foi mantido; use-os somente quando tiver conferido que pertencem ao mesmo lote/documentos.
 

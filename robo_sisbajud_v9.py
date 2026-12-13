@@ -669,7 +669,7 @@ def ler_planilha(caminho, pasta='', acoes=ACOES):
             elif chave in vistos:
                 erro = 'Processo repetido na planilha'
             elif juntar and status not in (
-                'IRRISORIO', 'PARCIAL', 'INTEGRAL', 'SEM RELACIONAMENTO'
+                'NEGATIVO', 'IRRISORIO', 'PARCIAL', 'INTEGRAL', 'SEM RELACIONAMENTO'
             ):
                 erro = 'Status inválido para Juntar PDF'
             elif juntar and len(pdfs) != 1:
@@ -679,6 +679,7 @@ def ler_planilha(caminho, pasta='', acoes=ACOES):
 
             codigo = (
                 {
+                    'NEGATIVO': '938',
                     'IRRISORIO': '938',
                     'SEM RELACIONAMENTO': '938',
                     'PARCIAL': '939',
@@ -3379,7 +3380,7 @@ class Aplicativo:
         ttk.Label(
             config,
             text=(
-                'Padrões: IRRISÓRIO / SEM RELACIONAMENTO 938; PARCIAL / INTEGRAL 939.\n'
+                'Padrões: NEGATIVO / IRRISÓRIO / SEM RELACIONAMENTO 938; PARCIAL / INTEGRAL 939.\n'
                 'Para alterar: dê dois cliques na célula Código '
                 'e pressione Enter.'
             ),

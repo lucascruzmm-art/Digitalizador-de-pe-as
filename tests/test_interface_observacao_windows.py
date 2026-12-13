@@ -31,6 +31,11 @@ try:
   a.acoes_vars['juntada'].set(True);a.atualizar_opcoes();a.planilha.set(str(f2));a.pasta.set(str(p));a.conferir();r.update()
   assert a.tabela.heading('status','text')=='Status'
   reg=next(iter(a.registros.values()));assert not reg['erro'] and reg['codigo']=='938' and reg['observacao']=='Texto próprio da observação'
+  # Editar o Status de PARCIAL para NEGATIVO deve trocar 939 por 938.
+  iid=next(iter(a.registros));a.tabela.focus(iid);a.tabela.selection_set(iid)
+  for status,codigo in [('PARCIAL','939'),('NEGATIVO','938')]:
+   a.editar_status();a.editor_codigo.delete(0,'end');a.editor_codigo.insert(0,status);assert a.salvar_edicao_codigo()
+   reg=a.registros[iid];assert not reg['erro'] and reg['codigo']==codigo and reg['observacao']=='Texto próprio da observação'
   with patch.object(m.principal.filedialog,'asksaveasfilename',return_value=str(saida)):a.exportar_relatorio()
   resultado=load_workbook(saida);assert resultado.active['F1'].value=='Observação';assert resultado.active['F2'].value=='Texto próprio da observação';resultado.close()
  assert not erros,erros

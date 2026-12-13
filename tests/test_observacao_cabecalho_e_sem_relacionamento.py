@@ -35,13 +35,23 @@ with tempfile.TemporaryDirectory() as pasta:
     r=m.ler_planilha(excel,pasta,('juntada','observacao'))[0]
     assert r['erro']=='Observação vazia para mudar observação'
     assert m.aplicar_status(r,'INTEGRAL',('juntada','observacao'))['erro']=='Observação vazia para mudar observação'
-    for status,codigo in [('sem relacionamento','938'),('SEM RELACIONAMENTO','938'),('IRRISÓRIO','938'),('PARCIAL','939'),('INTEGRAL','939')]:
-        salvar(['Processo','Status'],[processo,status])
-        r=m.ler_planilha(excel,pasta,('juntada',))[0]
-        assert not r['erro'] and r['codigo']==codigo,(status,r)
-        assert m.aplicar_status(r,status,('juntada',))['codigo']==codigo
+    for cabecalho in ('Status','Observação'):
+        for status,codigo in [('NEGATIVO','938'),(' negativo ','938'),('sem relacionamento','938'),('SEM RELACIONAMENTO','938'),('IRRISÓRIO','938'),('PARCIAL','939'),('INTEGRAL','939')]:
+            salvar(['Processo',cabecalho],[processo,status])
+            r=m.ler_planilha(excel,pasta,('juntada',))[0]
+            assert not r['erro'] and r['codigo']==codigo,(cabecalho,status,r)
+            alterado=m.aplicar_status(dict(r,status='PARCIAL',codigo='939'),status,('juntada',))
+            assert not alterado['erro'] and alterado['codigo']==codigo
+            revalidado=app.validar_registro_editado(alterado,('juntada',))
+            assert not revalidado['erro'] and revalidado['codigo']==codigo
+    salvar(['Processo','Status','Observação'],[processo,'NEGATIVO',texto])
+    r=m.ler_planilha(excel,pasta,('juntada','observacao'))[0]
+    assert not r['erro'] and r['codigo']=='938' and r['observacao']==texto
+    assert m.aplicar_status(r,'NEGATIVO',('juntada','observacao'),codigo_manual='123')['codigo']=='123'
+    salvar(['Processo','Status'],[processo,'CLASSIFICAÇÃO INVÁLIDA'])
+    assert m.ler_planilha(excel,pasta,('juntada',))[0]['erro']=='Status inválido para Juntar PDF'
     salvar(['Processo','Observação'],[processo,'SEM RELACIONAMENTO'])
     assert m.ler_planilha(excel,pasta,('juntada','observacao'))[0]['codigo']=='938'
     salvar(['Processo','Observação'],[processo,''])
     assert m.observacao.ler_planilha(excel)[0]['erro']=='Observação vazia'
-print('PASSOU: Observação e Processo/Número do Processo, compatibilidade Status, texto exato, Status e Observação separados, SEM RELACIONAMENTO 938 e edição/revalidação sem perder o texto.')
+print('PASSOU: Status/Observação, NEGATIVO e SEM RELACIONAMENTO 938, demais códigos, edição/revalidação, código manual e texto próprio preservados.')

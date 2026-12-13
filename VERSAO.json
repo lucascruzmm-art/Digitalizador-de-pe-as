@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.61",
-  "data": "2026-12-12",
-  "revisao": "relacionamento_entrada_flexivel_e_edicao",
-  "situacao": "1_3_61_aguardando_validacao_relacionamento",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.63",
+  "data": "2026-12-13",
+  "revisao": "relacionamento_ocorrencias_3s_100_tentativas_e_exibicao_integrada",
+  "situacao": "1_3_63_aguardando_validacao_relacionamento",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -612,5 +612,71 @@
     "completar_zeros_automaticamente": false,
     "regra_multiplos_executados_preservada": true,
     "validado_no_sisbajud_real": false
+  },
+  "alteracoes_1_3_62": {
+    "juntada_negativo_codigo": "938",
+    "colunas_aceitas": [
+      "Status",
+      "Observação"
+    ],
+    "leitura_edicao_revalidacao": true,
+    "demais_codigos": {
+      "IRRISORIO": "938",
+      "SEM RELACIONAMENTO": "938",
+      "PARCIAL": "939",
+      "INTEGRAL": "939"
+    },
+    "historicos_preservados": true,
+    "validado_no_saj_real": false
+  },
+  "relacionamento_1_3_63": {
+    "intervalo_entre_tentativas_segundos": 3,
+    "limite_tentativas_por_processo": 100,
+    "primeira_tentativa_incluida": true,
+    "erro_cadastro_rfb_segue_proximo": true,
+    "cpf_cnpj_invalido_segue_proximo": true,
+    "limite_esgotado_segue_proximo": true,
+    "aviso_original_preservado": true,
+    "exibicao_compacta_integrada": true,
+    "rolagem_vertical_horizontal": true,
+    "historicos_preservados": true,
+    "validado_no_sisbajud_real": false,
+    "testes_automatizados": 40
+  },
+  "exibicao_1_3_63": {
+    "modos": [
+      "SAJ: transição, juntada, petições, decisão, liberação e observação",
+      "Desdobramento: resultado, transferência e desbloqueio",
+      "Relacionamento",
+      "Histórico"
+    ],
+    "compacto_automatico": true,
+    "tabelas_e_barras_acessiveis": true,
+    "selecao_dados_e_estados_preservados": true,
+    "preferencias_globais_windows_alteradas": false,
+    "escalas_fontes_verificadas": [
+      100,
+      125,
+      150
+    ],
+    "tamanhos_verificados": [
+      [
+        1360,
+        560
+      ],
+      [
+        1280,
+        640
+      ],
+      [
+        1000,
+        560
+      ],
+      [
+        1360,
+        850
+      ]
+    ],
+    "interface_windows_emulada": true
   }
 }

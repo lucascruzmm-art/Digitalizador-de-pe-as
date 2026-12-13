@@ -1,9 +1,9 @@
 {
   "robo": "Verificar relacionamento bancário",
-  "versao": "0.1.3",
-  "data": "2026-12-12",
-  "situacao": "entrada_flexivel_e_edicao_aguardando_validacao",
-  "integrado": "1.3.61",
+  "versao": "0.1.4",
+  "data": "2026-12-13",
+  "situacao": "ocorrencias_e_tentativas_limitadas_aguardando_validacao",
+  "integrado": "1.3.63",
   "origem_sha256": "0faf1a72c483acab121e290efcecfc4cd22803d595249a96286bad9210b38239",
   "testes_automatizados": 10,
   "teste_interface_linux": true,
@@ -11,9 +11,16 @@
   "validado_no_sisbajud_real": false,
   "retentativas_mesmo_processo": true,
   "espera_progressiva": false,
-  "testes_disponiveis": 26,
-  "intervalo_entre_tentativas_segundos": 5,
-  "limite_automatico_de_tentativas": null,
+  "testes_disponiveis": 40,
+  "intervalo_entre_tentativas_segundos": 3,
+  "limite_automatico_de_tentativas": 100,
   "importacao_tolerante": true,
-  "edicao_processo_documento": true
+  "edicao_processo_documento": true,
+  "primeira_tentativa_incluida": true,
+  "erros_cadastrais_sem_repeticao": [
+    "RFB/Receita Federal",
+    "CPF/CNPJ inválidos"
+  ],
+  "seguir_apos_limite": true,
+  "exibicao_adaptavel_integrada": true
 }

@@ -7,6 +7,8 @@ from pathlib import Path
 from datetime import datetime
 from collections import defaultdict
 URL = 'https://sisbajud.cnj.jus.br/'
+INTERVALO_TENTATIVAS_SEGUNDOS = 3
+LIMITE_TENTATIVAS = 100
 COL_PROCESSO = ('processo', 'numero_processo', 'numero do processo', 'número do processo')
 COL_DOC = ('cpf_cnpj', 'cpf/cnpj', 'cpf', 'cnpj', 'documento', 'cpf/cnpj do executado', 'documento do executado', 'documento_executado')
 def normalizar_cabecalho(s):
@@ -180,6 +182,10 @@ class ErroCadastroRFB(AvisoConsulta):
     pass
 
 
+class DocumentoInvalido(AvisoConsulta):
+    pass
+
+
 class RecuperacaoInsegura(Exception):
     pass
 
@@ -199,13 +205,19 @@ class LimiteConsultas(AvisoConsulta):
 
 
 def _erro_aviso(texto):
+    import unicodedata
+    normal = ''.join(c for c in unicodedata.normalize('NFKD', texto.lower()) if not unicodedata.combining(c))
+    normal = re.sub(r'\s+', ' ', normal)
+    if re.search(r'\b(?:cpf|cnpj|cpnj)\b.{0,80}\binvalid[oa]s?\b', normal):
+        return DocumentoInvalido('Aviso SISBAJUD: '+texto.strip())
+    if re.search(r'\brfb\b|receita\s+federal', normal) and re.search(r'cadastr|base\s+de\s+dados', normal):
+        return ErroCadastroRFB('Aviso SISBAJUD: '+texto.strip())
     if PADRAO_LIMITE.search(texto):
         espera=0
         for n,unidade in re.findall(r'(\d+)\s*(segundos?|minutos?|horas?)',texto,re.I):
             espera=max(espera,int(n)*(3600 if unidade.lower().startswith('hora') else 60 if unidade.lower().startswith('minuto') else 1))
         return LimiteConsultas(espera,texto.strip())
-    cadastro=bool(re.search(r'\bRFB\b|Receita\s+Federal',texto,re.I) and re.search(r'cadastr|base\s+de\s+dados',texto,re.I))
-    return (ErroCadastroRFB if cadastro else AvisoConsulta)('Aviso SISBAJUD: '+texto.strip())
+    return AvisoConsulta('Aviso SISBAJUD: '+texto.strip())
 
 
 def _fechar_avisos_consulta(page,log=print):
@@ -233,7 +245,7 @@ def _esperar_nova_tentativa(page,segundos,cancelar,log=print):
 
 
 def consultar(page, documento, log=print, cancelar=lambda: False, url_minutas=None):
-    """Repete a mesma consulta até resposta válida, com espera e cancelamento cooperativo."""
+    """Até 100 tentativas por processo; erros cadastrais não são repetidos."""
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     from urllib.parse import urlsplit
     documento=documento_consulta(documento)
@@ -249,6 +261,7 @@ def consultar(page, documento, log=print, cancelar=lambda: False, url_minutas=No
             u=urlsplit(page.url)
             if u.scheme!='https' or u.hostname!='sisbajud.cnj.jus.br' or not (u.path.rstrip('/')=='/minuta' or u.path.startswith('/minuta/cadastrar')):
                 raise RecuperacaoInsegura('A consulta saiu da rotina Minutas. Confira o login e a aba antes de retomar.')
+            tentativa+=1
             try:
                 if reconstruir:
                     try:_reiniciar_pesquisa(page,retorno,log,cancelar)
@@ -258,14 +271,20 @@ def consultar(page, documento, log=print, cancelar=lambda: False, url_minutas=No
                         raise ConsultaSemResposta('Pesquisa ainda indisponível: '+str(falha)) from falha
                     avisos_nativos.clear()
                 return _consultar_uma_vez(page,documento,log,cancelar,avisos_nativos)
+            except (ErroCadastroRFB,DocumentoInvalido) as exc:
+                if cancelar():raise RuntimeError('Execução interrompida pelo operador.') from exc
+                log(f'Consulta não repetida: {exc}. Registrar ocorrência e seguir ao próximo processo.')
+                try:_fechar_avisos_consulta(page,log)
+                except PlaywrightTimeout:log('Aviso em atualização; a pesquisa será reconstruída para o próximo processo.')
+                raise
             except (AvisoConsulta,ConsultaSemResposta,PlaywrightTimeout) as exc:
                 if cancelar():raise RuntimeError('Execução interrompida pelo operador.') from exc
-                tentativa+=1
-                log(f'Tentativa {tentativa} sem resultado confirmado: {exc}')
+                log(f'Tentativa {tentativa}/{LIMITE_TENTATIVAS} sem resultado confirmado: {exc}')
                 try:_fechar_avisos_consulta(page,log)
                 except PlaywrightTimeout:log('Aviso em atualização; a pesquisa será reconstruída.')
-                # Espera fixa por solicitação do usuário; o laço continua até resposta ou Parar.
-                _esperar_nova_tentativa(page,5,cancelar,log)
+                if tentativa>=LIMITE_TENTATIVAS:
+                    raise ConsultaEsgotada(f'Limite de {LIMITE_TENTATIVAS} tentativas atingido sem resultado confirmado. Último erro: {exc}') from exc
+                _esperar_nova_tentativa(page,INTERVALO_TENTATIVAS_SEGUNDOS,cancelar,log)
                 reconstruir=True
     finally:page.remove_listener('dialog',dialogo)
 
@@ -308,7 +327,7 @@ def _consultar_uma_vez(page, documento, log=print, cancelar=lambda: False, aviso
             'nenhuma inclusao foi realizada.'
         )
     if campo.get_attribute('aria-invalid') == 'true':
-        raise RuntimeError('SISBAJUD sinalizou documento invalido; inclusao cancelada.')
+        raise DocumentoInvalido('SISBAJUD sinalizou CPF/CNPJ inválido; inclusão cancelada.')
     botao_adicionar(page, campo).click(timeout=10000)
     tabela = page.locator('table, mat-table, [role="table"]').first
     linhas = tabela.locator('tr.mat-row, mat-row')
@@ -324,7 +343,8 @@ def _consultar_uma_vez(page, documento, log=print, cancelar=lambda: False, aviso
             texto_aviso = aviso.inner_text()
             if not texto_aviso.strip():
                 continue
-            if PADRAO_LIMITE.search(texto_aviso):raise _erro_aviso(texto_aviso)
+            erro_aviso = _erro_aviso(texto_aviso)
+            if isinstance(erro_aviso,(ErroCadastroRFB,DocumentoInvalido,LimiteConsultas)):raise erro_aviso
             cor = _cor_aviso(aviso)
             if cor == 'azul':
                 if texto_aviso not in informativos:
@@ -336,7 +356,7 @@ def _consultar_uma_vez(page, documento, log=print, cancelar=lambda: False, aviso
                 if len(visiveis) == 1:
                     visiveis[0].click(timeout=2000)
                 continue
-            raise _erro_aviso(texto_aviso)
+            raise erro_aviso
         if linhas.first.is_visible():
             break
         if time.monotonic() >= limite:
@@ -528,6 +548,8 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                         except Exception: pass
                     if tmp is not None: tmp.unlink(missing_ok=True)
                     status='ERRO_CADASTRO_RFB' if isinstance(e,ErroCadastroRFB) else 'ERRO NA CONSULTA'
+                    if isinstance(e,DocumentoInvalido): status='CPF/CNPJ INVÁLIDO'
+                    if isinstance(e,ConsultaEsgotada): status='LIMITE DE TENTATIVAS'
                     if isinstance(e,LimiteConsultas): status='LIMITE DE REQUISICOES'
                     if cancelar(): status='INTERROMPIDO'
                     registrar_resultado(c,status,qtd,str(e)); log('ERRO — '+c+' | '+str(e))

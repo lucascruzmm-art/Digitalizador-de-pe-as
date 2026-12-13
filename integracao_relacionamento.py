@@ -458,7 +458,7 @@ def criar_aplicativo(base, api):
                             if p not in self.rel_plano:continue
                             if status in SUCESSOS:
                                 self.rel_falhas.discard(p);prefix='Concluído'
-                            elif status.startswith('ERRO') or status=='LIMITE DE REQUISICOES':
+                            elif status.startswith('ERRO') or status in ('LIMITE DE REQUISICOES','CPF/CNPJ INVÁLIDO','LIMITE DE TENTATIVAS'):
                                 self.rel_falhas.add(p);prefix='Erro'
                             else:continue
                             self.metricas.registrar('linha',(p,prefix),time.monotonic())

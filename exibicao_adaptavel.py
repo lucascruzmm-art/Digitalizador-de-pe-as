@@ -68,6 +68,34 @@ def criar_aplicativo(base,api):
             for fonte,texto in [(app.des_excluir,'Remover'),(app.des_resultados_botao,'Resultados'),(app.des_modelo_botao,'Modelo')]:
                 copia=ttk.Button(self.fim,text=texto,command=fonte.invoke,style='Adaptavel.TButton')
                 copia.pack(side='right',padx=2);self.atalhos.append((copia,fonte))
+            # O painel de relacionamento usa a mesma apresentação compacta.
+            self.rel_partes={int(w.grid_info()['row']):w for w in app.rel_frame.winfo_children() if w.winfo_manager()=='grid'}
+            self.rel_toolbar,self.rel_seletor,self.rel_summary,self.rel_acoes,self.rel_body,self.rel_bottom=[self.rel_partes[i] for i in range(6)]
+            self.rel_grid={w:dict(w.grid_info()) for w in self.rel_partes.values()}
+            self.rel_padding={w:w.cget('padding') for w in self.rel_partes.values()}
+            self.rel_botoes=[app.rel_abrir,app.rel_verificar]
+            self.rel_originais={w:(w.cget('text'),w.cget('style')) for w in self.rel_botoes}
+            self.rel_indicador_pack=app.rel_indicador.pack_info()
+            self.rel_resumo=tk.StringVar(master=self.root)
+            self.rel_linha=ttk.Label(app.rel_frame,textvariable=self.rel_resumo,style='Relacionamento.White.TLabel',font=('Segoe UI',8),padding=(5,1))
+            self.rel_fim=ttk.Frame(app.rel_frame,style='Sidebar.TFrame',padding=(4,3))
+            ttk.Label(self.rel_fim,textvariable=app.rel_execucao,style='Relacionamento.White.TLabel').pack(side='left')
+            self.rel_atalhos=[]
+            for fonte,texto in [(app.rel_excluir,'Remover'),(app.rel_resultados_botao,'Resultados'),(app.rel_modelo_botao,'Modelo')]:
+                copia=ttk.Button(self.rel_fim,text=texto,command=fonte.invoke,style='Adaptavel.TButton')
+                copia.pack(side='right',padx=2);self.rel_atalhos.append((copia,fonte))
+            self.saj_barra=app.btn_excluir.master
+            self.saj_painel=self.saj_barra.master
+            self.saj_padding=self.saj_painel.cget('padding')
+            self.saj_barra_padding=self.saj_barra.cget('padding')
+            self.saj_grid=dict(self.saj_barra.grid_info())
+            self.saj_cards={w:dict(w.pack_info()) for w in self.saj_barra.winfo_children() if isinstance(w,tk.Frame) and w.winfo_manager()=='pack'}
+            self.saj_excluir=(app.btn_excluir.cget('text'),app.btn_excluir.cget('style'))
+            self.saj_resumo=tk.StringVar(master=self.root)
+            self.saj_linha=ttk.Label(self.saj_barra,textvariable=self.saj_resumo,style='Desdobramento.White.TLabel',font=('Segoe UI',8))
+            app.resumo.trace_add('write',lambda *args:self.atualizar_resumo())
+            app.rel_conexao.trace_add('write',lambda *args:self.atualizar_resumo())
+            app.rel_resumo.trace_add('write',lambda *args:self.atualizar_resumo())
             app.des_conexao.trace_add('write',lambda *args:self.atualizar_resumo())
             x,y,w,h=area_util(self.root)
             self.root.minsize(min(880,max(320,w-32)),min(440,max(240,h-64)))
@@ -85,6 +113,10 @@ def criar_aplicativo(base,api):
         def atualizar_resumo(self):
             self.resumo.set(' | '.join(str(w.cget('text')).replace(' com pendência',' pendências').replace(' salvos','') for w in self.app.des_cards)+'  ·  '+self.app.des_conexao.get().replace('Navegador desconectado','Desconectado'))
             for copia,fonte in self.atalhos:copia.configure(state='disabled' if fonte.instate(['disabled']) else 'normal')
+            self.rel_resumo.set(self.app.rel_resumo.get()+'  ·  '+self.app.rel_conexao.get().replace('Navegador desconectado','Desconectado'))
+            for copia,fonte in self.rel_atalhos:copia.configure(state='disabled' if fonte.instate(['disabled']) else 'normal')
+            total=len(self.app.registros);validos=sum(not r.get('erro') for r in self.app.registros.values())
+            self.saj_resumo.set(f'{total} processos | {validos} válidos | {total-validos} com pendência')
 
         def aplicar(self):
             self.pendente=None
@@ -104,7 +136,7 @@ def criar_aplicativo(base,api):
                 self.corpo.columnconfigure(0,minsize=290 if pequeno else 328)
                 self.canvas.configure(width=276 if pequeno else 314)
                 a.abas.configure(style='Adaptavel.TNotebook' if pequeno else self.notebook_style)
-                for tree in (a.tabela,a.des_tabela):tree.configure(style='Adaptavel.Treeview' if pequeno else 'Treeview')
+                for tree in (a.tabela,a.des_tabela,a.rel_tabela):tree.configure(style='Adaptavel.Treeview' if pequeno else 'Treeview')
                 from tkinter.font import Font
                 self.styles.configure('Adaptavel.Treeview',rowheight=max(26,Font(root=self.root,font=self.styles.lookup('Treeview','font')).metrics('linespace')+4))
                 for widget,(texto,style) in self.botao_original.items():
@@ -122,9 +154,12 @@ def criar_aplicativo(base,api):
                     widget.grid(row=i//colunas,column=i%colunas,sticky='ew',padx=3,pady=1)
                 for i in range(6):self.botoes[0].master.columnconfigure(i,weight=1 if i<colunas else 0)
             self.linha.configure(wraplength=max(200,a.des_frame.winfo_width()-18))
+            self.rel_linha.configure(wraplength=max(200,a.rel_frame.winfo_width()-18))
+            self.saj_linha.configure(wraplength=max(140,self.saj_barra.winfo_width()-a.btn_excluir.winfo_reqwidth()-24))
             a.des_titulo.configure(wraplength=max(200,a.des_frame.winfo_width()-24))
             self.atualizar_resumo()
             a.root.after_idle(a.des_atualizar_visual)
+            a.root.after_idle(a.rel_atualizar_visual)
 
         def ativar_compacto(self):
             a=self.app
@@ -141,6 +176,21 @@ def criar_aplicativo(base,api):
             self.linha.grid(row=3,column=0,columnspan=2,sticky='ew',pady=1)
             self.fim.grid(row=6,column=0,columnspan=2,sticky='ew',pady=1)
             a.des_frame.rowconfigure(5,minsize=112)
+            for frame in self.rel_partes.values():frame.grid_configure(columnspan=2,pady=0)
+            a.rel_frame.configure(padding=3);a.rel_frame.columnconfigure(0,weight=0);a.rel_frame.columnconfigure(1,weight=1)
+            self.rel_toolbar.grid_configure(row=0,column=0,columnspan=1,sticky='w');self.rel_toolbar.configure(padding=(4,3))
+            self.rel_seletor.grid_configure(row=0,column=1,columnspan=1,sticky='ew');self.rel_seletor.configure(padding=(4,3));a.rel_combo.configure(width=10)
+            a.rel_indicador.pack_forget()
+            for widget,texto in zip(self.rel_botoes,('Navegador','Conexão')):widget.configure(text=texto,style='Adaptavel.TButton')
+            self.rel_summary.grid_remove();self.rel_acoes.grid_remove();self.rel_bottom.grid_remove()
+            self.rel_linha.grid(row=2,column=0,columnspan=2,sticky='ew',pady=1)
+            self.rel_fim.grid(row=5,column=0,columnspan=2,sticky='ew',pady=1)
+            a.rel_frame.rowconfigure(4,minsize=112)
+            self.saj_painel.configure(padding=3);self.saj_painel.rowconfigure(1,minsize=112)
+            self.saj_barra.configure(padding=(5,3));self.saj_barra.grid_configure(pady=(1,2))
+            for widget in self.saj_cards:widget.pack_forget()
+            self.saj_linha.pack(side='left',fill='x',expand=True,before=a.btn_excluir)
+            a.btn_excluir.configure(text='Remover',style='Adaptavel.TButton')
 
         def restaurar(self):
             a=self.app
@@ -156,6 +206,16 @@ def criar_aplicativo(base,api):
             a.des_entrada_final.configure(width=12);a.des_entrada_final.grid_configure(padx=(6,12))
             for widget in self.formatos:widget.grid()
             a.des_frame.rowconfigure(5,minsize=112)
+            self.rel_linha.grid_remove();self.rel_fim.grid_remove();a.rel_combo.configure(width=20)
+            for frame,info in self.rel_grid.items():frame.grid(**{k:v for k,v in info.items() if k!='in'});frame.configure(padding=self.rel_padding[frame])
+            a.rel_frame.configure(padding=8);a.rel_frame.columnconfigure(0,weight=1);a.rel_frame.columnconfigure(1,weight=0)
+            a.rel_indicador.pack(**{k:v for k,v in self.rel_indicador_pack.items() if k!='in'})
+            for widget,(texto,style) in self.rel_originais.items():widget.configure(text=texto,style=style)
+            a.rel_frame.rowconfigure(4,minsize=112)
+            self.saj_linha.pack_forget();self.saj_painel.configure(padding=self.saj_padding)
+            self.saj_barra.configure(padding=self.saj_barra_padding);self.saj_barra.grid(**{k:v for k,v in self.saj_grid.items() if k!='in'})
+            for widget,info in self.saj_cards.items():widget.pack(**{k:v for k,v in info.items() if k!='in'})
+            a.btn_excluir.configure(text=self.saj_excluir[0],style=self.saj_excluir[1])
 
     class Adaptavel(base):
         def __init__(self,root):
