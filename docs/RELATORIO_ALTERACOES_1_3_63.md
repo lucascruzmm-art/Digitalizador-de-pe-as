@@ -1,6 +1,6 @@
 # Relatório de alterações — Robô Sisbajud TJSP Integrado 1.3.63
 
-Data: 13/12/2026. Comparação: versão 1.3.61 atualmente publicada no GitHub → versão 1.3.63. Inclui a atualização intermediária 1.3.62.
+Data: 13/12/2026. Comparação: versão 1.3.61 anteriormente publicada no GitHub → versão 1.3.63. Inclui a atualização intermediária 1.3.62.
 
 ## 1. Juntada de documento no SAJ
 
