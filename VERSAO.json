@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.91",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.92",
   "data": "2026-12-14",
-  "revisao": "recuperacao_autos_alt_l_alt_f_reconsultas_preservadas",
-  "situacao": "aguardando_validacao_saj_real",
+  "revisao": "relatorios_saj_tempos_total_liquido_e_medias",
+  "situacao": "aguardando_validacao_relatorios_tempos",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -32,7 +32,7 @@
   "filtro_somente_decisao_validado_pelo_usuario": false,
   "prefiltro_ocr_para_peticoes": false,
   "ocr_pode_pular_decisao": false,
-  "versao_mais_recente_aprovada": "1.3.83",
+  "versao_mais_recente_aprovada": "1.3.91",
   "aprovacao_1_3_8": {
     "data": "2026-12-03",
     "commit_codigo": "0eb13f9902f13225c1ccb324f69b81c1ceb37a9f",
@@ -65,7 +65,7 @@
   },
   "espera_entre_botao_liberar_e_alt_l_segundos": 2,
   "espera_apos_alt_l_segundos": 8,
-  "versao_referencia_estavel": "1.3.83",
+  "versao_referencia_estavel": "1.3.91",
   "aprovacao_1_3_17": {
     "data": "2026-12-03",
     "commit_codigo": "b5e9b99808a2581a9fbd7621c9af72fc8f3ffb18",
@@ -82,13 +82,18 @@
   },
   "metricas_execucao": {
     "atualizacao_milissegundos": 250,
-    "relogio": "monotonico",
-    "media": "tempo total decorrido / processos concluídos com sucesso",
-    "sem_sucessos": "—",
-    "interrupcao_manual_conta_como_erro": false,
-    "reinicia_a_cada_execucao": false,
-    "congela_no_encerramento": true,
-    "reinicio": "Iniciar lote ou Executar selecionado zeram; Retomar lote acumula sem o intervalo parado"
+    "relogio_duracoes": "monotonico",
+    "horarios": "data/hora local, ancorada no início da execução",
+    "media": "tempo total ou líquido / linhas finalizadas nesta execução, incluindo erros e ausência de peças",
+    "interrupcao_manual_conta_como_finalizada": false,
+    "tempo_total_inclui_pausas": true,
+    "tempo_liquido_exclui_pausas_e_paradas": true,
+    "esperas_normais_e_recuperacao_automatica_contam_como_execucao": true,
+    "retomar": "acumula líquido anterior e mantém início original; intervalo parado conta só no total",
+    "reinicio": "Iniciar lote abre execução nova",
+    "exportacao_parcial": "término em aberto e referência do relatório para total",
+    "xlsx": "aba Resumo da execução",
+    "csv": "campos de resumo adicionais em cada linha"
   },
   "imagens_cadeado_oculto_incluidas": {
     "origem": "Capturas originais calibradas e enviadas pelo usuário",
@@ -1014,6 +1019,23 @@
     "reinicio_fluxo_com_ultima_estrategia": true,
     "scripts_regressao": 52,
     "teste_windows_alt_l_alt_f": true,
+    "historicos_preservados": true,
+    "validacao_usuario_pendente": true
+  },
+  "aprovacao_1_3_91": {
+    "data": "2026-12-14",
+    "commit_codigo": "6bafaeadc24b9ed66ee9c8df0ea34c96346fec75",
+    "confirmacao_usuario": "Versão aprovada.",
+    "escopo": "Versão aprovada pelo usuário e nova referência estável."
+  },
+  "correcoes_1_3_92": {
+    "todos_relatorios_funcoes_saj_com_resumo_temporal": true,
+    "xlsx_datas_e_duracoes_nativas": true,
+    "csv_preserva_cabecalhos_anteriores": true,
+    "medias_incluem_processos_com_erro": true,
+    "continuar_preserva_tempos": true,
+    "scripts_regressao": 53,
+    "teste_interface_windows": true,
     "historicos_preservados": true,
     "validacao_usuario_pendente": true
   }

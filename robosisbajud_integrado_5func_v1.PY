@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.91'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.92'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -122,6 +122,7 @@ observacao = carregar_modulo('saj_observacao_aprovada', ARQUIVO_OBSERVACAO)
 transicao = carregar_modulo('saj_transicao_aprovada', ARQUIVO_TRANSICAO)
 continuidade = carregar_modulo('saj_continuidade', 'saj_continuidade.py')
 navegacao = carregar_modulo('saj_recuperacao', 'recuperacao_saj.py')
+relatorio_tempos = carregar_modulo('saj_metricas_relatorio', 'metricas_relatorio_saj.py')
 consulta_fluxo = carregar_modulo('saj_consulta_fluxo', 'consulta_saj.py')
 editor_observacao = carregar_modulo('saj_editor_observacao', 'editor_observacao.py')
 cnj_digitalizacao = carregar_modulo('saj_cnj_digitalizacao', 'cnj_digitalizacao.py')
@@ -1104,7 +1105,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
-        self.log('Consulta SAJ 1.3.91 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
+        self.log('Consulta SAJ 1.3.92 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
         if 'peticoes' in self.acoes_integradas:
             validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
@@ -3137,55 +3138,7 @@ def aplicar_status(registro, texto, acoes, codigo_manual=None):
     copia['erro'] = erro
     return copia
 
-class MetricasExecucao:
-    """Métricas da execução atual; uma linha tem apenas um resultado final vigente."""
-
-    def __init__(self):
-        self.inicio = None
-        self.fim = None
-        self.resultados = {}
-        self.acumulado = 0
-
-    def iniciar(self, agora):
-        self.inicio = agora
-        self.fim = None
-        self.resultados.clear()
-        self.acumulado = 0
-
-    def retomar(self, agora):
-        if self.inicio is None:
-            self.iniciar(agora)
-        elif self.fim is not None:
-            self.acumulado += max(0, self.fim - self.inicio)
-            self.inicio = agora
-            self.fim = None
-
-    def registrar(self, tipo, dados, agora):
-        if self.inicio is None or self.fim is not None:
-            return
-        if tipo == 'linha':
-            iid, texto = dados
-            # O histórico pode corrigir um Concluído para Erro. Substituir,
-            # nunca acumular eventos da mesma linha nem contar ações isoladas.
-            if texto.startswith('Concluído'):
-                self.resultados[iid] = 'sucesso'
-            elif texto.startswith('Erro'):
-                self.resultados[iid] = 'erro'
-            else:
-                self.resultados.pop(iid, None)
-        elif tipo == 'fim':
-            self.encerrar(agora)
-
-    def encerrar(self, agora):
-        if self.inicio is not None and self.fim is None:
-            self.fim = agora
-
-    def valores(self, agora):
-        segundos = 0 if self.inicio is None else self.acumulado + max(0, (self.fim if self.fim is not None else agora) - self.inicio)
-        sucessos = sum(v == 'sucesso' for v in self.resultados.values())
-        erros = sum(v == 'erro' for v in self.resultados.values())
-        return segundos, sucessos, erros, segundos / sucessos if sucessos else None
-
+MetricasExecucao = relatorio_tempos.MetricasExecucao
 
 class LoteRetomavel:
     """Estado real do motor na sessão, independente do texto editável da tabela."""
@@ -3305,8 +3258,9 @@ class AplicativoVersao11(AplicativoIntegrado):
         elif tipo == 'progresso' and getattr(self, 'posicoes_execucao', ()):
             indice = max(0, min(len(self.posicoes_execucao)-1, round(dados * len(self.posicoes_execucao) / 100)-1))
             dados = self.posicoes_execucao[indice] / self.total_execucao * 100
-        if tipo in ('linha', 'fim', 'checkpoint_acao', 'checkpoint_resumo'):
-            self.eventos_metricas.put((tipo, dados, time.monotonic()))
+        if tipo in ('linha','fim','fase','pausa_saj','checkpoint_acao','checkpoint_resumo'):
+            dados_metricas={'motivo':getattr(getattr(self,'parar',None),'motivo','')} if tipo=='fim' else dados
+            self.eventos_metricas.put((tipo,dados_metricas,time.monotonic()))
         return super().evento(tipo, dados)
 
     def consumir_metricas(self):
@@ -3325,7 +3279,7 @@ class AplicativoVersao11(AplicativoIntegrado):
         segundos, sucessos, erros, media = self.metricas.valores(time.monotonic())
         self.resumo_execucao.set(f'{self.atual.get()}  |  Concluídos com sucesso: {sucessos}  |  Erros: {erros}')
         media_texto = '—' if media is None else formatar_duracao(media)
-        self.tempos_execucao.set(f'Tempo decorrido: {formatar_duracao(segundos)}  |  Tempo médio por processo: {media_texto}')
+        self.tempos_execucao.set(f'Tempo líquido: {formatar_duracao(segundos)}  |  Média líquida por processo: {media_texto}')
 
     def atualizar_metricas_periodicamente(self):
         self.consumir_metricas()
@@ -3586,7 +3540,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.91', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.92', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -4038,39 +3992,12 @@ class AplicativoVersao11(AplicativoIntegrado):
             for linha, iid in zip(linhas, ids):
                 linha.append(self.registros[iid].get('observacao', self.registros[iid].get('status', '')))
         try:
-            if Path(caminho).suffix.lower() == '.csv':
-                import csv
-
-                def seguro(valor):
-                    texto = str(valor)
-                    if texto.lstrip().startswith(('=', '+', '-', '@')):
-                        return "'" + texto
-                    return texto
-                with open(caminho, 'w', encoding='utf-8-sig', newline='') as arquivo:
-                    escritor = csv.writer(arquivo, delimiter=';')
-                    escritor.writerow(cabecalhos)
-                    escritor.writerows([[seguro(valor) for valor in linha] for linha in linhas])
-            else:
-                from openpyxl import Workbook
-                from openpyxl.styles import Font, PatternFill, Alignment
-                livro = Workbook()
-                folha = livro.active
-                folha.title = 'Resultados'
-                for numero, linha in enumerate([cabecalhos] + linhas, 1):
-                    for coluna, valor in enumerate(linha, 1):
-                        celula = folha.cell(numero, coluna, str(valor))
-                        celula.data_type = 's'
-                        celula.alignment = Alignment(vertical='top', wrap_text=True)
-                for celula in folha[1]:
-                    celula.font = Font(bold=True, color='FFFFFF')
-                    celula.fill = PatternFill('solid', fgColor='005A9E')
-                larguras = {'A': 18, 'B': 30, 'C': 38, 'D': 12, 'E': 100}
-                for coluna, largura in larguras.items():
-                    folha.column_dimensions[coluna].width = largura
-                folha.freeze_panes = 'A2'
-                folha.auto_filter.ref = folha.dimensions
-                livro.save(caminho)
-                livro.close()
+            self.consumir_metricas()
+            resumo=self.metricas.resumo(time.monotonic())
+            lote=getattr(self,'lote_retomavel',None)
+            acoes=getattr(lote,'acoes',()) or tuple(a for a in ACOES if self.acoes_vars[a].get())
+            nomes=[principal.NOMES_ACOES[a] for a in acoes]
+            relatorio_tempos.exportar(caminho,cabecalhos,linhas,resumo,nomes)
             self.estado.set('Relatório exportado')
             self.evento('log', 'Relatório exportado: ' + caminho)
             principal.messagebox.showinfo('Relatório', 'Relatório exportado com sucesso.', parent=self.root)
@@ -4211,7 +4138,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Label(cabecalho,text='Versão 1.3.91',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Label(cabecalho,text='Versão 1.3.92',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)

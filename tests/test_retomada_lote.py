@@ -16,7 +16,7 @@ assert p.concluidas['b']=={'juntada'}
 x=m.MetricasExecucao();x.iniciar(100)
 x.registrar('linha',('a','Concluído: OK'),110)
 x.registrar('linha',('b','Erro na etapa liberar'),120)
-x.encerrar(140);assert x.valores(300)==(40,1,1,40)
+x.encerrar(140);assert x.valores(300)==(40,1,1,20)
 x.retomar(300);x.registrar('linha',('b','Em execução'),301)
 x.registrar('linha',('b','Concluído: OK'),310);x.encerrar(320)
 assert x.valores(999)==(60,2,0,30)

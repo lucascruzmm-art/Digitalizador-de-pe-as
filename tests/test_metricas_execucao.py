@@ -19,13 +19,13 @@ x.registrar('linha', ('1', 'Concluído: sem sigilo'), 110)
 x.registrar('linha', ('1', 'Concluído: sem sigilo'), 110)
 x.registrar('linha', ('2', 'Erro na etapa liberar'), 120)
 x.registrar('linha', ('3', 'Interrompido pelo usuário'), 125)
-assert x.valores(130) == (30, 1, 1, 30)
+assert x.valores(130) == (30, 1, 1, 15)
 # Falha ao gravar histórico corrige o sucesso provisório, sem duplicação.
 x.registrar('linha', ('1', 'Erro ao gravar histórico após execução'), 131)
-assert x.valores(132) == (32, 0, 2, None)
+assert x.valores(132) == (32, 0, 2, 16)
 x.registrar('linha', ('4', 'Concluído: peças liberadas'), 140)
 x.registrar('fim', None, 150)
-assert x.valores(9999) == (50, 1, 2, 50)
+assert x.valores(9999) == (50, 1, 2, 50/3)
 x.encerrar(9999)
 assert x.fim == 150
 x.iniciar(200)
@@ -46,4 +46,4 @@ with patch.object(m.AplicativoIntegrado, 'evento') as original, patch.object(m.t
 assert a.metricas.valores(15)[1] == 0
 a.consumir_metricas()
 assert a.metricas.valores(15) == (5, 1, 0, 5)
-print('PASSOU: relógio monotônico, sucesso por processo, erro fora do divisor, interrupção excluída, correção de histórico, fim congelado, reinício e callback sem Tk.')
+print('PASSOU: relógio monotônico, sucesso por processo, erro incluído no divisor, interrupção excluída, correção de histórico, fim congelado, reinício e callback sem Tk.')

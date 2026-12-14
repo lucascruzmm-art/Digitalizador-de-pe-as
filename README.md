@@ -1,6 +1,14 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.91
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.92
 
-**Versão 1.3.83 aprovada pelo usuário e referência estável atual.**
+**Versão 1.3.91 aprovada pelo usuário e referência estável atual.**
+
+## Tempos nos relatórios de todas as funções SAJ — 1.3.92
+
+O Excel recebe a aba Resumo da execução, mantendo Resultados e suas colunas. O CSV recebe os mesmos campos adicionais por linha. Inclui data/hora de início e término, tempo total e média total por processo, tempo líquido e média líquida, estado e quantidade de linhas finalizadas. As médias incluem erros e ausência de peças; excluem linhas interrompidas.
+
+O total inclui pausas e paradas. O líquido acumula os períodos de execução, incluindo esperas normais pelo SAJ e recuperação automática. Continuar mantém o início original e acumula os períodos ativos; Iniciar lote reinicia as métricas. Em relatórios parciais, o término fica em aberto e a referência do relatório define o total até a exportação. Ao concluir, o término e os tempos ficam congelados. O rodapé identifica o tempo e a média líquidos.
+
+Datas e durações do Excel usam valores nativos e formato [h]:mm:ss, inclusive acima de 24 horas. Históricos preservados; versão 1.3.91 registrada como referência aprovada. Passaram 53 scripts, leitura dos XLSX/CSV gerados e teste da interface no Windows em ambiente emulado. Validação da nova revisão pelo usuário pendente.
 
 ## Recuperação da navegação — 1.3.91
 

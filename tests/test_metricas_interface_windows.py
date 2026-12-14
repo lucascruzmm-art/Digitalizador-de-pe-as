@@ -25,10 +25,10 @@ try:
     with patch.object(m.time,'monotonic',return_value=200):
         a.definir_executando(False)
         a.exibir_metricas()
-    assert a.metricas.valores(999)==(60,1,1,60), (a.metricas.inicio, a.metricas.fim, a.metricas.valores(999), a.metricas.resultados)
+    assert a.metricas.valores(999)==(60,1,1,30), (a.metricas.inicio, a.metricas.fim, a.metricas.valores(999), a.metricas.resultados)
     assert 'Concluídos com sucesso: 1' in a.resumo_execucao.get()
     assert 'Erros: 1' in a.resumo_execucao.get()
-    assert 'Tempo médio por processo: 00:01:00' in a.tempos_execucao.get()
+    assert 'Média líquida por processo: 00:00:30' in a.tempos_execucao.get()
     for largura in (1366,1024):
         r.geometry(f'{largura}x768+0+0');r.update()
         left=a.rotulo_resumo;right=a.rotulo_tempos
