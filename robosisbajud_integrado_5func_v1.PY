@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.78'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.79'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -919,7 +919,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
-        self.log('Consulta SAJ 1.3.78 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
+        self.log('Consulta SAJ 1.3.79 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
         if 'peticoes' in self.acoes_integradas:
             validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
@@ -2254,7 +2254,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.registro_corrente = registro
         if hasattr(self, 'supervisor'):
             self.supervisor.fase_observada = None
-        self._dispensar_pendencias = 'juntada' in acoes and 'transicao' not in acoes
+        self._dispensar_pendencias = 'transicao' not in acoes
         self.monitorar_pendencias = False
         self.pendencias_vistas = 0
         self.falhas_acoes = []
@@ -2394,6 +2394,12 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def preparar_proximo_apos_erro(self):
         """Reutiliza Fechar/Limpar aprovados e exige confirmação da limpeza."""
+        dispensar_anterior = getattr(self, '_dispensar_pendencias', False)
+        self._dispensar_pendencias = True
+        try:
+            self.fechar_dialogo_pendencias_sem_encerrar()
+        finally:
+            self._dispensar_pendencias = dispensar_anterior
         self.fechar_liberacao_apos_erro()
         self.observador.fechar_editor_apos_erro()
         self.descartar_autos_fechados()
@@ -3017,7 +3023,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.78', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.79', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -3642,7 +3648,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Label(cabecalho,text='Versão 1.3.78',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Label(cabecalho,text='Versão 1.3.79',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)

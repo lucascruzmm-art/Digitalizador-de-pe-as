@@ -1,4 +1,8 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.78
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.79
+
+## Pendências e Prazos na liberação — 1.3.79
+
+Habilita a dispensa da janela Pendências e Prazos também na liberação e nas demais ações dos autos quando Encerrar pendência está desmarcado. Fecha sem selecionar nem encerrar pendências. Reconhece o título completo Pendências e Prazos do Processo durante a recuperação e dispensa a janela antes de tentar acessar os autos bloqueados. Mantém o tratamento próprio quando Encerrar pendência está selecionado. Históricos, interface e três tentativas de liberação preservados. Validação no SAJ real pendente.
 
 ## Novas tentativas de liberação — 1.3.78
 
