@@ -1,6 +1,10 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.81
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.82
 
 **Versão 1.3.79 aprovada pelo usuário e referência estável atual.**
+
+## Ausência sem depender dos autos — 1.3.82
+
+Remove a dependência restante do reconhecimento da janela/campo Processo dos autos para constatar ausência no modo isolado. Após a consulta confirmada e breve verificação existente, valida o mesmo SAJ ativo sem modal bloqueador e registra **Não havia pendência de transição de fila**, preparando a próxima consulta. Outro programa, bloqueio ou diálogo inesperado não viram ausência. Referência aprovada 1.3.79 preservada; validação no SAJ real pendente.
 
 ## Ausência de pendência — 1.3.81
 
