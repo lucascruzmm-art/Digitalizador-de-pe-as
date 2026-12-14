@@ -66,7 +66,7 @@ for acoes in [('peticoes',),('sigilo',),('peticoes','sigilo'),('peticoes','sigil
  finally:t.doCleanups()
 # Salvar existe nativamente, mas a imagem habilitada não corresponde ao tema.
 w=Windows();w.names[2]='Cadastro de Petições Intermediárias e Incidentes Processuais';w.names[4]='Salvar'
-p=object.__new__(m.PeticoesIntegradas);p.pid=42;p.contexto=Mock(return_value=1);p.verificar=Mock()
+p=object.__new__(m.PeticoesIntegradas);p.integrador=NS();p.pid=42;p.contexto=Mock(return_value=1);p.verificar=Mock()
 p.localizar_cadastro_nativo=Mock(return_value=2);p.log=Mock();p.aguardar=Mock();p.pg=NS()
 p.clicar_ponto=Mock(side_effect=lambda *args:w.enabled.remove(4))
 with patch.dict(sys.modules,w.modules()),patch.object(m.peticoes.Motor,'localizar',side_effect=AssertionError('não depender da imagem')):
@@ -78,7 +78,7 @@ with patch.dict(sys.modules,w.modules()),patch.object(m.peticoes.Motor,'localiza
  w.active=99;assert m.comando_rodape_nativo(2,'Salvar',42) is None
 # Alt+S: mesma petição/protocolo, caixa desmarcada, cadastro confirmado; uma emissão.
 for modo,permitido in [('normal',True),('outra_peticao',False),('outro_protocolo',False),('marcado',False),('sem_cadastro',False),('desabilitado',False)]:
- p=object.__new__(m.PeticoesIntegradas);p.localizar=Mock(return_value=None)
+ p=object.__new__(m.PeticoesIntegradas);p.integrador=NS();p.localizar=Mock(return_value=None)
  p.localizar_cadastro_nativo=Mock(return_value=None if modo=='sem_cadastro' else 2)
  p.salvar_nativo=Mock(return_value=(4,Box(50,713,45,22),False) if modo=='desabilitado' else None)
  p._alvo_salvar_peticao=('protocolo-a','peticao:1');p.processo_confirmado=True
@@ -93,7 +93,7 @@ for modo,permitido in [('normal',True),('outra_peticao',False),('outro_protocolo
  if permitido:p.atalho.assert_called_once_with('alt','s')
 # Alt+S só conta como salvo se a mesma petição recarregada continuar desmarcada.
 for estado,ok in [(False,True),(True,False),(None,False)]:
- p=object.__new__(m.PeticoesIntegradas);p.linha=Mock(return_value='peticao:1');p.arvore_nativa=True
+ p=object.__new__(m.PeticoesIntegradas);p.integrador=NS();p.linha=Mock(return_value='peticao:1');p.arvore_nativa=True
  p.inicio_lista=Mock();p.atualizar_lista_apos_salvar=Mock();p.log=Mock()
  p.esperar_dados=Mock(return_value=(estado,None,'protocolo-a'))
  def salvar_base(self,protocolo):self._salvou_por_alt_s=True

@@ -300,6 +300,9 @@ class Supervisor:
                         self.motor.evento('fase', 'Aguardando SAJ: recuperação da conexão (até 3 minutos)')
                         raise FalhaEtapa('Conexão do SAJ interrompida; recuperar antes de continuar.')
                     else:
+                        dispensar=getattr(self.motor,'dispensar_janela_recuperacao',None)
+                        if self.recuperando and dispensar and dispensar(janela):
+                            return
                         botao = botao_dispensa(janela, tipo)
                         if botao:
                             self.leitor.dispensar(janela, botao)

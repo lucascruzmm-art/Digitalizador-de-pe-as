@@ -1,6 +1,14 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.90
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.91
 
 **Versão 1.3.83 aprovada pelo usuário e referência estável atual.**
+
+## Recuperação da navegação — 1.3.91
+
+Quando Limpar não for localizado, admite Alt+L somente nos autos confirmados e sem diálogo sobreposto, conferindo depois o campo Processo vazio. Fechar ausente admite Alt+F nas páginas auxiliares conhecidas ou no modal ativo do próprio SAJ; confere o fechamento e pode usar o X apenas desse alvo. Nunca envia Alt+L de limpeza na janela de liberação nem fecha a moldura principal ou outro programa.
+
+As ações pendentes podem ser tentadas até três vezes, com no máximo duas novas consultas do mesmo processo compartilhadas entre as funções. Preserva ações confirmadas e quantidades já salvas. Gravação enviada sem confirmação fica pendente de conferência e não é repetida. Falha apenas ao limpar recebe recuperação de navegação, sem transformar as ações concluídas em erro. Como última estratégia, pode fechar os autos e o Fluxo identificado, reabrir a pesquisa e reconfirmar o processo na próxima consulta. Sem Juntada, mantém Fluxo de Trabalho → Pesquisar → F12.
+
+A recuperação local tem orçamento de dez segundos, com estratégias diferentes; conexão identificada mantém limite próprio de três minutos. Registra etapa, motivo, janela e geometria para diagnosticar o reconhecimento do rodapé. Passaram 52 scripts e testes de cliques/atalhos com controles do Windows em ambiente emulado. Históricos e referência aprovada 1.3.83 preservados; validação no SAJ real pendente.
 
 ## Ausências nos autos e Salvar das petições — 1.3.90
 

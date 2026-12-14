@@ -14,6 +14,13 @@ spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module
 ctypes.windll.comctl32.InitCommonControls();h={};pronto=threading.Event();parar=threading.Event();cliques=[]
 def interface():
  def wnd(hwnd,msg,wp,lp):
+  if msg==0x201:
+   w.SetFocus(hwnd)
+  if msg==0x104 and wp in (ord('L'),ord('F')):
+   cliques.append('Alt+'+chr(wp))
+   if wp==ord('L'):w.SetWindowText(h['campo'],'')
+   else:w.ShowWindow(h['page'],0)
+   return 0
   if msg==0x111 and lp in (h.get('salvar'),h.get('limpar')):
    cliques.append(lp)
    if lp==h.get('salvar'):w.EnableWindow(lp,False)
@@ -36,16 +43,22 @@ try:
  time.sleep(.4);pg.moveTo(900,500)
  x=object.__new__(m.MotorIntegrado);x.autos_hwnd=h['page'];x.tela_atual='autos';x.pg=pg
  x.verificar=x.etapa=Mock();x.log=print;x.aguardar=time.sleep
- x.supervisor=NS(prazo=lambda *args:nullcontext())
+ x.supervisor=NS(prazo=lambda *args:nullcontext(),leitor=NS(ler=Mock(return_value=None)))
+ x.autos_iniciados=True
  assert x.lista_liberadas_ocupa_painel(),'Árvore ampliada confirma ausência sem imagem de Digitalização'
  x.localizar_rotulo_processo=lambda **kw:Box(10,90,40,10)
  x.verificar_campo_limpo_visual=lambda rotulo:w.GetWindowText(h['campo'])==''
  x.limpar_para_proximo();assert w.GetWindowText(h['campo'])=='' and cliques==[h['limpar']]
- p=object.__new__(m.PeticoesIntegradas);p.pid=win32process.GetWindowThreadProcessId(h['root'])[1]
+ p=object.__new__(m.PeticoesIntegradas);p.integrador=NS();p.pid=win32process.GetWindowThreadProcessId(h['root'])[1]
  p.contexto=lambda *args:h['root'];p.verificar=Mock();p.localizar_cadastro_nativo=lambda:h['page']
  p.pg=pg;p.log=print;p.aguardar=time.sleep;p.linha=lambda:'peticao:1';p.protocolo=lambda *args:'protocolo-a';p.estado_sigilo=lambda *args:(False,None)
  p.aguardar_saj_apos_salvar=lambda:time.sleep(.25)
  p.salvar('protocolo-a')
  assert cliques==[h['limpar'],h['salvar']] and not w.IsWindowEnabled(h['salvar'])
- print('PASSOU NATIVO: árvore ampliada sem liberação, Limpar físico esvazia o campo, Salvar físico sem imagem desabilita o botão e confirma a gravação simulada.',flush=True)
+ w.SetWindowText(h['campo'],'1500002-002026')
+ m.navegacao.limpar_autos(x);time.sleep(.2)
+ assert w.GetWindowText(h['campo'])=='' and cliques[-1]=='Alt+L'
+ m.navegacao.fechar_pagina(x,h['page'])
+ assert not w.IsWindowVisible(h['page']) and w.IsWindowVisible(h['root']) and cliques[-1]=='Alt+F'
+ print('PASSOU NATIVO: Alt+L limpa e Alt+F fecha só a página auxiliar; árvore ampliada sem liberação, Limpar físico esvazia o campo, Salvar físico sem imagem desabilita o botão e confirma a gravação simulada.',flush=True)
 finally:parar.set();t.join(5)

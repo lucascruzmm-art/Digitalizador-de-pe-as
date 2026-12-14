@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.90'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.91'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -121,6 +121,7 @@ principal = carregar_modulo('saj_principal_aprovado', ARQUIVO_PRINCIPAL)
 observacao = carregar_modulo('saj_observacao_aprovada', ARQUIVO_OBSERVACAO)
 transicao = carregar_modulo('saj_transicao_aprovada', ARQUIVO_TRANSICAO)
 continuidade = carregar_modulo('saj_continuidade', 'saj_continuidade.py')
+navegacao = carregar_modulo('saj_recuperacao', 'recuperacao_saj.py')
 consulta_fluxo = carregar_modulo('saj_consulta_fluxo', 'consulta_saj.py')
 editor_observacao = carregar_modulo('saj_editor_observacao', 'editor_observacao.py')
 cnj_digitalizacao = carregar_modulo('saj_cnj_digitalizacao', 'cnj_digitalizacao.py')
@@ -606,6 +607,9 @@ class PeticoesIntegradas(peticoes.Motor):
         return super().localizar_em_captura(chave,captura)
 
     def clicar(self, chave, pausa=.5):
+        if chave=='fechar' and self.localizar('fechar',tempo=0,opcional=True) is None:
+            pagina=self.localizar_cadastro_nativo()
+            return navegacao.fechar_pagina(self.integrador,pagina)
         if chave!='salvar':
             return super().clicar(chave,pausa=pausa)
         # Não repete Salvar: só procura o alvo novamente antes de um único clique.
@@ -634,6 +638,7 @@ class PeticoesIntegradas(peticoes.Motor):
                 raise RuntimeError('Outra janela está sobre o cadastro; Alt+S não enviado.')
             self.log('Salvar não localizado após 3 leituras. Enviar Alt+S uma única vez no cadastro conferido.')
             self._salvou_por_alt_s=True
+            self.integrador._acao_gravacao_incerta='peticoes'
             self.atalho('alt','s')
             self.aguardar(pausa)
             return
@@ -643,6 +648,7 @@ class PeticoesIntegradas(peticoes.Motor):
             if not nativo[2] or nativo[1]!=caixa:
                 raise RuntimeError('Salvar mudou antes do clique; nenhuma gravação enviada.')
             self.log('Salvar habilitado identificado pelo Windows no cadastro da petição.')
+        self.integrador._acao_gravacao_incerta='peticoes'
         self.clicar_ponto(caixa.left+caixa.width//2,caixa.top+caixa.height//2)
         self.aguardar(pausa)
 
@@ -665,6 +671,7 @@ class PeticoesIntegradas(peticoes.Motor):
                 if self.linha()!=identidade or atual!=protocolo or estado is not False:
                     raise RuntimeError('Alt+S enviado, mas retirada não confirmada ao recarregar a mesma petição. Não contabilizada.')
                 self.log('Alt+S confirmado: mesma petição recarregada com Sigilo externo desmarcado.')
+            self.integrador._acao_gravacao_incerta=None
             return resultado
         finally:
             self._alvo_salvar_peticao=None
@@ -1097,7 +1104,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
-        self.log('Consulta SAJ 1.3.90 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
+        self.log('Consulta SAJ 1.3.91 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
         if 'peticoes' in self.acoes_integradas:
             validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
@@ -1150,7 +1157,12 @@ class MotorIntegrado(MotorPrincipalAprovado):
         topo = max(int(retangulo.top), int(titulo.top) - 8)
         baixo = min(int(retangulo.bottom), int(titulo.top + titulo.height) + 8)
         regiao = principal.normalizar_regiao((esquerda, topo, int(retangulo.right) - esquerda, baixo - topo), self.pg.size())
-        botao = self.localizar_unico('obs_fechar_digital', regiao=regiao, tempo=5)
+        botao = self.localizar_unico('obs_fechar_digital', regiao=regiao, tempo=1,opcional=True)
+        if botao is None:
+            pagina=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
+            navegacao.fechar_pagina(self,pagina)
+            self.tela_atual='principal'
+            return
         observacao.janela_saj_no_ponto(botao)
         self.verificar()
         self.pg.click(int(botao.left + botao.width // 2), int(botao.top + botao.height // 2))
@@ -1392,6 +1404,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
         self.etapa('liberar com Alt + L')
         self.verificar()
+        self._acao_gravacao_incerta='liberacao'
         self.pg.hotkey('alt', 'l')
 
         self.etapa(
@@ -1403,6 +1416,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         if janela and continuidade.normalizar(janela.titulo) == 'LIBERAR OS DOCUMENTOS NOS AUTOS DIGITAIS':
             raise RuntimeError('A janela de liberação permaneceu aberta após Alt+L. Liberação não confirmada.')
 
+        self._acao_gravacao_incerta=None
         return 'Peças liberadas; gravação automática aguardada'
 
     def tratar_sigilo(self):
@@ -1455,6 +1469,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.etapa('clicar em Remover sigilo no menu do cadeado')
         remover = self.localizar_unico('sigilo_remover',tempo=3)
         self.validar_menu_remocao_decisao(remover)
+        self._acao_gravacao_incerta='sigilo'
         self.pg.click(int(remover.left+remover.width//2),int(remover.top+remover.height//2))
         self.aguardar(1)
         if self.localizar_unico('sigilo_remover',tempo=2,opcional=True):
@@ -1467,6 +1482,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.aguardar(.1)
         self.log('Decisão → cadeado ativo → Remover sigilo: comando executado, menu encerrado e autos disponíveis.')
         self.decisao_pendente = False
+        self._acao_gravacao_incerta=None
         return True
 
     def conferir_azul_decisao(self, caixa):
@@ -2692,7 +2708,10 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.processo_integrado(registro, acoes)
             if self.falhas_acoes:
                 raise RuntimeError('Erro SAJ | Processo pendente | ' + ' | '.join(self.falhas_acoes))
-            return resultado_concluido(acoes, self.resumos_acoes)
+            resultado=resultado_concluido(acoes,self.resumos_acoes)
+            if getattr(self,'ocorrencias_navegacao',None):
+                resultado+=' | '+ ' | '.join(self.ocorrencias_navegacao)
+            return resultado
         except continuidade.FalhaEtapa as exc:
             raise RuntimeError('Erro SAJ | Processo pendente | ' + str(exc)) from None
         finally:
@@ -2708,7 +2727,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.acao_atual = ''
         self.tentadas, self.concluidas, self.resultados_acoes = [], [], []
         self.falhas_acoes = []
-        contexto = {'autos': False, 'digitalizacao': False, 'recuperar': False, 'tem_sigilo': None}
+        self.ocorrencias_navegacao=[]
+        self._acao_gravacao_incerta=None
+        contexto = {'autos': False, 'digitalizacao': False, 'recuperar': False, 'tem_sigilo': None, 'reconsultas': 0}
 
         def preparar(acao):
             if contexto['recuperar']:
@@ -2735,36 +2756,45 @@ class MotorIntegrado(MotorPrincipalAprovado):
         def rodar(acao, funcao):
             if acao not in acoes:
                 return
-            # Etapas concluídas são preservadas; uma falha não repete a ação.
+            repetivel=acao in ('peticoes','sigilo','liberacao','observacao')
             def trabalho():
-                for tentativa in range(1, 4 if acao == 'liberacao' else 2):
-                    try:
-                        preparar(acao)
-                        return funcao()
-                    except principal.ParadaSolicitada:
-                        raise
-                    except (Exception, continuidade.FalhaEtapa) as exc:
-                        if isinstance(exc, getattr(self.pg, 'FailSafeException', principal.ParadaSolicitada)):
-                            raise principal.ParadaSolicitada('Parada de emergência pelo mouse') from exc
-                        if acao != 'liberacao' or tentativa == 3:
-                            raise
-                        self.log('Liberar peças: tentativa ' + str(tentativa) + '/3 não concluída: ' + str(exc) + '. Recuperar e consultar novamente o MESMO processo: ' + str(registro.get('processo','')))
-                        contexto['recuperar'] = True
-            try:
-                self.executar_acao(registro, acoes, acao, trabalho)
-            except principal.ParadaSolicitada:
-                raise
-            except (Exception, continuidade.FalhaEtapa) as exc:
-                if isinstance(exc, getattr(self.pg, 'FailSafeException', principal.ParadaSolicitada)):
-                    raise principal.ParadaSolicitada('Parada de emergência pelo mouse') from exc
-                detalhe = principal.NOMES_ACOES[acao] + ': ' + str(exc)
-                self.falhas_acoes.append(detalhe)
-                self.log('Erro SAJ; ação pendente: ' + detalhe)
-                if hasattr(self, 'supervisor'):
-                    self.supervisor.registrar(None, 'acao_pendente', detalhe)
-                # Não confirmar sucesso nem repetir salvamento de resultado incerto.
-                contexto['recuperar'] = True
-                self.monitorar_pendencias = False
+                preparar(acao)
+                return funcao()
+            for tentativa in range(1,4 if repetivel else 2):
+                try:
+                    # Recuperar ANTES da verificação de entrada da ação: um modal
+                    # entre etapas também precisa ser dispensado, não só dentro dela.
+                    if contexto['recuperar']:
+                        if contexto['reconsultas']>=2:
+                            detalhe=principal.NOMES_ACOES[acao]+': pendente; limite de 3 tentativas do mesmo processo atingido.'
+                            self.falhas_acoes.append(detalhe)
+                            self.log(detalhe)
+                            return
+                        contexto['reconsultas']+=1
+                        self.recuperar_apos_erro()
+                        contexto.update(autos=False,digitalizacao=False,recuperar=False,tem_sigilo=None)
+                    self.executar_acao(registro,acoes,acao,trabalho)
+                    return
+                except principal.ParadaSolicitada:
+                    raise
+                except (Exception,continuidade.FalhaEtapa) as exc:
+                    if isinstance(exc,getattr(self.pg,'FailSafeException',principal.ParadaSolicitada)):
+                        raise principal.ParadaSolicitada('Parada de emergência pelo mouse') from exc
+                    contexto['recuperar']=True
+                    self.monitorar_pendencias=False
+                    if repetivel and tentativa<3 and getattr(self,'_acao_gravacao_incerta',None)!=acao:
+                        self.log(principal.NOMES_ACOES[acao]+': tentativa '+str(tentativa)+'/3 não concluída: '+str(exc)+'. Recuperar e consultar novamente o MESMO processo: '+str(registro.get('processo','')))
+                        if hasattr(self,'supervisor'):
+                            self.supervisor.registrar(None,'retentativa',principal.NOMES_ACOES[acao]+': '+str(exc))
+                        continue
+                    detalhe=principal.NOMES_ACOES[acao]+': '+str(exc)
+                    if getattr(self,'_acao_gravacao_incerta',None)==acao:
+                        detalhe+=' | Gravação enviada sem confirmação; pendente de conferência, sem repetir.'
+                    self.falhas_acoes.append(detalhe)
+                    self.log('Erro SAJ; ação pendente: '+detalhe)
+                    if hasattr(self,'supervisor'):
+                        self.supervisor.registrar(None,'acao_pendente',detalhe)
+                    return
 
         rodar('juntada', lambda: self.juntar_pdf(registro))
         if 'transicao' in acoes and 'juntada' not in acoes and not any(a in acoes for a in ACOES_AUTOS):
@@ -2801,7 +2831,16 @@ class MotorIntegrado(MotorPrincipalAprovado):
         # Limpar só em contexto conhecido; a recuperação da próxima ação/linha
         # cuida das telas que falharam. Observação consulta o próprio processo.
         if not contexto['recuperar'] and (contexto['autos'] or contexto['digitalizacao']):
-            self.limpar_para_proximo()
+            try:
+                self.limpar_para_proximo()
+            except principal.ParadaSolicitada:
+                raise
+            except (Exception,continuidade.FalhaEtapa) as exc:
+                if isinstance(exc,getattr(self.pg,'FailSafeException',principal.ParadaSolicitada)):
+                    raise principal.ParadaSolicitada('Parada de emergência pelo mouse') from exc
+                self.log('Ações confirmadas preservadas; recuperar somente a navegação: '+str(exc))
+                self.recuperar_apos_erro()
+                self.ocorrencias_navegacao.append('Navegação recuperada após falha ao limpar')
             if contexto['digitalizacao'] and 'observacao' in acoes:
                 self.fechar_digitalizacao()
         rodar('observacao', lambda: self.mudar_observacao(registro))
@@ -2833,6 +2872,10 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def preparar_proximo_apos_erro(self):
         """Reutiliza Fechar/Limpar aprovados e exige confirmação da limpeza."""
+        navegacao.reativar_saj(self)
+        janela=self.supervisor.leitor.ler()
+        if janela is not None:
+            self.dispensar_janela_recuperacao(janela)
         dispensar_anterior = getattr(self, '_dispensar_pendencias', False)
         self._dispensar_pendencias = True
         try:
@@ -2884,6 +2927,33 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.peticoes_correntes = None
         self.log('Tela preparada e conferida. Ocorrência preservada; continuar o lote.')
 
+    def dispensar_janela_recuperacao(self,janela):
+        supervisor=self.supervisor
+        anterior=supervisor.ocupado
+        supervisor.ocupado=True
+        try:
+            return navegacao.dispensar_dialogo(self,janela)
+        finally:
+            supervisor.ocupado=anterior
+
+    def reiniciar_consulta_fluxo(self):
+        """Última alternativa de navegação: fechar só autos e reabrir a pesquisa."""
+        pagina=getattr(self,'autos_hwnd',None)
+        if pagina:
+            navegacao.fechar_pagina(self,pagina)
+        fluxo=navegacao.localizar_pagina(self,'Fluxo de Trabalho')
+        if fluxo is not None:
+            navegacao.fechar_pagina(self,fluxo)
+        self.autos_hwnd=None
+        self.autos_rotulo_relativo=None
+        self.autos_iniciados=False
+        self._arvore_abertura_ret=None
+        self.tela_atual='principal'
+        self.garantir_fluxo()
+        self.observador.nova_pesquisa()
+        self.tela_atual='fluxo'
+        self.log('Consulta restabelecida pelo Fluxo de Trabalho. Próxima consulta confirma novamente o número completo.')
+
     def recuperar_ignorando_erros(self):
         return self.recuperar_apos_erro()
 
@@ -2893,15 +2963,21 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.monitorar_pendencias = False
         self._limite_recuperacao = None
         try:
-            # 3 tentativas, cada uma até 10 s: 30 s no total. Só indisponibilidade
-            # de conexão identificada recebe a janela global de até 180 s.
+            # Orçamento local de 10 s, com estratégias diferentes. A conexão
+            # identificada continua tendo seu próprio limite de até 180 s.
             while True:
+                inicio_recuperacao=supervisor.agora()
                 for tentativa in range(1, 4):
+                    inicio_tentativa=supervisor.agora()
                     self.log('Recuperação SAJ: tentativa ' + str(tentativa) + '/3.')
                     try:
-                        with supervisor.prazo('preparar tela após ocorrência', 10):
+                        with supervisor.prazo('preparar tela após ocorrência', min(3 if tentativa<3 else 4,max(.1,10-(supervisor.agora()-inicio_recuperacao)))):
                             self.verificar()
-                            self.preparar_proximo_apos_erro()
+                            if tentativa==3 and getattr(self,'autos_hwnd',None) and getattr(self,'tela_atual','')=='autos':
+                                self.log('Última alternativa: fechar a página auxiliar e restabelecer o Fluxo de Trabalho.')
+                                self.reiniciar_consulta_fluxo()
+                            else:
+                                self.preparar_proximo_apos_erro()
                         supervisor.recuperou()
                         self._exigir_reconferencia = True
                         return
@@ -2911,8 +2987,11 @@ class MotorIntegrado(MotorPrincipalAprovado):
                         if isinstance(exc, getattr(self.pg, 'FailSafeException', principal.ParadaSolicitada)):
                             raise principal.ParadaSolicitada('Parada de emergência pelo mouse') from exc
                         supervisor.registrar(None, 'recuperacao', str(exc))
+                        if tentativa<3 and supervisor.agora()-inicio_tentativa<.2:
+                            try:self.aguardar(.2)
+                            except continuidade.FalhaEtapa:pass
                 if supervisor.conexao_desde is None:
-                    self.pausar_indisponibilidade('Não foi possível confirmar a tela do SAJ após 3 tentativas em até 30 segundos.')
+                    self.pausar_indisponibilidade('Não foi possível restabelecer a consulta do SAJ após 3 estratégias de recuperação em até 10 segundos.')
                 self.evento('fase', 'Aguardando SAJ: recuperação da conexão (até 3 minutos)')
                 # Não executar a próxima linha até o retorno e limpeza confirmados.
                 try:
@@ -2935,8 +3014,10 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 if caixa is None:
                     caixa=self.localizar_limpar_autos_visual()
                 if caixa is None or not self.saj_disponivel(caixa):
-                    raise RuntimeError('Limpar dos autos não foi confirmado no rodapé da página atual.')
-                self.pg.click(int(caixa.left+caixa.width//2),int(caixa.top+caixa.height//2))
+                    navegacao.diagnosticar(self,'Limpar não confirmado no rodapé; tentar Alt+L somente após conferir autos e ausência de diálogo')
+                    navegacao.limpar_autos(self)
+                else:
+                    self.pg.click(int(caixa.left+caixa.width//2),int(caixa.top+caixa.height//2))
                 self.aguardar(.15)
                 limite=time.monotonic()+5
                 while True:
@@ -3505,7 +3586,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.90', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.91', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -4130,7 +4211,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Label(cabecalho,text='Versão 1.3.90',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Label(cabecalho,text='Versão 1.3.91',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)

@@ -155,7 +155,7 @@ class Prazos(Base):
         x.conferir_continuidade()
         x.recuperar_apos_erro.assert_called_once()
 
-    def test_recuperacao_tres_tentativas_ate_30s(self):
+    def test_recuperacao_tres_tentativas_ate_10s(self):
         tentativas=[]
         def recuperar():
             tentativas.append(self.clock.t)
@@ -163,7 +163,7 @@ class Prazos(Base):
         self.motor.preparar_proximo_apos_erro=recuperar
         with self.assertRaises(m.RecuperacaoBloqueada):self.motor.recuperar_apos_erro()
         self.assertEqual(len(tentativas),3)
-        self.assertEqual(self.clock.t,30)
+        self.assertEqual(self.clock.t,10)
         self.assertFalse(self.motor.supervisor.recuperando)
 
     def test_recupera_na_segunda_tentativa_e_exige_reconferencia(self):
@@ -211,18 +211,18 @@ class Acoes(Base):
 
     def test_falha_em_peticao_preserva_decisao_liberacao_e_proximo_processo(self):
         x=self.preparar_pipeline()
-        x.retirar_sigilo_peticoes.side_effect=[RuntimeError('janela de erro'), 'Petição salva']
+        x.retirar_sigilo_peticoes.side_effect=[RuntimeError('janela de erro'), 'Petição salva','Petição salva']
         tarefas=[('1',{'processo':'1','erro':''}),('2',{'processo':'2','erro':''})]
         x.aguardar=lambda t:None
         with patch.object(m.principal,'gravar_historico') as hist,patch.object(m,'validar_calibracao_peticoes'):
             x.executar(tarefas,('peticoes','sigilo','liberacao'),False)
         self.assertEqual(x.tratar_sigilo.call_count,2)
         self.assertEqual(x.liberar_pecas.call_count,2)
-        self.assertEqual(x.retirar_sigilo_peticoes.call_count,2)
+        self.assertEqual(x.retirar_sigilo_peticoes.call_count,3)
         x.conferir_processo_recuperado.assert_called()
-        self.assertTrue(any(t=='linha' and d==('1','Erro SAJ | Processo pendente') for t,d in self.eventos))
+        self.assertTrue(any(t=='linha' and d[0]=='1' and d[1].startswith('Concluído') for t,d in self.eventos))
         self.assertTrue(any(t=='linha' and d[0]=='2' and d[1].startswith('Concluído') for t,d in self.eventos))
-        self.assertTrue(any('janela de erro' in str(call) for call in hist.call_args_list))
+        self.assertTrue(any(t=='log' and 'janela de erro' in str(d) for t,d in self.eventos))
 
     def test_juntada_incerta_nao_e_repetida_e_observacao_continua(self):
         x=self.preparar_pipeline();x.juntar_pdf.side_effect=RuntimeError('salvamento sem confirmação')
