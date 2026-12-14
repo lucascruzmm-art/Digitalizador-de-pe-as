@@ -325,17 +325,32 @@ def criar_aplicativo(base, api):
             self.fechar_aviso_controle()
             janela=self._controle_dialogo=tk.Toplevel(self.root)
             janela.title(titulo);janela.resizable(False,False)
-            quadro=ttk.Frame(janela,padding=20);quadro.pack(fill='both',expand=True)
-            ttk.Label(quadro,text=titulo,font=('Segoe UI',13,'bold')).pack(anchor='w',pady=(0,12))
-            ttk.Label(quadro,text=texto,justify='left',wraplength=560).pack(anchor='w')
-            barra=ttk.Frame(quadro);barra.pack(fill='x',pady=(18,0))
-            for rotulo,comando in botoes:ttk.Button(barra,text=rotulo,command=comando).pack(side='left',padx=(0,8))
+            azul='#123e67'; fundo='#ffffff'; cinza='#536578'
+            janela.configure(bg=fundo)
+            cab=tk.Frame(janela,bg=azul);cab.pack(fill='x')
+            tk.Label(cab,text='SAJ  |  ROBÔ INTEGRADO',bg=azul,fg='#d7e7f5',
+                     font=('Segoe UI',8,'bold')).pack(anchor='w',padx=20,pady=(12,4))
+            tk.Label(cab,text=titulo,bg=azul,fg='white',font=('Segoe UI',14,'bold')).pack(anchor='w',padx=20,pady=(0,13))
+            quadro=tk.Frame(janela,bg=fundo);quadro.pack(fill='both',expand=True,padx=20,pady=(16,12))
+            tk.Label(quadro,text=texto,bg=fundo,fg=cinza,font=('Segoe UI',10),
+                     justify='left',wraplength=420).pack(anchor='w')
+            tk.Frame(janela,bg='#e4eaf0',height=1).pack(fill='x')
+            barra=tk.Frame(janela,bg='#f5f8fb');barra.pack(fill='x')
+            for indice,(rotulo,comando) in enumerate(botoes):
+                primario=indice==0
+                botao=tk.Button(barra,text=rotulo,command=comando,
+                    font=('Segoe UI',9,'bold' if primario else 'normal'),
+                    bg=azul if primario else '#f5f8fb',fg='white' if primario else azul,
+                    activebackground='#205887' if primario else '#e6eef6',
+                    activeforeground='white' if primario else azul,
+                    relief='flat',bd=0,highlightthickness=0,cursor='hand2',padx=13,pady=8)
+                botao.pack(side='left',padx=(16 if indice==0 else 0,8),pady=12)
             janela.protocol('WM_DELETE_WINDOW',self.fechar_aviso_controle)
             janela.update_idletasks()
-            largura,altura=janela.winfo_reqwidth(),janela.winfo_reqheight()
+            largura=max(400,janela.winfo_reqwidth());altura=janela.winfo_reqheight()
+            largura=min(janela.winfo_screenwidth()-32,largura)
+            altura=min(janela.winfo_screenheight()-32,altura)
             x=max(0,(janela.winfo_screenwidth()-largura)//2);y=max(0,(janela.winfo_screenheight()-altura)//2)
-            largura=min(janela.winfo_screenwidth()-40,max(640,largura+40))
-            altura=min(janela.winfo_screenheight()-40,altura+24)
             janela.geometry(f'{largura}x{altura}+{x}+{y}');janela.update_idletasks()
             janela.grab_set();manter_sobreposta(janela)
 

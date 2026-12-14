@@ -20,7 +20,7 @@ def main():
     resultados=[]
     def botao(janela,texto):
         for w in m.visitar_widgets(janela):
-            if isinstance(w,ttk.Button) and str(w.cget('text'))==texto:return w
+            if isinstance(w,(ttk.Button,tk.Button)) and str(w.cget('text'))==texto:return w
         raise AssertionError('Botão não encontrado: '+texto)
     def esperar(root,cond,tempo=8):
         fim=time.monotonic()+tempo

@@ -1,4 +1,8 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.75
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.76
+
+## Avisos compactos — 1.3.76
+
+Padroniza conclusão, lista encerrada, emergência, indisponibilidade do SAJ e escolha de continuação: cabeçalho azul SAJ, corpo branco, texto mais legível e botões hierarquizados. Remove a largura mínima antiga de 640 pixels; o tamanho acompanha o conteúdo, a partir de 400 pixels. Mantém sobreposição, fechamento e comandos existentes. Referência aprovada: 1.3.75.
 
 ## Recuperação visual do editor — 1.3.75
 
