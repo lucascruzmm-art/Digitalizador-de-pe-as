@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.76",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.77",
   "data": "2026-12-14",
-  "revisao": "avisos_compactos_tema_saj",
-  "situacao": "interface_avisos_aguardando_validacao",
+  "revisao": "formulario_liberacao_esperado_e_recuperacao",
+  "situacao": "aguardando_validacao_liberacao",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -891,5 +891,12 @@
   "correcoes_1_3_76": {
     "avisos_compactos_tema_saj": true,
     "comportamentos_e_historicos_preservados": true
+  },
+  "correcoes_1_3_77": {
+    "formulario_liberacao_esperado_nas_fases_corretas": true,
+    "recuperacao_pelo_x_do_formulario": true,
+    "formulario_persistente_nao_e_sucesso": true,
+    "testes_especificos": 10,
+    "validacao_usuario_pendente": true
   }
 }

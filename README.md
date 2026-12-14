@@ -1,4 +1,8 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.76
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.77
+
+## Janela de liberação — 1.3.77
+
+Corrige o monitor que interrompia a janela prevista **Liberar os Documentos nos Autos Digitais**. Reconhece o formulário nas etapas de abertura, Alt+L e espera de gravação. Se continuar aberto após a espera, registra falha; a recuperação pode fechar apenas esse formulário pelo X antes de preparar a próxima consulta. Mantém avisos compactos, históricos e referência aprovada 1.3.75. Validação no SAJ real pendente.
 
 ## Avisos compactos — 1.3.76
 

@@ -46,6 +46,10 @@ class Janela:
 def esperada(janela, fase, recuperando=False):
     titulo, fase = normalizar(janela.titulo), normalizar(fase)
     texto = normalizar(janela.texto)
+    if titulo == 'LIBERAR OS DOCUMENTOS NOS AUTOS DIGITAIS':
+        return (classificar(janela) not in ('tecnica','conexao','sessao') and
+                (recuperando or fase in ('CLICAR NO BOTAO DE LIBERACAO',
+                 'LIBERAR COM ALT + L', 'AGUARDAR 8 SEGUNDOS PARA O SAJ SALVAR AUTOMATICAMENTE')))
     if titulo.startswith(('DIGITALIZACAO DE PECAS', 'VISUALIZACAO DE AUTOS', 'FLUXO DE TRABALHO')) and classificar(janela) not in ('tecnica', 'conexao', 'sessao'):
         return True
     if (not janela.botoes and titulo in ('AGUARDE','CONSULTANDO','PESQUISANDO')
