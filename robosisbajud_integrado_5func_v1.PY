@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.86'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.87'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -419,6 +419,29 @@ def nomes_filhos_sigilosos(linhas, grupo_x, grupo_y, altura_grupo):
     return nomes
 
 
+def campos_cnj_visuais(palavras, esperado):
+    """Confere 13+7 dígitos exatos; separador vertical não integra o CNJ."""
+    if len(esperado)!=20:
+        return []
+    for primeiro in palavras:
+        if (principal.digitos(primeiro['text']) != esperado[:13]
+                or primeiro['left']>=160 or not 20<=primeiro['top']<=140):
+            continue
+        direita=primeiro['left']+primeiro['width']
+        for foro in palavras:
+            if (principal.digitos(foro['text']) != esperado[13:]
+                    or not 0<=foro['left']-direita<=40
+                    or abs(foro['top']+foro['height']/2-primeiro['top']-primeiro['height']/2)>6):
+                continue
+            entre=[p for p in palavras if p is not primeiro and p is not foro
+                   and direita<=p['left']<foro['left']
+                   and abs(p['top']+p['height']/2-primeiro['top']-primeiro['height']/2)<=6]
+            if all(str(p['text']).strip() in ('1','I','l','|','¦')
+                   and p['width']<=max(4,p['height']*.45) for p in entre):
+                return [primeiro,foro]
+    return []
+
+
 def reconhecer_autos_visiveis(linhas, processo, origem=(0, 80)):
     """Prova visual da página e do CNJ; rótulo ajustado à fonte real da máquina."""
     titulos = [l for l in linhas if 'VISUALIZACAO DE AUTOS' in principal.normalizar(l['text']) and l['top'] < 100]
@@ -427,7 +450,8 @@ def reconhecer_autos_visiveis(linhas, processo, origem=(0, 80)):
         return None
     palavras = [p for l in linhas for p in (l.get('words') or [l])]
     esperado = principal.digitos(processo)
-    if not any(esperado in principal.digitos(l['text']) for l in linhas):
+    campos_visuais = campos_cnj_visuais(palavras,esperado)
+    if not campos_visuais and not any(esperado in principal.digitos(l['text']) for l in linhas):
         conferido = False
         for palavra in palavras:
             centro = palavra['top']+palavra['height']/2
@@ -447,6 +471,8 @@ def reconhecer_autos_visiveis(linhas, processo, origem=(0, 80)):
                       if p['left']<400 and 20<=p['top']<=140
                       and re.fullmatch(r'[0-9.\-\s]+',str(p['text']).strip())]
         campos = cnj_digitalizacao.encontrar_campos(candidatos,esperado)
+        if not campos and campos_visuais:
+            campos=[(p['left'],p['top'],p['text'],p) for p in campos_visuais]
         if not campos or campos[0][0]>=160:
             return None
         from pyscreeze import Box
@@ -941,7 +967,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
-        self.log('Consulta SAJ 1.3.86 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
+        self.log('Consulta SAJ 1.3.87 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
         if 'peticoes' in self.acoes_integradas:
             validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
@@ -3141,7 +3167,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.86', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.87', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -3766,7 +3792,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Label(cabecalho,text='Versão 1.3.86',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Label(cabecalho,text='Versão 1.3.87',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)

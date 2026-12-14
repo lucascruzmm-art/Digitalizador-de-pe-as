@@ -1,6 +1,10 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.86
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.87
 
 **Versão 1.3.83 aprovada pelo usuário e referência estável atual.**
+
+## Separador do cabeçalho no OCR — 1.3.87
+
+O diagnóstico identificou OCR lendo a borda entre número e foro como um 1 extra. A conferência pode comparar os dois campos separadamente: 13 e 7 dígitos exatos, alinhados e próximos, com apenas um traço estreito entre eles. Apenso não integra o CNJ. Não altera dígitos nem aceita número/foro divergente. Mantém o contexto de autos e a confirmação do contêiner antes de agir. Históricos, XLSX e referência aprovada 1.3.83 preservados; validação no SAJ real pendente.
 
 ## Cabeçalho sem rótulo legível — 1.3.86
 

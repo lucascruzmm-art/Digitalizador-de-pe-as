@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.86",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.87",
   "data": "2026-12-14",
-  "revisao": "autos_sem_rotulo_ocr_e_sem_painel_liberacao",
-  "situacao": "aguardando_validacao_cabecalho_sem_rotulo",
+  "revisao": "cnj_campos_separados_borda_vertical_ocr",
+  "situacao": "aguardando_validacao_borda_ocr_cnj",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -961,6 +961,13 @@
     "ausencia_liberacao_nao_impede_sigilo": true,
     "diagnostico_leitura_cabecalho": true,
     "scripts_regressao": 47,
+    "validacao_usuario_pendente": true
+  },
+  "correcoes_1_3_87": {
+    "cnj_13_mais_7_exatos_separadamente": true,
+    "borda_estreita_entre_campos_nao_e_digito": true,
+    "scripts_regressao": 48,
+    "reproducao_texto_do_diagnostico": true,
     "validacao_usuario_pendente": true
   }
 }
