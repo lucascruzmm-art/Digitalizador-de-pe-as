@@ -52,11 +52,9 @@ with tempfile.TemporaryDirectory() as d:
   assert info['Data e hora de término']-info['Data e hora de início']==timedelta(seconds=200)
   assert info['Funções SAJ']==m.principal.NOMES_ACOES[acao]
   wb.close()
- caminho=Path(d)/'resultado.csv';r.exportar(caminho,cab,linhas,s,['Liberar peças'])
- with caminho.open(encoding='utf-8-sig',newline='') as arq:linhas_csv=list(csv.DictReader(arq,delimiter=';'))
- assert linhas_csv[0]['Tempo total decorrido']=='00:03:20'
- assert linhas_csv[0]['Tempo líquido de execução']=='00:01:40'
- assert linhas_csv[0]['STATUS']=="'=1+1" and linhas_csv[0]['Processo']==linhas[0][1]
+ caminho=Path(d)/'resultado.csv';destino=r.exportar(caminho,cab,linhas,s,['Liberar peças'])
+ assert destino==caminho.with_suffix('.xlsx') and not caminho.exists()
+ wb=load_workbook(destino);assert 'Resumo da execução' in wb.sheetnames;wb.close()
  # Mais de 24 horas: formato de duração não reinicia no dia seguinte.
  grande=dict(s,total=360001,liquido=360000,media_total=None,media_liquida=None)
  caminho=Path(d)/'longo.xlsx';r.exportar(caminho,cab,linhas,grande)
@@ -71,4 +69,4 @@ with tempfile.TemporaryDirectory() as d:
  with patch.object(m.principal.filedialog,'asksaveasfilename',return_value=str(caminho)),patch.object(m.principal.messagebox,'showinfo'),patch.object(m.principal.messagebox,'showerror') as erro,patch.object(m.time,'monotonic',return_value=9999):
   app.exportar_relatorio();erro.assert_not_called()
  app.consumir_metricas.assert_called_once();wb=load_workbook(caminho);assert 'Resumo da execução' in wb.sheetnames;wb.close()
-print('PASSOU: total inclui pausas, líquido exclui pausa/SAJ/emergência, Continuar acumula, início novo zera, término congela, médias incluem erros, XLSX/CSV reais e exportador de todas as ações SAJ.')
+print('PASSOU: total inclui pausas, líquido exclui pausa/SAJ/emergência, Continuar acumula, início novo zera, término congela, médias incluem erros, somente XLSX real e exportador de todas as ações SAJ.')

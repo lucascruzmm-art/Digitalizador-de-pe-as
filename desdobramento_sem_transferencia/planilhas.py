@@ -44,13 +44,14 @@ def _texto(ws,n,c,v):
 
 
 def modelo_excel(caminho):
+    caminho=Path(caminho).with_suffix('.xlsx')
     wb=Workbook();ws=wb.active;ws.title='Processos';ws.append(['Número do Processo'])
     for i in range(2,502):ws.cell(i,1).number_format='@'
     ws.column_dimensions['A'].width=34;ws.freeze_panes='A2';wb.save(caminho);wb.close()
 
 
 def exportar_excel(caminho,registros):
-    caminho=Path(caminho);wb=Workbook();ws=wb.active;ws.title='Resultado'
+    caminho=Path(caminho).with_suffix('.xlsx');wb=Workbook();ws=wb.active;ws.title='Resultado'
     ws.append(['Número do Processo','Observação','Resultado'])
     detalhe=wb.create_sheet('Ordens');detalhe.append(['Processo','Sequência','Protocolo','Situação','Bloqueado','Dívida','Classificação','Estado','Detalhes','PDF da ordem','Data protocolamento','Data inicial consulta','Data final consulta'])
     try:from .apresentacao import cor_classificacao,categoria

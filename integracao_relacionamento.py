@@ -530,6 +530,7 @@ def criar_aplicativo(base, api):
             if self.executando or not self.rel_dados:return
             caminho=dialogs.asksaveasfilename(parent=self.root,defaultextension='.xlsx',initialfile='resultado_relacionamento.xlsx',filetypes=[('Excel','*.xlsx')])
             if caminho:
+                caminho=str(Path(caminho).with_suffix('.xlsx'))
                 try:
                     if Path(caminho).resolve()==Path(self.planilha.get()).resolve():raise ValueError('Escolha outro arquivo para preservar a entrada.')
                     self.rel_backend()[1].exportar_excel(caminho,self.rel_dados)
@@ -538,8 +539,9 @@ def criar_aplicativo(base, api):
 
         def rel_modelo(self):
             if self.executando:return
-            caminho=dialogs.asksaveasfilename(parent=self.root,defaultextension='.xlsx',initialfile='modelo_relacionamento.xlsx')
+            caminho=dialogs.asksaveasfilename(parent=self.root,defaultextension='.xlsx',initialfile='modelo_relacionamento.xlsx',filetypes=[('Excel','*.xlsx')])
             if caminho:
+                caminho=str(Path(caminho).with_suffix('.xlsx'))
                 try:
                     if self.planilha.get() and Path(caminho).resolve()==Path(self.planilha.get()).resolve():raise ValueError('Escolha outro arquivo para preservar a entrada.')
                     self.rel_backend()[1].modelo_excel(caminho)

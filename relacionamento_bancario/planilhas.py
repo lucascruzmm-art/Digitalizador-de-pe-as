@@ -149,6 +149,7 @@ def _texto(ws,linha,coluna,valor):
     return c
 
 def modelo_excel(caminho):
+    caminho=Path(caminho).with_suffix('.xlsx')
     wb=Workbook();ws=wb.active;ws.title='Consulta'
     ws.append(['Número do Processo','Documento'])
     for n in range(2,502):
@@ -157,7 +158,7 @@ def modelo_excel(caminho):
     wb.save(caminho);wb.close()
 
 def exportar_excel(caminho,registros):
-    caminho=Path(caminho);wb=Workbook();ws=wb.active;ws.title='Resultado'
+    caminho=Path(caminho).with_suffix('.xlsx');wb=Workbook();ws=wb.active;ws.title='Resultado'
     ws.append(['Número do Processo','Documento','Resultado'])
     detalhe=wb.create_sheet('Detalhes');detalhe.append(['Linha de origem','Número do Processo','Documento','Resultado','Relacionamentos','Detalhe / PDF','Data e hora'])
     for n,r in enumerate(registros,2):

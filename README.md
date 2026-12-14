@@ -1,6 +1,12 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.92
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.93
 
 **Versão 1.3.91 aprovada pelo usuário e referência estável atual.**
+
+## Relatórios somente XLSX — 1.3.93
+
+Todos os relatórios e opções de exportação passam a usar apenas Excel XLSX. Retira CSV do diálogo SAJ e elimina sua geração pelo exportador comum. Os relatórios das outras rotinas já eram XLSX; agora suas exportações e modelos também corrigem automaticamente uma extensão diferente digitada manualmente. A normalização ocorre antes das verificações que protegem a planilha de entrada.
+
+Mantém a aba Resumo da execução com horários, tempos total e líquido e médias. Preserva leitura de entradas/históricos antigos CSV e os registros internos de controle. Não converte nem apaga arquivos existentes. Passaram 54 scripts de regressão e o teste dos cinco relatórios automáticos do relacionamento, todos XLSX. Referência aprovada 1.3.91; validação desta revisão pelo usuário pendente.
 
 ## Tempos nos relatórios de todas as funções SAJ — 1.3.92
 

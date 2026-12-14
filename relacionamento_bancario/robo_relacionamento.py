@@ -112,6 +112,7 @@ class Aplicativo(tk.Tk):
     def modelo(self):
         caminho=filedialog.asksaveasfilename(parent=self,defaultextension='.xlsx',initialfile='modelo_relacionamento.xlsx',filetypes=[('Excel','*.xlsx')])
         if caminho:
+            caminho=str(Path(caminho).with_suffix('.xlsx'))
             try:modelo_excel(caminho);self.estado.set('Modelo salvo. Preencha Processo e Documento como Texto.')
             except Exception as exc:messagebox.showerror('Modelo',str(exc),parent=self)
 
@@ -234,6 +235,7 @@ class Aplicativo(tk.Tk):
         if not self.registros:return
         caminho=filedialog.asksaveasfilename(parent=self,defaultextension='.xlsx',initialfile='resultado_relacionamento.xlsx',filetypes=[('Excel','*.xlsx')])
         if caminho:
+            caminho=str(Path(caminho).with_suffix('.xlsx'))
             if self.excel.get() and Path(caminho).resolve()==Path(self.excel.get()).resolve():
                 messagebox.showerror('Exportação','Escolha outro nome para preservar a planilha de entrada.',parent=self);return
             try:exportar_excel(caminho,self.registros);self.estado.set('Excel exportado.')

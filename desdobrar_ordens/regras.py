@@ -1,5 +1,6 @@
 """Regras da versão separada. Não importa nem altera o robô integrado."""
 import re
+from pathlib import Path
 from decimal import Decimal
 
 CNJ = re.compile(r'(?<!\d)(\d{7})\s*-\s*(\d{2})\s*\.\s*(\d{4})\s*\.\s*(\d)\s*\.\s*(\d{2})\s*\.\s*(\d{4})(?!\d)')
@@ -58,6 +59,7 @@ def carregar_excel(caminho):
     finally: wb.close()
 
 def exportar_excel(caminho,linhas):
+    caminho=Path(caminho).with_suffix('.xlsx')
     from openpyxl import Workbook
     wb=Workbook(); ws=wb.active; ws.title='Processos'
     ws.append(['Processo','Status','Código','Resultado','Valor bloqueado','Valor da dívida','PDF'])

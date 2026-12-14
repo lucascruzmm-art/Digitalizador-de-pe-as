@@ -80,6 +80,7 @@ class Aplicativo(tk.Tk):
         if not self.dados: return
         caminho=filedialog.asksaveasfilename(parent=self,defaultextension='.xlsx',initialfile='resultado_desdobrar.xlsx',filetypes=[('Excel','*.xlsx')])
         if caminho:
+            caminho=str(Path(caminho).with_suffix('.xlsx'))
             try: exportar_excel(caminho,list(self.dados.values()))
             except Exception as exc: messagebox.showerror('Exportação',str(exc),parent=self)
 

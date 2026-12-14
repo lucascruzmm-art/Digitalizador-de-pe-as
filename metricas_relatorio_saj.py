@@ -84,20 +84,7 @@ def campos_resumo(resumo,acoes=()):
 
 def exportar(caminho,cabecalhos,linhas,resumo,acoes=()):
     campos=campos_resumo(resumo,acoes)
-    def texto(valor):
-        if valor is None:return '—'
-        if isinstance(valor,datetime):return valor.strftime('%d/%m/%Y %H:%M:%S')
-        if isinstance(valor,timedelta):return duracao(valor.total_seconds())
-        return str(valor)
-    if Path(caminho).suffix.lower()=='.csv':
-        import csv
-        def seguro(valor):
-            s=texto(valor)
-            return "'"+s if s.lstrip().startswith(('=','+','-','@')) else s
-        with open(caminho,'w',encoding='utf-8-sig',newline='') as arq:
-            w=csv.writer(arq,delimiter=';');w.writerow(list(cabecalhos)+[nome for nome,_ in campos])
-            for linha in linhas:w.writerow([seguro(v) for v in list(linha)+[valor for _,valor in campos]])
-        return
+    caminho=Path(caminho).with_suffix('.xlsx')
     from openpyxl import Workbook
     from openpyxl.styles import Font,PatternFill,Alignment
     livro=Workbook();folha=livro.active;folha.title='Resultados'
@@ -118,3 +105,4 @@ def exportar(caminho,cabecalhos,linhas,resumo,acoes=()):
     for c in resumo_folha[1]:c.font=Font(bold=True,color='FFFFFF');c.fill=PatternFill('solid',fgColor='005A9E')
     resumo_folha.column_dimensions['A'].width=43;resumo_folha.column_dimensions['B'].width=105
     resumo_folha.freeze_panes='A2';livro.save(caminho);livro.close()
+    return caminho

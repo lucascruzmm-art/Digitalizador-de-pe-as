@@ -587,6 +587,7 @@ def criar_aplicativo(base, api):
             if self.executando or not self.des_dados:return
             caminho=dialogs.asksaveasfilename(parent=self.root,defaultextension='.xlsx',initialfile='resultado_desdobramento.xlsx',filetypes=[('Excel','*.xlsx')])
             if caminho:
+                caminho=str(Path(caminho).with_suffix('.xlsx'))
                 try:
                     if any(v and Path(caminho).resolve()==Path(v).resolve() for v in (self.planilha.get(),self.des_arquivo_conferido)):raise ValueError('Escolha outro arquivo para preservar a entrada.')
                     self.des_backend()[1].exportar_excel(caminho,self.des_dados)
@@ -595,8 +596,9 @@ def criar_aplicativo(base, api):
 
         def des_modelo(self):
             if self.executando:return
-            caminho=dialogs.asksaveasfilename(parent=self.root,defaultextension='.xlsx',initialfile='modelo_desdobramento.xlsx')
+            caminho=dialogs.asksaveasfilename(parent=self.root,defaultextension='.xlsx',initialfile='modelo_desdobramento.xlsx',filetypes=[('Excel','*.xlsx')])
             if caminho:
+                caminho=str(Path(caminho).with_suffix('.xlsx'))
                 try:
                     if any(v and Path(caminho).resolve()==Path(v).resolve() for v in (self.planilha.get(),self.des_arquivo_conferido)):raise ValueError('Escolha outro arquivo para preservar a entrada.')
                     self.des_backend()[1].modelo_excel(caminho)

@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.92",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.93",
   "data": "2026-12-14",
-  "revisao": "relatorios_saj_tempos_total_liquido_e_medias",
-  "situacao": "aguardando_validacao_relatorios_tempos",
+  "revisao": "relatorios_somente_xlsx",
+  "situacao": "aguardando_validacao_exportacao_xlsx",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -93,7 +93,7 @@
     "reinicio": "Iniciar lote abre execução nova",
     "exportacao_parcial": "término em aberto e referência do relatório para total",
     "xlsx": "aba Resumo da execução",
-    "csv": "campos de resumo adicionais em cada linha"
+    "csv": "Exportação removida; relatórios apenas XLSX."
   },
   "imagens_cadeado_oculto_incluidas": {
     "origem": "Capturas originais calibradas e enviadas pelo usuário",
@@ -1037,6 +1037,16 @@
     "scripts_regressao": 53,
     "teste_interface_windows": true,
     "historicos_preservados": true,
+    "validacao_usuario_pendente": true
+  },
+  "correcoes_1_3_93": {
+    "relatorios_somente_xlsx": true,
+    "opcao_csv_removida_exportacao_saj": true,
+    "extensao_manual_normalizada_para_xlsx_todas_rotinas": true,
+    "protecao_entrada_apos_normalizacao": true,
+    "historicos_anteriores_legiveis": true,
+    "scripts_regressao": 54,
+    "teste_relatorios_relacionamento": true,
     "validacao_usuario_pendente": true
   }
 }
