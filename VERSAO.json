@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.74",
-  "data": "2026-12-13",
-  "revisao": "editor_observacao_conferido_com_reabertura_limitada",
-  "situacao": "1_3_74_aguardando_validacao_editor_observacao",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.75",
+  "data": "2026-12-14",
+  "revisao": "fechar_editor_visual_sem_identificacao_nativa",
+  "situacao": "aguardando_validacao_1_3_75",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -879,5 +879,12 @@
     "validacao_usuario_pendente": true,
     "scripts_regressao_saj": 38,
     "windows_monitor_ativo_com_reabertura_e_recuperacao_integrada": true
+  },
+  "correcoes_1_3_75": {
+    "fechar_visual_sem_hwnd_proprio": true,
+    "tres_tentativas_no_mesmo_processo": true,
+    "ocorrencia_e_proximo_apos_falha": true,
+    "historicos_preservados": true,
+    "validacao_usuario_pendente": true
   }
 }

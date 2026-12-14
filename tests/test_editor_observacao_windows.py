@@ -30,7 +30,7 @@ def helper(saida):
   refs[tipo]=h;refs['tipos'][h]=tipo
   if tipo=='editor':
    estado['edicoes']+=1;estado['aberturas']+=1;estado['alterado']=False
-   refs['campo']=w.CreateWindowEx(k.WS_EX_CLIENTEDGE,'EDIT',estado['texto'],k.WS_CHILD|k.WS_VISIBLE|k.WS_VSCROLL|k.ES_MULTILINE|k.ES_AUTOVSCROLL,200,100,380,180,h,0,inst,None)
+   refs['campo']=w.CreateWindowEx(k.WS_EX_CLIENTEDGE,'EDIT',estado['texto'],k.WS_CHILD|k.WS_VISIBLE|k.WS_VSCROLL|k.ES_MULTILINE|k.ES_AUTOVSCROLL,20,60,560,220,h,0,inst,None)
    refs['antigo']=w.SetWindowLong(refs['campo'],k.GWL_WNDPROC,campo_proc)
   w.EnableWindow(refs['raiz'],False);w.SetForegroundWindow(h);w.InvalidateRect(h,None,False);w.UpdateWindow(h)
   if tipo=='editor':w.SetFocus(refs['campo'])
@@ -61,7 +61,7 @@ def helper(saida):
     estado['passos'].append('confirmar');estado['texto']='';registrar();fechar(h)
    elif tipo=='editor':
     if atingiu(tipo,'obs_salvar',x,y):
-     assert estado['alterado'],'Salvar não habilitado pelo EN_CHANGE'
+     assert estado['alterado'],'Salvar não habilitado'
      estado['texto']=w.GetWindowText(refs['campo']);estado['salvo']=estado['texto'];estado['passos'].append('salvar');registrar()
     elif atingiu(tipo,'obs_fechar',x,y):estado['passos'].append('fechar');registrar();fechar(h)
    return 0
@@ -115,6 +115,8 @@ def main():
    novo='Observação atualizada com ação e conferência.\nSegunda linha preservada.'
    # O campo é deslocado: o antigo ponto calculado pelo título fica fora dele.
    x.nova_pesquisa=Mock()
+   # Reproduz editor visível sem identificação nativa, como no log real.
+   x.leitor_editor.editor=lambda:None
    pg.moveTo(900,120)
    for rodada in range(1,6):
     antes=json.loads(Path(saida+'.estado').read_text())
@@ -142,10 +144,10 @@ def main():
     esperado=['limpar','confirmar','editar','fechar','editar','salvar','fechar'] if rodada in (2,4) else ['limpar','confirmar','editar','salvar','fechar']
     assert estado['passos'][-len(esperado):]==esperado,estado
    assert x.nova_pesquisa.call_count==5
-   assert any('preenchimento direto' in str(ev) for ev in eventos),eventos
+   assert any('fechar e reabrir' in str(ev) for ev in eventos),eventos
    assert any('Editor fechado pelo botão Fechar' in str(ev) for ev in eventos),eventos
    assert not motor.supervisor.catalogados,eventos
-   print('PASSOU: 5 edições, campo deslocado já focado, falha de colagem com Fechar→Editar no mesmo processo e escrita Unicode direta com EN_CHANGE, 3 tentativas limitadas sem Salvar na falha persistente, recuperação integrada sem Esc/pausa e próxima edição concluída.')
+   print('PASSOU: editor sem identificação nativa; Fechar visual, reabrir Editar no mesmo processo, limite de três tentativas, recuperação integrada e próxima edição concluída.')
   finally:filho.terminate();filho.wait(timeout=10)
 
 if __name__=='__main__':

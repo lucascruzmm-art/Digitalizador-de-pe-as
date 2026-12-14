@@ -104,6 +104,16 @@ class Preenchimento(unittest.TestCase):
 
 
 class Recuperacao(unittest.TestCase):
+    def test_sem_identificacao_nativa_usa_fechar_visual_e_confere_fechamento(self):
+        x=Motor();x.leitor_editor.editor.return_value=None
+        caixa=types.SimpleNamespace(left=100,top=100,width=70,height=23)
+        x.localizar=Mock(return_value=caixa);x.pg.size.return_value=(1600,1000)
+        x.api_consulta=types.SimpleNamespace(janela_saj_no_ponto=Mock(return_value=types.SimpleNamespace(handle=42)),normalizar_regiao=lambda a,t:a)
+        x.aguardar_sumir=Mock()
+        self.assertTrue(x.fechar_editor_apos_erro())
+        x.pg.click.assert_called_once()
+        x.aguardar_sumir.assert_called_once_with('obs_titulo',tempo=3)
+
     def test_editor_esperado_na_recuperacao_so_no_contexto_observacao(self):
         for fase in ('preencher e conferir o campo de observação','fechar observação pendente para continuar o lote'):
             self.assertTrue(c.esperada(c.Janela(20,42,'Observação'),fase,recuperando=True))

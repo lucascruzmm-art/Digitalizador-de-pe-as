@@ -253,7 +253,7 @@ class EditorConferido:
         leitor = self.leitor_editor
         janela = leitor.editor()
         if not janela:
-            return False
+            return self.fechar_editor_visual()
         from pywinauto import Desktop
         wrapper = Desktop(backend='win32').window(handle=janela).wrapper_object()
         self.etapa('fechar observação pendente para continuar o lote')
@@ -273,6 +273,29 @@ class EditorConferido:
                 raise RuntimeError('A janela Observação não fechou pelo botão Fechar.')
             self.aguardar(.1)
         self.log('Editor fechado pelo botão Fechar.')
+        return True
+
+    def fechar_editor_visual(self):
+        """Editor desenhado/MDI: Fechar funciona sem um HWND próprio do formulário."""
+        titulo = self.localizar('obs_titulo', tempo=.5, opcional=True)
+        if titulo is None:
+            return False
+        janela = self.api_consulta.janela_saj_no_ponto(titulo)
+        self.etapa('fechar observação pendente para continuar o lote')
+        # Barra do título e Fechar devem pertencer à mesma janela ativa SAJ.
+        # A busca fica limitada à vizinhança do editor, não à tela inteira.
+        area = self.api_consulta.normalizar_regiao(
+            (max(0,titulo.left-35), max(0,titulo.top-15), 700, 550), self.pg.size())
+        botao = self.localizar('obs_fechar', regiao=area, tempo=2)
+        self.verificar()
+        atual = self.api_consulta.janela_saj_no_ponto(botao)
+        if int(atual.handle) != int(janela.handle):
+            raise RuntimeError('A janela mudou antes de Fechar a observação.')
+        confirmado = self.localizar('obs_titulo', regiao=area, tempo=.5)
+        self.api_consulta.janela_saj_no_ponto(confirmado)
+        self.pg.click(int(botao.left+botao.width//2), int(botao.top+botao.height//2))
+        self.aguardar_sumir('obs_titulo', tempo=3)
+        self.log('Editor fechado pelo botão Fechar visual; identificação nativa dispensada.')
         return True
 
     def recuperar(self):

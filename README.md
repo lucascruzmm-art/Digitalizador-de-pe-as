@@ -1,4 +1,8 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.74
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.75
+
+## Recuperação visual do editor — 1.3.75
+
+Corrige a ocorrência "Editor da observação não identificado para uma nova tentativa". Quando o editor não expõe uma janela nativa própria, usa o título e o botão Fechar pelas referências visuais, conferindo o vínculo com o SAJ ativo. Fecha e reabre Editar no mesmo processo, até três tentativas; se não conferir, registra a falha e fecha o editor antes de preparar o próximo processo. Não depende de Esc. Mantém os históricos e demais regras. Extraia a pasta completa e abra iniciar.bat. Validação no SAJ real pendente.
 
 ## Editor de observação e nova tentativa — 1.3.74
 
