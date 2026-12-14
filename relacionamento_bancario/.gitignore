@@ -1,6 +1,0 @@
-__pycache__/
-*.pyc
-.venv/
-saidas/
-*.tmp
-*.tmp.xlsx
