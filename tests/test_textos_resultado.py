@@ -44,7 +44,7 @@ for acao,texto in [('juntada','1 documento juntado'),('transicao','1 Pendência 
  assert motor(reg,(acao,),salvas=1)[1]=='Concluído: '+texto
 assert motor(reg,('transicao',),{'transicao':'Transição de fila de trabalho encerrada — 3 pendência(s)'})[1]=='Concluído: 3 Pendências de Transição de Fila fechadas'
 assert motor(reg,('peticoes',),salvas=12)[1]=='Concluído: 12 petições com sigilo removido'
-for acao,detalhe,esperado in [('transicao','sem janela de Pendências e Prazos','sem pendência de Transição de Fila'),('transicao','sem pendência de alteração de fila','sem pendência de Transição de Fila'),('peticoes','Sem peças sigilosas; Cadastro dispensado','sem petições sigilosas'),('sigilo','sem decisão sigilosa','sem decisão sigilosa'),('liberacao','sem peças ag. liberação','sem peças aguardando liberação')]:
+for acao,detalhe,esperado in [('transicao','sem janela de Pendências e Prazos','Não havia pendência de transição de fila'),('transicao','sem pendência de alteração de fila','Não havia pendência de transição de fila'),('peticoes','Sem peças sigilosas; Cadastro dispensado','sem petições sigilosas'),('sigilo','sem decisão sigilosa','sem decisão sigilosa'),('liberacao','sem peças ag. liberação','sem peças aguardando liberação')]:
  assert motor(reg,(acao,),{acao:detalhe},salvas=0)[1]=='Concluído: '+esperado
 assert motor(reg,('peticoes',),salvas=0)[1]=='Concluído: sem petições sigilosas'
 r=motor(reg,('peticoes',),salvas=0,desconhecidas=3)[1]

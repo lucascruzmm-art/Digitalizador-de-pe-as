@@ -1,6 +1,10 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.80
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.81
 
 **Versão 1.3.79 aprovada pelo usuário e referência estável atual.**
+
+## Ausência de pendência — 1.3.81
+
+A ausência confirmada é um resultado normal: **Não havia pendência de transição de fila**. No modo isolado, após a breve abertura existente, verifica a página acessível e a ausência da janela sem aguardar a confirmação do número nos autos por 20 segundos. Prepara Nova pesquisa pelo Fluxo e segue. Não há espera adicional de cinco segundos. Página não carregada ou obstruída mantém tratamento de falha. Referência aprovada 1.3.79 preservada; validação no SAJ real pendente.
 
 ## Encerrar pendência isoladamente — 1.3.80
 

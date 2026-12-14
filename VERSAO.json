@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.80",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.81",
   "data": "2026-12-14",
-  "revisao": "conclusao_transicao_sem_exigir_autos",
-  "situacao": "aguardando_validacao_transicao_isolada",
+  "revisao": "ausencia_transicao_constatacao_sem_erro",
+  "situacao": "aguardando_validacao_ausencia_transicao",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -918,6 +918,13 @@
     "transicao_isolada_concluida_nao_exige_cabecalho_autos": true,
     "proxima_consulta_por_fluxo_sem_limpar_autos": true,
     "moldura_principal_conhecida_nao_e_modal": true,
+    "validacao_usuario_pendente": true
+  },
+  "correcoes_1_3_81": {
+    "ausencia_transicao_resultado_normal": true,
+    "anotacao": "Não havia pendência de transição de fila",
+    "sem_espera_extra_cinco_segundos": true,
+    "nao_confunde_falha_de_carga_com_ausencia": true,
     "validacao_usuario_pendente": true
   }
 }
