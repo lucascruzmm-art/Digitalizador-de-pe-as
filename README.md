@@ -1,6 +1,10 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.82
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.83
 
 **Versão 1.3.79 aprovada pelo usuário e referência estável atual.**
+
+## Juntada: importação e reconferência — 1.3.83
+
+Aguarda até três segundos por spForm vazio e sem botões somente durante importar o PDF correspondente, sem enviar teclas ao formulário transitório. Persistência ou Aviso genérico continuam gerando ocorrência. Após recuperação, confere o CNJ inteiro ou dividido em campos vizinhos (até quatro segmentos), e usa OCR local restrito ao cabeçalho quando a leitura nativa não confirmar. Exige o número completo exato; não importa no processo divergente. Não repete juntadas sem confirmação de salvamento. Referência aprovada 1.3.79 e históricos preservados; validação no SAJ real pendente.
 
 ## Ausência sem depender dos autos — 1.3.82
 

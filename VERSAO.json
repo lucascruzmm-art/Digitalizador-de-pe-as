@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.82",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.83",
   "data": "2026-12-14",
-  "revisao": "ausencia_transicao_independente_reconhecimento_autos",
-  "situacao": "aguardando_validacao_ausencia_sem_autos",
+  "revisao": "juntada_spform_breve_e_reconferencia_cnj",
+  "situacao": "aguardando_validacao_importacao_e_cnj",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -931,6 +931,13 @@
     "ausencia_independe_janela_campo_numero_autos": true,
     "contexto_saj_conferido": true,
     "sem_espera_adicional": true,
+    "validacao_usuario_pendente": true
+  },
+  "correcoes_1_3_83": {
+    "spform_importacao_espera_maxima_segundos": 3,
+    "cnj_inteiro_ou_segmentado_exato": true,
+    "ocr_local_cabecalho_como_recurso_alternativo": true,
+    "juntada_incerta_nao_repetida": true,
     "validacao_usuario_pendente": true
   }
 }

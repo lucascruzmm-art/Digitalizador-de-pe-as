@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.82'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.83'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -123,6 +123,7 @@ transicao = carregar_modulo('saj_transicao_aprovada', ARQUIVO_TRANSICAO)
 continuidade = carregar_modulo('saj_continuidade', 'saj_continuidade.py')
 consulta_fluxo = carregar_modulo('saj_consulta_fluxo', 'consulta_saj.py')
 editor_observacao = carregar_modulo('saj_editor_observacao', 'editor_observacao.py')
+cnj_digitalizacao = carregar_modulo('saj_cnj_digitalizacao', 'cnj_digitalizacao.py')
 peticoes = carregar_modulo('saj_peticoes_aprovadas', 'peticoes_sigilosas/robo_retira_sigilo_peticao_v1.py')
 peticoes.Parada = principal.ParadaSolicitada
 MotorPrincipalAprovado = principal.Motor
@@ -763,9 +764,18 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     continue
                 r = controle.rectangle()
                 if abs(r.top - rotulo.top) < 100 and abs(r.left - rotulo.left) < 400:
-                    campos.append(principal.digitos(controle.window_text()))
-            if numero not in campos and not (numero[:13] in campos and numero[13:] in campos):
-                raise RuntimeError('O número do processo não foi reconfirmado na Digitalização após a recuperação.')
+                    campos.append((r.left, r.top, controle.window_text()))
+            if not cnj_digitalizacao.confere_campos(campos, numero):
+                regiao = observacao.normalizar_regiao((max(0,rotulo.left-4),max(0,rotulo.top),640,85),self.pg.size())
+                self.verificar()
+                linhas = ler_arvore_com_ocr_windows(self.pg.screenshot(region=regiao),self.verificar,tempo=6)
+                atual = observacao.janela_saj_no_ponto(rotulo)
+                if int(atual.handle) != int(janela.handle):
+                    raise RuntimeError('A janela mudou durante a reconferência do processo na Digitalização.')
+                palavras = [p for linha in linhas for p in (linha.get('words') or [linha])]
+                campos_ocr = [(p['left'],p['top'],p['text']) for p in palavras]
+                if not cnj_digitalizacao.confere_campos(campos_ocr, numero):
+                    raise RuntimeError('O número do processo não foi reconfirmado na Digitalização após a recuperação.')
         self._exigir_reconferencia = False
         self.log('Processo reconfirmado após recuperação: ' + registro['processo'])
 
@@ -919,7 +929,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
-        self.log('Consulta SAJ 1.3.82 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
+        self.log('Consulta SAJ 1.3.83 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
         if 'peticoes' in self.acoes_integradas:
             validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
@@ -3072,7 +3082,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.82', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.83', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -3697,7 +3707,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Label(cabecalho,text='Versão 1.3.82',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Label(cabecalho,text='Versão 1.3.83',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)

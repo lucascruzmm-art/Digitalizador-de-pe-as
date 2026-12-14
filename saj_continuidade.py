@@ -216,6 +216,7 @@ class Supervisor:
         self.catalogados = set()
         self.conexao_desde = None
         self.recuperando = False
+        self.spform_importacao_desde = None
         self.fase_observada = None
         self.inicio_fase = self.agora()
 
@@ -273,6 +274,17 @@ class Supervisor:
                 except Exception as exc:
                     self.registrar(None, 'leitura', str(exc))
                     janela = None
+                transitorio = (janela and normalizar(janela.titulo) == 'SPFORM'
+                    and not janela.texto.strip() and not janela.botoes
+                    and normalizar(getattr(self.motor,'fase','')) == 'IMPORTAR O PDF CORRESPONDENTE'
+                    and not self.recuperando)
+                if transitorio:
+                    if self.spform_importacao_desde is None:
+                        self.spform_importacao_desde = agora
+                    if agora-self.spform_importacao_desde < 3:
+                        janela = None  # Só aguardar a construção; não enviar teclas.
+                else:
+                    self.spform_importacao_desde = None
                 if janela and janela.pertence_saj and janela.modal and not esperada(
                         janela, getattr(self.motor, 'fase', ''), self.recuperando):
                     tipo = classificar(janela)
