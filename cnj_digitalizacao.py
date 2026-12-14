@@ -2,21 +2,25 @@
 import re
 
 
-def confere_campos(campos, numero):
+def encontrar_campos(campos, numero):
     esperado = re.sub(r'\D', '', str(numero))
     if len(esperado) != 20:
-        return False
+        return []
     for campo in campos:
         linha = sorted((c for c in campos if abs(c[1]-campo[1]) <= 8), key=lambda c:c[0])
         for inicio in range(len(linha)):
             juntos = ''
-            for outro in linha[inicio:inicio+4]:
+            for fim,outro in enumerate(linha[inicio:inicio+4],inicio+1):
                 valor = re.sub(r'\D', '', str(outro[2]))
                 if not valor:
                     break
                 juntos += valor
                 if juntos == esperado:
-                    return True
+                    return linha[inicio:fim]
                 if not esperado.startswith(juntos):
                     break
-    return False
+    return []
+
+
+def confere_campos(campos, numero):
+    return bool(encontrar_campos(campos, numero))

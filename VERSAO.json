@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.84",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.85",
   "data": "2026-12-14",
-  "revisao": "relacionamento_relatorios_xlsx_sem_modelo",
-  "situacao": "aguardando_validacao_relatorios_xlsx",
+  "revisao": "selecionar_antes_f12_leitura_cnj_entre_processos",
+  "situacao": "aguardando_validacao_abertura_autos",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -946,6 +946,14 @@
     "modelo_removido_integrado_compacto_e_avulso": true,
     "historicos_csv_anteriores_compativeis": true,
     "zeros_preservados_como_texto": true,
+    "validacao_usuario_pendente": true
+  },
+  "correcoes_1_3_85": {
+    "selecao_conferida_antes_f12": true,
+    "ler_edit_entre_processos_pelo_controle": true,
+    "cabecalho_cnj_segmentado_exato": true,
+    "scripts_regressao": 46,
+    "windows_controles_em_outro_processo": true,
     "validacao_usuario_pendente": true
   }
 }

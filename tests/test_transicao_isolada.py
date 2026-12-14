@@ -13,7 +13,7 @@ for acoes,concluidas,vistas in [(('transicao','liberacao'),['transicao'],1),(('t
 # Executa o caminho real de F12, encerramento detectado já na primeira verificação.
 x.acoes_integradas=('transicao',);x.concluidas=[];x.pendencias_vistas=0
 x.garantir_fluxo=Mock();x.etapa=Mock();x.tecla=Mock();x.log=Mock();x.aguardar=Mock()
-x.observador=NS(consultar_processo=Mock(),verificar_foco_consulta=Mock())
+x.observador=NS(consultar_processo=Mock(),verificar_foco_consulta=Mock(),selecionar_processo=Mock())
 x.reconhecer_autos_pelo_cabecalho=Mock(side_effect=AssertionError('Não deve exigir autos após conclusão isolada'))
 def verificar():x.concluidas=['transicao'];x.pendencias_vistas=1
 x.verificar=verificar;x.consultar_fluxo_e_abrir_autos({'processo':'1500001-00.2026.8.26.0090'})

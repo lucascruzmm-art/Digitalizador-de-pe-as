@@ -34,7 +34,7 @@ for mdi in (True,False):
     x.autos_iniciados=False;x.autos_hwnd=None;x.autos_rotulo_relativo=None
     x.pg=NS(size=lambda:(1366,768),screenshot=Mock(return_value=Image.new('RGB',(600,300),'white')),click=Mock())
     x.garantir_fluxo=Mock();x.tecla=Mock();x.aguardar=Mock()
-    x.observador=NS(pid_saj=42,consultar_processo=Mock(),verificar_foco_consulta=Mock())
+    x.observador=NS(pid_saj=42,consultar_processo=Mock(),verificar_foco_consulta=Mock(),selecionar_processo=Mock())
     x.localizar_rotulo_processo=Mock(return_value=None)  # Reproduz a imagem antiga que não coincide.
     x.saj_disponivel=Mock(return_value=True);x.localizar=Mock(return_value=None)
     pais={4:7,7:3,6:3,3:2,2:1,1:0}

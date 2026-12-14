@@ -1,6 +1,10 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.84
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.85
 
 **Versão 1.3.83 aprovada pelo usuário e referência estável atual.**
+
+## Abertura dos autos para sigilo e liberação — 1.3.85
+
+Confere a seleção da linha consultada antes de F12. Corrige a leitura de campos Edit de outro processo no cabeçalho: quando GetWindowText retorna vazio, usa a leitura do controle. Reconhece o CNJ completo em um ou vários campos nativos, confirmando título, contêiner, visibilidade e número exato antes de agir nos documentos. Mantém relatórios XLSX, remoção de Modelo, históricos e referência aprovada 1.3.83. Validação no SAJ real pendente.
 
 ## Relacionamento: relatórios XLSX e remoção de Modelo — 1.3.84
 

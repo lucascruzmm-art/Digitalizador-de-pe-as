@@ -8,7 +8,7 @@ import test_transicao_isolada as a
 m=a.m
 for modo in ('ausente','outro_programa','bloqueado','modal','tardia','combinado','autos_workspace'):
  x=object.__new__(m.MotorIntegrado);x.acoes_integradas=('transicao',) if modo!='combinado' else ('transicao','liberacao');x.concluidas=[];x.pendencias_vistas=0
- x.observador=NS(pid_saj=42,janela_consulta=NS(handle=10),consultar_processo=Mock(),verificar_foco_consulta=Mock())
+ x.observador=NS(pid_saj=42,janela_consulta=NS(handle=10),consultar_processo=Mock(),verificar_foco_consulta=Mock(),selecionar_processo=Mock())
  j=m.continuidade.Janela(20,42,'Erro') if modo=='modal' else m.continuidade.Janela(20,42,'Visualização de Autos') if modo=='autos_workspace' else None
  x.supervisor=NS(leitor=NS(ler=Mock(return_value=j)))
  x.localizar_janela_autos=Mock(side_effect=AssertionError('Não exigir autos para ausência'))

@@ -14,12 +14,13 @@ for caso in ('pronta','campo_carregando','janela_temporaria','outro_programa','n
     x.verificar=x.log=x.etapa=x.garantir_fluxo=Mock();x.aguardar=lambda t:clock.__setitem__(0,clock[0]+t)
     def tecla(t,pausa=0):
         assert t=='f12'
+        x.observador.selecionar_processo.assert_called_once()
         f12.append(clock[0]);clock[0]+=pausa
     x.tecla=tecla;x.acoes_integradas=('peticoes','sigilo');x.concluidas=[];x.pendencias_vistas=0
     x.autos_iniciados=False;x.autos_hwnd=None;x.autos_rotulo_relativo=None
     x.reconhecer_autos_pelo_cabecalho=Mock(return_value=None) # Este teste exercita a alternativa OCR.
     x.localizar=Mock(return_value=None);x.localizar_janela_autos=Mock(return_value=None)
-    x.observador=NS(pid_saj=42,consultar_processo=Mock(),verificar_foco_consulta=Mock())
+    x.observador=NS(pid_saj=42,consultar_processo=Mock(),verificar_foco_consulta=Mock(),selecionar_processo=Mock())
     x.pg=NS(size=lambda:(1366,768),screenshot=lambda **kw:Image.new('RGB',(600,300),'white'),click=Mock())
     pais={4:3,3:2,2:1,1:0}
     gui=NS(GetForegroundWindow=lambda:estado['ativo'],WindowFromPoint=lambda p:estado['campo'],

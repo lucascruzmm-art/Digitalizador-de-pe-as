@@ -11,7 +11,7 @@ Box=namedtuple('Box','left top width height');numero='1540352-20.2018.8.26.0090'
 x=object.__new__(m.MotorIntegrado);x.fase='teste';x.acoes_integradas=('peticoes','sigilo','liberacao');x.tela_atual='fluxo';x.autos_iniciados=False;x.autos_hwnd=None
 x.verificar=x.log=x.etapa=x.preparar_tela=x.garantir_fluxo=x.aguardar=Mock()
 x.tecla=Mock();x.localizar=Mock(return_value=None)
-x.observador=NS(pid_saj=42,consultar_processo=Mock(),verificar_foco_consulta=Mock())
+x.observador=NS(pid_saj=42,consultar_processo=Mock(),verificar_foco_consulta=Mock(),selecionar_processo=Mock())
 x.pg=NS(click=Mock(),hotkey=Mock())
 x.arrastar_documentos_ate_fim=Mock(return_value=(0,280,228,494))
 x.localizar_grupo_sigilo=Mock(return_value=None)
@@ -30,7 +30,7 @@ def filho(p,c):
         if c==p:return True
     return False
 def no_ponto(p):return 99 if estado['encoberto'] else 4 if p[0]<100 else 5
-gui=NS(GetForegroundWindow=lambda:estado['ativo'],GetAncestor=lambda h,f:99 if h==99 else 1,
+gui=NS(GetClassName=lambda h:'TPanel',GetForegroundWindow=lambda:estado['ativo'],GetAncestor=lambda h,f:99 if h==99 else 1,
        IsWindowVisible=lambda h:True,IsWindowEnabled=lambda h:True,
        GetWindowText=texto,GetWindowRect=lambda h:ret[h],GetParent=lambda h:pais[h],IsChild=filho,
        EnumChildWindows=lambda r,cb,e:[cb(h,e) for h in (2,3,7,4,5,6,8)],WindowFromPoint=no_ponto)

@@ -28,7 +28,7 @@ def executar(acoes):
         gravar(nome);x.tela_atual=estado
     x.pg=NS(click=Mock(),size=lambda:(1366,768))
     x.tecla=lambda t,pausa=0:(gravar(t),clock.__setitem__(0,clock[0]+pausa))
-    x.observador=NS(pid_saj=42,clicar=Mock(side_effect=lambda k:gravar('fluxo')),garantir_pesquisar=Mock(),consultar_processo=Mock(side_effect=lambda r:gravar('alt+c')),verificar_foco_consulta=Mock())
+    x.observador=NS(pid_saj=42,clicar=Mock(side_effect=lambda k:gravar('fluxo')),garantir_pesquisar=Mock(),consultar_processo=Mock(side_effect=lambda r:gravar('alt+c')),verificar_foco_consulta=Mock(),selecionar_processo=Mock())
     x.abrir_digitalizacao=Mock(side_effect=lambda:tela('abrir_digital','digitalizacao'))
     x.fechar_digitalizacao=Mock(side_effect=lambda:tela('fechar_digital','principal'))
     x.carregar_processo=Mock(side_effect=lambda r:gravar('digitar_proximo' if x.tela_atual=='autos' else 'digitar_pdf'))

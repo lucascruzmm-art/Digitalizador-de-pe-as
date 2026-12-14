@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.84'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.85'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -929,7 +929,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
-        self.log('Consulta SAJ 1.3.84 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
+        self.log('Consulta SAJ 1.3.85 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
         if 'peticoes' in self.acoes_integradas:
             validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
@@ -1637,7 +1637,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.aguardar(min(.1,restante))
 
     def reconhecer_autos_pelo_cabecalho(self, registro):
-        """Confere título e os dois campos nativos do CNJ, sem depender da raiz rolada."""
+        """Confere título e CNJ nativo, sem depender da raiz rolada."""
         import win32gui
         import win32process
         from pyscreeze import Box
@@ -1654,6 +1654,12 @@ class MotorIntegrado(MotorPrincipalAprovado):
         def ler(hwnd, extra):
             if win32gui.IsWindowVisible(hwnd) and win32process.GetWindowThreadProcessId(hwnd)[1] == pid:
                 texto = win32gui.GetWindowText(hwnd).strip()
+                if not texto and any(t in win32gui.GetClassName(hwnd).upper() for t in ('EDIT','MEMO','RICH')):
+                    from pywinauto import Desktop
+                    try:
+                        texto = Desktop(backend='win32').window(handle=hwnd).wrapper_object().window_text().strip()
+                    except (OSError, RuntimeError):
+                        texto = ''
                 if texto:
                     controles.append((hwnd,texto,win32gui.GetWindowRect(hwnd)))
         ler(raiz,None)
@@ -1706,6 +1712,39 @@ class MotorIntegrado(MotorPrincipalAprovado):
             if win32gui.GetForegroundWindow()!=ativo:
                 return None
             self.log('Autos confirmados pelo título e pelas duas caixas do número completo no cabeçalho do Windows, sem depender da raiz da árvore.')
+            return achados[0]
+        # Outros layouts usam um, três ou quatro campos em vez de 13+7.
+        for titulo,_,rt in titulos:
+            candidatos=[]
+            for hwnd,txt,r in controles:
+                if (not re.fullmatch(r'[0-9.\-\s]+',txt) or not rt[1]<=r[1]<=rt[1]+140
+                        or not rt[0]-40<=r[0]<=rt[0]+680
+                        or not 0<r[2]-r[0]<=400 or not 8<=r[3]-r[1]<=40):
+                    continue
+                sobre=win32gui.WindowFromPoint(((r[0]+r[2])//2,(r[1]+r[3])//2))
+                if sobre==hwnd or win32gui.IsChild(hwnd,sobre):
+                    candidatos.append((r[0],(r[1]+r[3])//2,txt,hwnd,r))
+            campos=cnj_digitalizacao.encontrar_campos(candidatos,numero)
+            if not campos:
+                continue
+            pagina,vistos=campos[0][3],set()
+            while pagina and pagina not in vistos:
+                vistos.add(pagina)
+                if (pagina==titulo or win32gui.IsChild(pagina,titulo)) and all(pagina==c[3] or win32gui.IsChild(pagina,c[3]) for c in campos):
+                    e,t,d,b=win32gui.GetWindowRect(pagina)
+                    if (d-e>=300 and b-t>=150 and win32gui.IsWindowEnabled(pagina)
+                            and (pagina!=raiz or principal.normalizar(win32gui.GetWindowText(raiz)).startswith('VISUALIZACAO DE AUTOS'))):
+                        r=campos[0][4]
+                        achados.append((int(pagina),Box(r[0],r[1]-18,min(40,r[2]-r[0]),10)))
+                        break
+                if pagina==raiz:
+                    break
+                pagina=win32gui.GetParent(pagina)
+        achados=list(dict.fromkeys(achados))
+        if len(achados)>1:
+            raise RuntimeError('Mais de um cabeçalho dos autos corresponde ao processo. Nenhuma ação foi iniciada.')
+        if achados and win32gui.GetForegroundWindow()==ativo:
+            self.log('Autos confirmados pelo título, contêiner e CNJ completo em campos segmentados.')
             return achados[0]
         return None
 
@@ -1824,6 +1863,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.etapa('consultar o primeiro processo pelo Fluxo → Pesquisar → Alt+C')
         self.observador.consultar_processo(registro)
         self.observador.verificar_foco_consulta()
+        self.etapa('selecionar e conferir a linha do processo antes de F12')
+        self.observador.selecionar_processo(registro)
         self.etapa('abrir Visualização de Autos com F12, somente na primeira consulta')
         self.monitorar_pendencias = True
         limite_pendencias = time.monotonic() + TEMPO_BUSCA_PENDENCIAS_INTEGRADO
@@ -3082,7 +3123,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.84', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.85', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -3707,7 +3748,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Label(cabecalho,text='Versão 1.3.84',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Label(cabecalho,text='Versão 1.3.85',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)

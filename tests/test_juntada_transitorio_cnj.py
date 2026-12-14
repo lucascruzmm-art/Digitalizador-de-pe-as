@@ -6,7 +6,7 @@ from unittest.mock import Mock,patch
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import test_saj_continuidade as a
 m=a.m;c=a.c
-n='15151331020158260090';f=m.cnj_digitalizacao.confere_campos
+n='15000010020268260090';f=m.cnj_digitalizacao.confere_campos
 for partes in ([n],[n[:13],n[13:]],[n[:9],n[9:13],n[13:]],[n[:7],n[7:9],n[9:13],n[13:]]):
  assert f([(i*110,24-i%2,v) for i,v in enumerate(partes)],n)
 assert not f([(0,20,n[:13]),(100,80,n[13:])],n)
