@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.89'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.90'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -518,6 +518,45 @@ def validar_calibracao_peticoes():
             imagem.verify()
 
 
+def comando_rodape_nativo(pagina, nome, pid=None):
+    """Comando exato no rodapé da página conhecida, inclusive seu estado inativo."""
+    import win32gui as w
+    import win32process as pr
+    from pyscreeze import Box
+    if not pagina or not w.IsWindow(pagina):
+        return None
+    ativo=w.GetForegroundWindow();raiz=w.GetAncestor(pagina,2) or pagina
+    esperado=pr.GetWindowThreadProcessId(pagina)[1]
+    if (not ativo or (pid is not None and pid!=esperado)
+            or pr.GetWindowThreadProcessId(ativo)[1]!=esperado
+            or (w.GetAncestor(ativo,2) or ativo)!=raiz
+            or not w.IsWindowEnabled(raiz) or not w.IsWindowEnabled(pagina)
+            or not w.IsWindowVisible(pagina)):
+        return None
+    e,t,d,b=w.GetWindowRect(pagina);achados=[]
+    def ler(h,extra):
+        if not w.IsWindowVisible(h) or pr.GetWindowThreadProcessId(h)[1]!=esperado:
+            return
+        texto=principal.normalizar(w.GetWindowText(h).replace('&','').strip())
+        if texto!=principal.normalizar(nome):
+            return
+        l,c,r,f=w.GetWindowRect(h)
+        if not (e<=l<r<=d and max(t,b-100)<=c<f<=b and r-l<=220 and f-c<=65):
+            return
+        sobre=w.WindowFromPoint((int((l+r)//2),int((c+f)//2)))
+        habilitado=bool(w.IsWindowEnabled(h))
+        if sobre!=h and not w.IsChild(h,sobre):
+            # Hit-test do Windows ignora botões desabilitados e devolve o pai.
+            # Reconhecer esse estado sem autorizar clique nem atravessar irmãos.
+            if habilitado or not sobre or not (sobre==pagina or w.IsChild(sobre,h)):
+                return
+        achados.append((int(h),Box(int(l),int(c),int(r-l),int(f-c)),habilitado))
+    w.EnumChildWindows(pagina,ler,None)
+    if len(achados)>1:
+        raise RuntimeError('Mais de um comando '+nome+' no rodapé da página; nenhum clique enviado.')
+    return achados[0] if achados else None
+
+
 class PeticoesIntegradas(peticoes.Motor):
     def __init__(self, integrador, registro):
         super().__init__(registro['processo'], integrador.parar,
@@ -540,6 +579,95 @@ class PeticoesIntegradas(peticoes.Motor):
             return
         self._ultima_busca_pendencias = agora
         self.fechar_pendencias_cadastro()
+
+    def salvar_nativo(self):
+        self.contexto()
+        pagina=self.localizar_cadastro_nativo()
+        if pagina is None:
+            return None
+        return comando_rodape_nativo(pagina,'Salvar',getattr(self,'pid',None))
+
+    def localizar(self, chave, tempo=10, opcional=False):
+        if chave=='salvar':
+            nativo=self.salvar_nativo()
+            if nativo is not None:
+                if nativo[2]:
+                    return nativo[1]
+                if opcional:
+                    return None
+                raise RuntimeError('Salvar do cadastro está desabilitado; nenhuma gravação enviada.')
+        return super().localizar(chave,tempo=tempo,opcional=opcional)
+
+    def localizar_em_captura(self, chave, captura):
+        if chave=='salvar':
+            nativo=self.salvar_nativo()
+            if nativo is not None:
+                return nativo[1] if nativo[2] else None
+        return super().localizar_em_captura(chave,captura)
+
+    def clicar(self, chave, pausa=.5):
+        if chave!='salvar':
+            return super().clicar(chave,pausa=pausa)
+        # Não repete Salvar: só procura o alvo novamente antes de um único clique.
+        caixa=None
+        for tentativa in range(1,4):
+            caixa=self.localizar('salvar',tempo=0,opcional=True)
+            if caixa is not None:
+                break
+            self.log('Salvar da petição ainda não localizado; conferir novamente '+str(tentativa)+'/3, sem repetir a desmarcação.')
+            if tentativa<3:
+                self.aguardar(.2)
+        if caixa is None:
+            esperado=getattr(self,'_alvo_salvar_peticao',None)
+            pagina=self.localizar_cadastro_nativo()
+            nativo=self.salvar_nativo()
+            if (esperado is None or not getattr(self,'processo_confirmado',False) or pagina is None
+                    or (nativo is not None and not nativo[2])
+                    or self.linha()!=esperado[1] or self.protocolo()!=esperado[0]
+                    or self.estado_sigilo()[0] is not False):
+                raise RuntimeError('Salvar não localizado e contexto da petição não confirmou Alt+S; nenhuma gravação enviada.')
+            import win32gui as w
+            ativo=self.contexto()
+            raiz=w.GetAncestor(pagina,2) or pagina
+            if ((w.GetAncestor(ativo,2) or ativo)!=raiz or not w.IsWindowVisible(pagina)
+                    or not w.IsWindowEnabled(pagina) or not w.IsWindowEnabled(raiz)):
+                raise RuntimeError('Outra janela está sobre o cadastro; Alt+S não enviado.')
+            self.log('Salvar não localizado após 3 leituras. Enviar Alt+S uma única vez no cadastro conferido.')
+            self._salvou_por_alt_s=True
+            self.atalho('alt','s')
+            self.aguardar(pausa)
+            return
+        self.contexto((int(caixa.left+caixa.width//2),int(caixa.top+caixa.height//2)))
+        nativo=self.salvar_nativo()
+        if nativo is not None:
+            if not nativo[2] or nativo[1]!=caixa:
+                raise RuntimeError('Salvar mudou antes do clique; nenhuma gravação enviada.')
+            self.log('Salvar habilitado identificado pelo Windows no cadastro da petição.')
+        self.clicar_ponto(caixa.left+caixa.width//2,caixa.top+caixa.height//2)
+        self.aguardar(pausa)
+
+    def salvar(self, protocolo):
+        identidade=self.linha()
+        self._alvo_salvar_peticao=(protocolo,identidade)
+        self._salvou_por_alt_s=False
+        try:
+            resultado=super().salvar(protocolo)
+            if self._salvou_por_alt_s:
+                # Sem imagem do botão, ausência da imagem não prova gravação.
+                # Sair da petição e recarregá-la antes de contabilizar a retirada.
+                ponto=None if getattr(self,'arvore_nativa',None) else self.ponto_peticao_selecionada()
+                self.inicio_lista()
+                if getattr(self,'arvore_nativa',None):
+                    self.atualizar_lista_apos_salvar(identidade)
+                else:
+                    self.clicar_ponto(*ponto)
+                estado,_,atual=self.esperar_dados()
+                if self.linha()!=identidade or atual!=protocolo or estado is not False:
+                    raise RuntimeError('Alt+S enviado, mas retirada não confirmada ao recarregar a mesma petição. Não contabilizada.')
+                self.log('Alt+S confirmado: mesma petição recarregada com Sigilo externo desmarcado.')
+            return resultado
+        finally:
+            self._alvo_salvar_peticao=None
 
     def processar_item(self, numero, identidade):
         self.integrador.etapa('conferir petição ' + str(numero) + ' no cadastro do processo')
@@ -969,7 +1097,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
-        self.log('Consulta SAJ 1.3.89 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
+        self.log('Consulta SAJ 1.3.90 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
         if 'peticoes' in self.acoes_integradas:
             validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
@@ -1208,6 +1336,40 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.validar_menu_remocao_decisao(cadeado)
         self.cadeado_no_menu = True
         return cadeado
+
+    def lista_liberadas_ocupa_painel(self):
+        """Árvore superior ampliada nos autos confirmados: não existe painel inferior."""
+        if getattr(self,'tela_atual','')!='autos' or not getattr(self,'autos_hwnd',None):
+            return super().lista_liberadas_ocupa_painel()
+        import win32gui as w
+        from pyscreeze import Box
+        achado=self.identificar_arvore_superior()
+        if achado is None:
+            return False
+        hwnd,(e,t,d,b)=achado
+        pagina=self.autos_hwnd;l,c,r,f=w.GetWindowRect(pagina)
+        caixa=Box(e,t,d-e,b-t)
+        if not self.saj_disponivel(caixa):
+            return False
+        # No layout sem aguardando, a árvore chega às opções inferiores.
+        # Com painel inferior, a árvore superior é curta ou há outra árvore abaixo.
+        if not (b-t>=150 and b>=max(c+int((f-c)*.65),f-160)):
+            return False
+        inferiores=[]
+        def ler(h,extra):
+            if h==hwnd or not w.IsWindowVisible(h):
+                return
+            x,y,z,v=w.GetWindowRect(h)
+            classe=w.GetClassName(h).upper()
+            texto=principal.normalizar(w.GetWindowText(h))
+            if ('TREE' in classe and y>=b-15 and x<d and z>e and v-y>=35
+                    or texto.startswith('PECAS AGUARDANDO LIBERACAO')):
+                inferiores.append(h)
+        w.EnumChildWindows(pagina,ler,None)
+        if inferiores:
+            return False
+        self.log('Não havia peças aguardando liberação: árvore dos documentos ocupa o painel; seguir sem espera.')
+        return True
 
     def liberar_pecas(self):
         self.preparar_foco_arvore()
@@ -2763,8 +2925,51 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self._limite_recuperacao = None
 
     def limpar_para_proximo(self, recuperar=False):
+        if getattr(self,'tela_atual','')=='autos' and getattr(self,'autos_hwnd',None):
+            with self.supervisor.prazo('limpar e conferir campo Processo nos autos', 8):
+                self.etapa('limpar os autos para o próximo processo')
+                nativo=comando_rodape_nativo(self.autos_hwnd,'Limpar')
+                caixa=nativo[1] if nativo is not None and nativo[2] else None
+                if nativo is not None and not nativo[2]:
+                    raise RuntimeError('Limpar dos autos está desabilitado.')
+                if caixa is None:
+                    caixa=self.localizar_limpar_autos_visual()
+                if caixa is None or not self.saj_disponivel(caixa):
+                    raise RuntimeError('Limpar dos autos não foi confirmado no rodapé da página atual.')
+                self.pg.click(int(caixa.left+caixa.width//2),int(caixa.top+caixa.height//2))
+                self.aguardar(.15)
+                limite=time.monotonic()+5
+                while True:
+                    self.verificar()
+                    rotulo=self.localizar_rotulo_processo(tempo=0,opcional=True)
+                    if rotulo is not None and self.saj_disponivel(rotulo):
+                        if self.verificar_campo_limpo_visual(rotulo) is True:
+                            self._arvore_abertura_ret=None
+                            self.log('Autos limpos e campo Processo conferido; seguir imediatamente para o próximo número.')
+                            return
+                    if time.monotonic()>=limite:
+                        raise RuntimeError('O campo Processo dos autos não confirmou a limpeza em 5 segundos.')
+                    self.aguardar(.1)
         with self.supervisor.prazo('limpar e conferir campo Processo', 30):
             return super().limpar_para_proximo(recuperar=recuperar)
+
+    def localizar_limpar_autos_visual(self):
+        # Texto no rodapé dos autos; não usa a imagem do Limpar da Digitalização.
+        import win32gui as w
+        from pyscreeze import Box
+        e,t,d,b=w.GetWindowRect(self.autos_hwnd)
+        regiao=(e,max(t,b-65),min(500,d-e),min(65,b-t))
+        linhas=ler_arvore_com_ocr_windows(self.pg.screenshot(region=regiao),self.verificar)
+        caixas=[]
+        for linha in linhas:
+            for palavra in linha.get('words',[]):
+                if principal.normalizar(palavra['text'])=='LIMPAR':
+                    caixa=Box(int(regiao[0]+palavra['left']),int(regiao[1]+palavra['top']),int(palavra['width']),int(palavra['height']))
+                    if self.saj_disponivel(caixa):
+                        caixas.append(caixa)
+        if len(caixas)>1:
+            raise RuntimeError('Mais de um Limpar no rodapé dos autos; nenhum clique enviado.')
+        return caixas[0] if caixas else None
 
     def clicar_quando_disponivel(self, chave, pausa=principal.INTERVALO, recuperar=False):
         with self.supervisor.prazo('aguardar botão ' + chave, 30):
@@ -3300,7 +3505,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.89', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.90', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -3925,7 +4130,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Label(cabecalho,text='Versão 1.3.89',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Label(cabecalho,text='Versão 1.3.90',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)

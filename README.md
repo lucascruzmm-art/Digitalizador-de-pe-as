@@ -1,6 +1,12 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.89
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.90
 
 **Versão 1.3.83 aprovada pelo usuário e referência estável atual.**
+
+## Ausências nos autos e Salvar das petições — 1.3.90
+
+Sem Juntada, mantém Fluxo de Trabalho → Pesquisar → F12 na primeira abertura e Limpar nos autos nas seguintes. Reconhece a árvore ampliada do layout sem peças aguardando liberação pela estrutura do Windows. Ausência de sigilo ou de peças para liberar é resultado normal: registra e segue sem recuperação nem intervalos de seis segundos. Limpar é localizado no rodapé dos próprios autos; confere o campo vazio antes de consultar o próximo número.
+
+No Cadastro de Petições, Salvar também pode ser identificado pelo comando nativo e seu estado habilitado. Se não encontrar o alvo em três leituras, confere cadastro, petição, protocolo e caixa desmarcada e envia Alt+S uma única vez. Nesse caminho recarrega a mesma petição para confirmar a retirada antes de contabilizá-la. Mantém salvamento individual e as conferências aprovadas. Referência aprovada 1.3.83 e históricos preservados; validação no SAJ real pendente.
 
 ## Foco na árvore antes de confirmar os autos — 1.3.89
 

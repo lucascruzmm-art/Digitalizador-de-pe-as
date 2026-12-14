@@ -1,7 +1,7 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.89",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.90",
   "data": "2026-12-14",
-  "revisao": "foco_arvore_antes_reconhecimento",
+  "revisao": "ausencias_autos_limpar_e_salvar_peticoes_alt_s",
   "situacao": "aguardando_validacao_saj_real",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
@@ -984,6 +984,19 @@
     "recuperacao_pode_repetir_foco": true,
     "scripts_regressao": 50,
     "clique_fisico_controles_windows_com_e_sem_barra": true,
+    "historicos_preservados": true,
+    "validacao_usuario_pendente": true
+  },
+  "correcoes_1_3_90": {
+    "ausencia_liberacao_arvore_ampliada_nativa": true,
+    "limpar_rodape_dos_autos_sem_imagem_digitalizacao": true,
+    "ausencias_sem_recuperacao_ou_espera_6s": true,
+    "salvar_peticao_nativo_com_estado_habilitado": true,
+    "alt_s_unico_apos_3_leituras_sem_alvo": true,
+    "atalho_confere_peticao_protocolo_cadastro_caixa_e_recarregamento": true,
+    "sem_juntada_fluxo_pesquisar_f12": true,
+    "scripts_regressao": 51,
+    "teste_clique_fisico_windows_limpar_e_salvar": true,
     "historicos_preservados": true,
     "validacao_usuario_pendente": true
   }
