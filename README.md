@@ -1,6 +1,10 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.85
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.86
 
 **Versão 1.3.83 aprovada pelo usuário e referência estável atual.**
+
+## Cabeçalho sem rótulo legível — 1.3.86
+
+A leitura visual pode confirmar o CNJ completo na faixa do cabeçalho mesmo se o pequeno rótulo Processo não for reconhecido pelo OCR. Mantém título, número exato e contexto da janela. O painel Peças aguardando liberação não é necessário para reconhecer os autos ou pesquisar sigilo após rolar a árvore; sua ausência continua sendo resultado normal. O histórico passa a mostrar informações da leitura do cabeçalho quando não confirmado. Referência aprovada 1.3.83 e alterações de XLSX preservadas. Validação no SAJ real pendente.
 
 ## Abertura dos autos para sigilo e liberação — 1.3.85
 

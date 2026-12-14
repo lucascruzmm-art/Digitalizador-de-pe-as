@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.85'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.86'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -441,7 +441,19 @@ def reconhecer_autos_visiveis(linhas, processo, origem=(0, 80)):
     rotulos = [l for l in palavras if re.match(r'^PROCESSO(?:\b|:)', principal.normalizar(l['text']))
                and l['left'] < 160 and 20 <= l['top'] <= 130]
     if len(rotulos) != 1:
-        return None
+        # O rótulo pequeno pode falhar no OCR mesmo com o CNJ legível. Exigir
+        # o número COMPLETO na faixa do cabeçalho, não na árvore ou no PDF.
+        candidatos = [(p['left'],p['top'],p['text'],p) for p in palavras
+                      if p['left']<400 and 20<=p['top']<=140
+                      and re.fullmatch(r'[0-9.\-\s]+',str(p['text']).strip())]
+        campos = cnj_digitalizacao.encontrar_campos(candidatos,esperado)
+        if not campos or campos[0][0]>=160:
+            return None
+        from pyscreeze import Box
+        primeiro=campos[0][3]
+        altura=max(8,int(primeiro['height']))
+        return Box(int(origem[0]+primeiro['left']),int(origem[1]+primeiro['top']-altura-max(8,round(altura*.65))),
+                   min(40,max(25,int(primeiro['width']))),altura)
     from pyscreeze import Box
     l = rotulos[0]
     # Não incluir Outro nº quando o OCR agrupar rótulos na mesma linha.
@@ -929,7 +941,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
-        self.log('Consulta SAJ 1.3.85 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
+        self.log('Consulta SAJ 1.3.86 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
         if 'peticoes' in self.acoes_integradas:
             validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
@@ -1746,6 +1758,11 @@ class MotorIntegrado(MotorPrincipalAprovado):
         if achados and win32gui.GetForegroundWindow()==ativo:
             self.log('Autos confirmados pelo título, contêiner e CNJ completo em campos segmentados.')
             return achados[0]
+        agora=time.monotonic()
+        if agora-getattr(self,'_ultimo_diagnostico_autos',-10)>=3:
+            self._ultimo_diagnostico_autos=agora
+            numericos=[c for c in controles if re.fullmatch(r'[0-9.\-\s]+',c[1])]
+            self.log('Reconhecimento dos autos: '+str(len(titulos))+' título(s) nativo(s); '+str(len(numericos))+' campo(s) numérico(s); tentar leitura visual do cabeçalho.')
         return None
 
     def reconhecer_autos_na_tela(self, registro):
@@ -1757,6 +1774,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         linhas = ler_arvore_com_ocr_windows(self.pg.screenshot(region=regiao), self.verificar)
         rotulo = reconhecer_autos_visiveis(linhas, registro['processo'], regiao[:2])
         if rotulo is None:
+            self.log('Cabeçalho por OCR não confirmado: '+ ' | '.join(str(l['text']) for l in linhas if l['top']<145)[:700])
             return None
         ponto = (int(rotulo.left + rotulo.width//2), int(rotulo.top+rotulo.height+max(8,round(rotulo.height*.65))))
         campo = win32gui.WindowFromPoint(ponto)
@@ -3123,7 +3141,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.85', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.86', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -3748,7 +3766,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Label(cabecalho,text='Versão 1.3.85',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Label(cabecalho,text='Versão 1.3.86',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)
