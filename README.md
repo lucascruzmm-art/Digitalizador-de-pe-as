@@ -1,6 +1,10 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.87
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.88
 
 **Versão 1.3.83 aprovada pelo usuário e referência estável atual.**
+
+## Releitura dos campos sem bordas — 1.3.88
+
+Quando o OCR incorpora a borda ao texto do foro, tenta nova leitura dos interiores dos dois controles do cabeçalho. Usa limites reais de controles distintos no mesmo SAJ, remove a margem das bordas e amplia os recortes; exige prefixo de 13 e foro de 7 dígitos exatos. Não transforma a string OCR removendo um dígito. Mantém validação do contêiner, foco e janela, diagnóstico, históricos e relatórios XLSX. Referência aprovada 1.3.83; validação no SAJ real pendente.
 
 ## Separador do cabeçalho no OCR — 1.3.87
 

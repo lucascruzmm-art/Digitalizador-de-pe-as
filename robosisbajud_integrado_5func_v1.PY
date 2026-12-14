@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.87'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.88'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -967,7 +967,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
-        self.log('Consulta SAJ 1.3.87 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
+        self.log('Consulta SAJ 1.3.88 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
         if 'peticoes' in self.acoes_integradas:
             validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
@@ -1791,6 +1791,61 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.log('Reconhecimento dos autos: '+str(len(titulos))+' título(s) nativo(s); '+str(len(numericos))+' campo(s) numérico(s); tentar leitura visual do cabeçalho.')
         return None
 
+    def reler_campos_cnj_sem_bordas(self, linhas, registro, origem):
+        """Releitura dos interiores dos controles, sem cortar dígitos do texto OCR."""
+        import win32gui as w
+        import win32process as p
+        from pyscreeze import Box
+        esperado=principal.digitos(registro['processo'])
+        if len(esperado)!=20 or not any('VISUALIZACAO DE AUTOS' in principal.normalizar(l['text']) and l['top']<100 for l in linhas):
+            return None
+        palavras=[v for l in linhas for v in (l.get('words') or [l])]
+        prefixos=[v for v in palavras if principal.digitos(v['text'])==esperado[:13] and v['left']<160 and 20<=v['top']<=140]
+        ativo=w.GetForegroundWindow();pid=getattr(self.observador,'pid_saj',None)
+        if not ativo or not pid or p.GetWindowThreadProcessId(ativo)[1]!=pid:
+            return None
+        for primeiro in prefixos:
+            seguintes=[v for v in palavras if v['left']>=primeiro['left']+primeiro['width']
+                       and v['left']-primeiro['left']-primeiro['width']<=45
+                       and abs(v['top']-primeiro['top'])<=6
+                       and principal.digitos(v['text']) in (esperado[13:],'1'+esperado[13:])]
+            for foro in seguintes:
+                controles=[]
+                for palavra in (primeiro,foro):
+                    ponto=(int(origem[0]+palavra['left']+palavra['width']/2),int(origem[1]+palavra['top']+palavra['height']/2))
+                    h=w.WindowFromPoint(ponto)
+                    if not h or p.GetWindowThreadProcessId(h)[1]!=pid or w.GetAncestor(h,2)!=w.GetAncestor(ativo,2):
+                        break
+                    e,t,d,b=w.GetWindowRect(h)
+                    if not (35<=d-e<=350 and 12<=b-t<=55 and w.IsWindowVisible(h)):
+                        self.log('Releitura do CNJ: controle não corresponde a um campo do cabeçalho; dimensões '+str((d-e,b-t))+'.')
+                        break
+                    controles.append((h,(e,t,d,b)))
+                if len(controles)!=2 or controles[0][0]==controles[1][0]:
+                    continue
+                partes=[]
+                for (h,r),numero in zip(controles,(esperado[:13],esperado[13:])):
+                    self.verificar()
+                    if w.GetForegroundWindow()!=ativo:
+                        raise RuntimeError('O SAJ perdeu o foco durante a releitura dos campos do CNJ.')
+                    if not w.IsWindowVisible(h) or tuple(w.GetWindowRect(h))!=tuple(r):
+                        raise RuntimeError('O campo do CNJ mudou durante a releitura.')
+                    e,t,d,b=r
+                    imagem=self.pg.screenshot(region=(e+2,t+2,d-e-4,b-t-4))
+                    imagem=imagem.resize((imagem.width*2,imagem.height*2))
+                    lidas=ler_arvore_com_ocr_windows(imagem,self.verificar,tempo=4)
+                    texto=' '.join(l['text'] for l in lidas)
+                    if principal.digitos(texto)!=numero:
+                        self.log('Releitura do campo do cabeçalho não conferida: '+texto[:100])
+                        partes=[]
+                        break
+                    partes.append(numero)
+                if ''.join(partes)==esperado and w.GetForegroundWindow()==ativo:
+                    e,t,d,b=controles[0][1]
+                    self.log('CNJ completo conferido pela releitura dos dois campos sem as bordas.')
+                    return Box(e,(t+b)//2-18,min(40,d-e),10)
+        return None
+
     def reconhecer_autos_na_tela(self, registro):
         import win32gui
         import win32process
@@ -1799,6 +1854,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
         regiao = (0, 80, min(600, largura), min(300, altura-80))
         linhas = ler_arvore_com_ocr_windows(self.pg.screenshot(region=regiao), self.verificar)
         rotulo = reconhecer_autos_visiveis(linhas, registro['processo'], regiao[:2])
+        if rotulo is None:
+            rotulo = self.reler_campos_cnj_sem_bordas(linhas,registro,regiao[:2])
         if rotulo is None:
             self.log('Cabeçalho por OCR não confirmado: '+ ' | '.join(str(l['text']) for l in linhas if l['top']<145)[:700])
             return None
@@ -3167,7 +3224,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.87', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.88', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -3792,7 +3849,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Label(cabecalho,text='Versão 1.3.87',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Label(cabecalho,text='Versão 1.3.88',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)
