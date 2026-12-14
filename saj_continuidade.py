@@ -156,6 +156,10 @@ class LeitorWindows:
         pid = self._pid_saj(ativo)
         if not pid or p.GetWindowThreadProcessId(ativo)[1] != pid:
             return None
+        consulta = getattr(getattr(self.motor, 'observador', None), 'janela_consulta', None)
+        base = int(getattr(consulta, 'handle', 0) or 0)
+        if base and w.IsWindow(base) and ativo == (w.GetAncestor(base, 2) or base):
+            return None  # A moldura principal conhecida não é um diálogo inesperado.
         dono = w.GetWindow(ativo, 4)
         classe = normalizar(w.GetClassName(ativo))
         modal = bool(dono and not w.IsWindowEnabled(dono)) or classe in (

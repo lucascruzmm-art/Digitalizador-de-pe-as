@@ -1,6 +1,10 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.79
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.80
 
 **Versão 1.3.79 aprovada pelo usuário e referência estável atual.**
+
+## Encerrar pendência isoladamente — 1.3.80
+
+Quando apenas Encerrar pendência está selecionado e o encerramento/fechamento da janela foi confirmado, não aguarda a confirmação do cabeçalho dos autos. Preserva o sucesso e prepara a próxima consulta pelo Fluxo e Nova pesquisa, sem passar por Limpar dos autos. Evita a espera e o erro de confirmação após uma transição já encerrada. Funções combinadas continuam exigindo confirmação dos autos. A moldura principal conhecida do SAJ deixa de ser confundida com um modal inesperado. Referência aprovada 1.3.79 mantida; validação desta revisão no SAJ real pendente.
 
 ## Pendências e Prazos na liberação — 1.3.79
 
