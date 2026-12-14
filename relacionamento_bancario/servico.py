@@ -30,7 +30,7 @@ def executar_com_pagina(page,registros,pasta_base,*,processos=None,historicos=()
     extras={p:['MULTIPLOS_EXECUTADOS','',str(n),''] for p,n in multiplos.items()}
     def registrar_log(texto):
         evento('log',texto);evento('fase',texto)
-    registrar_log('Motor de relacionamento 1.3.70 | Certidões: número do processo.pdf | '+str(Path(__file__).resolve()))
+    registrar_log('Motor de relacionamento 1.3.84 | Certidões: número do processo.pdf | '+str(Path(__file__).resolve()))
     armazenamento=Armazenamento(dados,entrada,extras,evento,registrar_log,preservar_resultados_anteriores=bool(historicos),
                                desconsiderar_anteriores=ignorar_historico_processos)
     with tempfile.TemporaryDirectory(prefix='relacionamento_') as tmp:
@@ -45,13 +45,12 @@ def executar_com_pagina(page,registros,pasta_base,*,processos=None,historicos=()
             else:
                 # Prefere o registro individual quando o CSV é um checkpoint antigo.
                 individual=Path(arquivo).with_name('REGISTRO_RELACIONAMENTO.jsonl')
-                if Path(arquivo).name.upper()=='RESULTADO_GERAL.CSV' and individual.is_file():
+                if Path(arquivo).name.upper() in ('RESULTADO_GERAL.CSV','RESULTADO_GERAL.XLSX') and individual.is_file():
                     _,salvos=ler_registro(individual)
                     campos=['PROCESSO','STATUS','RELACIONAMENTOS','DETALHE','DATA_HORA','DOCUMENTO']
                     linhas=[dict(zip(campos,[p,*r['valores'],r['documento']])) for p,r in salvos.items()]
                 else:
-                    with Path(arquivo).open(encoding='utf-8-sig',newline='') as f:
-                        leitor=csv.DictReader(f,delimiter=';');campos=leitor.fieldnames;linhas=list(leitor)
+                    campos,linhas=core.ler_relatorio(arquivo)
             status=next((c for c in campos or [] if c.lower()=='status'),None)
             if not status:filtrados.append(arquivo);continue
             historico=Path(tmp)/('historico_'+str(n)+'.csv')

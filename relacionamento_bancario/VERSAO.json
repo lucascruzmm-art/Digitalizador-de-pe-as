@@ -1,9 +1,9 @@
 {
   "robo": "Verificar relacionamento bancário",
-  "versao": "0.1.10",
-  "data": "2026-12-13",
-  "situacao": "nome_certidao_sem_prefixo_aguardando_validacao",
-  "integrado": "1.3.70",
+  "versao": "0.1.11",
+  "data": "2026-12-14",
+  "situacao": "relatorios_xlsx_sem_modelo_aguardando_validacao",
+  "integrado": "1.3.84",
   "origem_sha256": "0faf1a72c483acab121e290efcecfc4cd22803d595249a96286bad9210b38239",
   "testes_automatizados": 95,
   "teste_interface_linux": true,
@@ -51,5 +51,8 @@
     "caminho_completo_no_log": true,
     "historico_prefixado_compativel": true,
     "arquivos_historicos_originais_preservados": true
-  }
+  },
+  "relatorios_xlsx": true,
+  "historicos_csv_compativeis": true,
+  "botao_modelo_removido": true
 }

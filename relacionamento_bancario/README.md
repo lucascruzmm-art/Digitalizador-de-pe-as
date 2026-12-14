@@ -1,3 +1,9 @@
+# Relacionamento bancário — relatórios Excel
+
+Na versão integrada 1.3.84 / módulo 0.1.11, todos os relatórios da execução são salvos em XLSX, incluindo RESULTADO_GERAL.xlsx, SEM_RELACIONAMENTO.xlsx e Processos_pendentes.xlsx. Os arquivos RESULTADO.xlsx e ENTRADA_CONSULTADA.xlsx continuam disponíveis. Números de processo e documentos são preservados como texto, incluindo zeros à esquerda. O botão Modelo foi retirado do integrado, do layout compacto e do avulso.
+
+Históricos antigos em CSV e registros individuais continuam compatíveis. Também é possível retomar usando RESULTADO_GERAL.xlsx. Os arquivos antigos não são apagados nem convertidos automaticamente. O registro individual durável e os checkpoints de relatórios mantêm o funcionamento existente.
+
 # Verificar relacionamento bancário — avulso 0.1.10 / integrado 1.3.70
 
 ## Nome das certidões — integrado 1.3.70 / avulso 0.1.10
@@ -131,9 +137,9 @@ Dentro da pasta escolhida, cada execução cria `Execucao_001`, `Execucao_002` e
 - **RESULTADO.xlsx**: primeira aba com **Número do Processo | Documento | Resultado**. A terceira coluna recebe COM RELACIONAMENTO ou SEM RELACIONAMENTO. Casos não concluídos ficam PENDENTE ou com o motivo de erro/conferência; nunca são convertidos em negativos.
 - **Aba Detalhes** do Excel: linha de origem, quantidade, motivo técnico/caminho do PDF e horário.
 - **Número completo do processo.pdf**: certidão validada dos casos sem relacionamento.
-- **RESULTADO_GERAL.csv**: relatório técnico usado na retomada, incluindo documento e caminho das certidões.
-- **SEM_RELACIONAMENTO.csv**: relação dos negativos concluídos.
-- **Processos_pendentes.csv**: processos elegíveis ainda não concluídos.
+- **RESULTADO_GERAL.xlsx**: relatório técnico usado na retomada, incluindo documento e caminho das certidões.
+- **SEM_RELACIONAMENTO.xlsx**: relação dos negativos concluídos.
+- **Processos_pendentes.xlsx**: processos elegíveis ainda não concluídos.
 - **ENTRADA_CONSULTADA.xlsx**: cópia de trabalho da seleção consultada.
 
 O Excel é atualizado após os resultados. **Exportar Excel** permite salvar outra cópia. **Abrir resultados** abre a pasta da execução mais recente. Em uma execução apenas dos selecionados, o Excel conserva também as demais linhas da entrada; as não consultadas continuam pendentes ou conservam resultados obtidos nessa mesma sessão.
@@ -144,7 +150,7 @@ O Excel é atualizado após os resultados. **Exportar Excel** permite salvar out
 
 Erros de cadastro/RFB e CPF/CNPJ inválidos são registrados e pulados. Indisponibilidade, excesso de requisições ou falta de resposta numérica permitem até 100 tentativas por processo, com pausas fixas de 3 segundos; ao esgotar, registra a ocorrência e segue. Documento truncado, PDF incorreto e erros técnicos não viram SEM RELACIONAMENTO. Saída da rotina, login não confirmado ou recuperação com dados inesperados interrompem a consulta.
 
-**Retomar pendentes** consulta os casos ainda não concluídos na lista atual, em outra pasta de execução. Depois de fechar/reabrir o programa, carregue a entrada e selecione os **Históricos (opcional)**: relatórios RESULTADO_GERAL.csv do mesmo lote, conferidos por você. O motor aproveita sucessos anteriores, valida/copia suas certidões para a pasta nova e consulta o restante. Novos relatórios também conferem se o documento corresponde ao da entrada. O suporte aos relatórios antigos do motor recebido foi mantido; use-os somente quando tiver conferido que pertencem ao mesmo lote/documentos.
+**Retomar pendentes** consulta os casos ainda não concluídos na lista atual, em outra pasta de execução. Depois de fechar/reabrir o programa, carregue a entrada e selecione os **Históricos (opcional)**: relatórios RESULTADO_GERAL.xlsx do mesmo lote, conferidos por você. O motor aproveita sucessos anteriores, valida/copia suas certidões para a pasta nova e consulta o restante. Novos relatórios também conferem se o documento corresponde ao da entrada. O suporte aos relatórios antigos do motor recebido foi mantido; use-os somente quando tiver conferido que pertencem ao mesmo lote/documentos.
 
 ## Origem e verificação
 

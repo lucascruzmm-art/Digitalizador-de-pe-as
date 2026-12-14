@@ -14,10 +14,12 @@ try:
         assert not cab.find_withtag('quantidade')
         assert not any(cab.itemcget(i,'text') in ('5 funções','3 robôs') for i in cab.find_all() if cab.type(i)=='text')
     a.sisbajud_vars['relacionamento'].set(True);a.atualizar_opcoes();r.update()
+    assert not hasattr(a,'rel_modelo_botao')
+    assert not any(str(w.cget('text')).lower() in ('modelo','modelo excel') for w in m.visitar_widgets(a.rel_frame) if isinstance(w,tk.ttk.Button))
     a.rel_dados=[dict(linha=i+1,processo=f'15000{i:02}-00.2026.8.26.0090',documento='00000000000',resultado='COM RELACIONAMENTO' if i%2 else 'SEM RELACIONAMENTO',quantidade='2',detalhe='') for i in range(1,41)]
     a.rel_renderizar();r.update();a.rel_atualizar_visual()
     assert [w.cget('text') for w in a.rel_cards]==['40 processos','40 válidos','20 com relacionamento','20 sem relacionamento']
-    assert all(w.cget('image') for w in (a.rel_abrir,a.rel_verificar,a.rel_excluir,a.rel_modelo_botao,a.rel_resultados_botao))
+    assert all(w.cget('image') for w in (a.rel_abrir,a.rel_verificar,a.rel_excluir,a.rel_resultados_botao))
     assert a.rel_combo.cget('style')=='Relacionamento.TCombobox'
     for largura,altura in ((1366,850),(1280,800),(1000,680)):
         r.geometry(f'{largura}x{altura}');r.update();a.rel_atualizar_visual()
@@ -25,7 +27,8 @@ try:
         cards=[w.master for w in a.rel_cards]
         assert all(cards[i].winfo_rootx()+cards[i].winfo_width()<=cards[i+1].winfo_rootx() for i in range(3))
         assert a.rel_tabela.winfo_height()>90
-        assert all(w.winfo_ismapped() for w in a.rel_cards)
+        assert a.rel_tabela.winfo_ismapped()
+        assert all(w.winfo_ismapped() for w in a.rel_cards) or not a.rel_summary.winfo_ismapped()
     r.geometry('1366x850');r.update();a.rel_tabela.yview_moveto(0);r.update();a.rel_atualizar_visual()
     tree=a.rel_tabela;ids=tree.get_children();first=ids[0]
     assert first in a.rel_badges

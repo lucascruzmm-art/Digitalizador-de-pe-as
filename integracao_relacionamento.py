@@ -121,8 +121,6 @@ def criar_aplicativo(base, api):
             ttk.Label(bottom,textvariable=self.rel_execucao,image=self.icone('folder',tamanho=18),compound='left',style='Relacionamento.White.TLabel').pack(side='left')
             self.rel_resultados_botao=ttk.Button(bottom,text='Abrir resultados',image=self.icone('folder',tamanho=17),compound='left',command=self.rel_abrir_resultados)
             self.rel_resultados_botao.pack(side='right')
-            self.rel_modelo_botao=ttk.Button(bottom,text='Modelo Excel',image=self.icone('report',tamanho=17),compound='left',command=self.rel_modelo)
-            self.rel_modelo_botao.pack(side='right',padx=6)
             config = self.caixa_ignorar_erros.master
             self._rel_sidebar = []
             self._rel_botoes = [(w,str(w.cget('text'))) for w in api['visitar_widgets'](config) if isinstance(w,ttk.Button) and str(w.cget('text')) in ('Calibrar imagens','Conferir planilha e ações')]
@@ -226,7 +224,7 @@ def criar_aplicativo(base, api):
                     for widget in self.controles:widget.configure(state='disabled')
                 for widget in (self.entrada_pasta,self.botao_pasta,self.rel_abrir,self.rel_verificar):widget.configure(state='normal' if idle else 'disabled')
                 self.rel_combo.configure(state='readonly' if idle else 'disabled')
-                for widget in (self.rel_excluir,self.rel_modelo_botao):widget.configure(state='normal' if idle else 'disabled')
+                for widget in (self.rel_excluir,):widget.configure(state='normal' if idle else 'disabled')
                 for widget in (self.btn_lote,self.btn_individual):widget.configure(state='normal' if idle and self.rel_dados else 'disabled')
                 self.atualizar_botao_retomar()
 
@@ -495,7 +493,7 @@ def criar_aplicativo(base, api):
                     elif tipo=='mensagem':self.estado.set(str(dados));self.evento('log',str(dados))
                     elif tipo=='pasta':
                         self.rel_pasta_atual=str(dados);self.rel_execucao.set('Execução atual: '+Path(dados).name)
-                        historico=str(Path(dados)/'RESULTADO_GERAL.csv')
+                        historico=str(Path(dados)/'RESULTADO_GERAL.xlsx')
                         if historico not in self.rel_historicos:self.rel_historicos.append(historico)
                     elif tipo=='registro':
                         self.rel_historicos=[str(dados)]

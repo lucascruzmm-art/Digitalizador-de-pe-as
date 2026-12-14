@@ -81,7 +81,7 @@ def criar_aplicativo(base,api):
             self.rel_fim=ttk.Frame(app.rel_frame,style='Sidebar.TFrame',padding=(4,3))
             ttk.Label(self.rel_fim,textvariable=app.rel_execucao,style='Relacionamento.White.TLabel').pack(side='left')
             self.rel_atalhos=[]
-            for fonte,texto in [(app.rel_excluir,'Remover'),(app.rel_resultados_botao,'Resultados'),(app.rel_modelo_botao,'Modelo')]:
+            for fonte,texto in [(app.rel_excluir,'Remover'),(app.rel_resultados_botao,'Resultados')]:
                 copia=ttk.Button(self.rel_fim,text=texto,command=fonte.invoke,style='Adaptavel.TButton')
                 copia.pack(side='right',padx=2);self.rel_atalhos.append((copia,fonte))
             self.saj_barra=app.btn_excluir.master

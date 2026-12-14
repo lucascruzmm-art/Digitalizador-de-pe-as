@@ -39,7 +39,6 @@ class Aplicativo(tk.Tk):
         ttk.Label(campos,text='Planilha de entrada').grid(row=0,column=0,sticky='w',padx=(0,8))
         ttk.Entry(campos,textvariable=self.excel,state='readonly').grid(row=0,column=1,sticky='ew')
         self.botao(campos,'Carregar Excel / CSV',self.carregar).grid(row=0,column=2,padx=(6,0))
-        self.botao(campos,'Modelo Excel',self.modelo).grid(row=0,column=3,padx=(6,0))
         ttk.Label(campos,text='Pasta dos resultados').grid(row=1,column=0,sticky='w',pady=7)
         ttk.Entry(campos,textvariable=self.pasta,state='readonly').grid(row=1,column=1,sticky='ew')
         self.botao(campos,'Escolher pasta',self.escolher_pasta).grid(row=1,column=2,padx=(6,0))
@@ -121,7 +120,7 @@ class Aplicativo(tk.Tk):
         if p:self.pasta.set(p);self.salvar_config()
 
     def escolher_historicos(self):
-        caminhos=filedialog.askopenfilenames(parent=self,title='Históricos do mesmo lote para aproveitar resultados',filetypes=[('Histórico CSV ou registro individual','*.csv *.jsonl')])
+        caminhos=filedialog.askopenfilenames(parent=self,title='Históricos do mesmo lote para aproveitar resultados',filetypes=[('Histórico Excel/CSV ou registro individual','*.xlsx *.csv *.jsonl')])
         self.historicos=list(caminhos);self.estado.set(f'{len(caminhos)} histórico(s) selecionado(s). Use somente relatórios conferidos do mesmo lote.')
 
     def conexao(self):

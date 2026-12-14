@@ -224,7 +224,7 @@ class Persistencia(unittest.TestCase):
             self.assertEqual(info['resultados'],27)
             self.assertEqual(sum(r['resultado']=='COM RELACIONAMENTO' for r in registros),27)
             consultas=[]
-            r=executar(registros,tmp,historicos=[pasta/'RESULTADO_GERAL.csv'],consultar=lambda *a:(consultas.append(1) or (3,Mock())))
+            r=executar(registros,tmp,historicos=[pasta/'RESULTADO_GERAL.xlsx'],consultar=lambda *a:(consultas.append(1) or (3,Mock())))
             self.assertEqual(len(consultas),33);self.assertEqual(r['pesquisados'],60)
             self.assertEqual(len(p.ler_registro(r['registro_individual'])[1]),60)
 

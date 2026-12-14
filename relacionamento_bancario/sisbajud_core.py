@@ -516,27 +516,67 @@ def _csv_atomico(path, header, rows):
     tmp.replace(path)
 
 
+def _xlsx_atomico(path, header, rows):
+    from openpyxl import Workbook
+    from openpyxl.cell import WriteOnlyCell
+    from openpyxl.styles import Font, PatternFill
+    path = Path(path); tmp = path.with_name(path.stem+'.tmp.xlsx')
+    wb = Workbook(write_only=True); ws = wb.create_sheet('Relatório')
+    ws.freeze_panes='A2'
+    for i,nome in enumerate(header,1):
+        from openpyxl.utils import get_column_letter
+        ws.column_dimensions[get_column_letter(i)].width = 70 if nome == 'DETALHE' else 30
+    cells=[]
+    for value in header:
+        cell=WriteOnlyCell(ws,value=str(value));cell.data_type='s';cell.font=Font(bold=True,color='FFFFFF');cell.fill=PatternFill('solid',fgColor='0B3B70');cells.append(cell)
+    ws.append(cells)
+    for row in rows:
+        cells=[]
+        for value in row:
+            cell=WriteOnlyCell(ws,value='' if value is None else str(value));cell.data_type='s';cell.number_format='@';cells.append(cell)
+        ws.append(cells)
+    try:
+        wb.save(tmp);wb.close()
+        with tmp.open('rb') as f:os.fsync(f.fileno())
+        os.replace(tmp,path)
+    finally:
+        wb.close()
+        if tmp.exists():tmp.unlink()
+
+
+def ler_relatorio(path):
+    if Path(path).suffix.lower()=='.xlsx':
+        from openpyxl import load_workbook
+        wb=load_workbook(path,read_only=True,data_only=True)
+        try:
+            linhas=wb.active.iter_rows(values_only=True);campos=[str(v or '') for v in next(linhas,())]
+            return campos,[dict(zip(campos,('' if v is None else str(v) for v in linha))) for linha in linhas]
+        finally:wb.close()
+    with Path(path).open(encoding='utf-8-sig',newline='') as f:
+        leitor=csv.DictReader(f,delimiter=';');return leitor.fieldnames,list(leitor)
+
+
 def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                        cancelar=lambda: False, progresso=lambda dados: None, ao_salvar=lambda pasta, resultados: None,
                        armazenamento=None):
     """Executa lote sequencial. Retorna caminhos, contadores e motivo de parada.
-    historicos: relatórios RESULTADO_GERAL.csv deste core ou relatorio_execucao.csv
+    historicos: relatórios RESULTADO_GERAL.xlsx deste core ou relatorio_execucao.csv
     da v5.0.27, provenientes do mesmo lote e conferidos pelo operador.
     """
     elegiveis, multiplos, _ = ler_csv(origem)
     todos = dict(elegiveis)
     pasta = criar_pasta(Path(pasta_base))
-    geral = pasta/'RESULTADO_GERAL.csv'; negativos = pasta/'SEM_RELACIONAMENTO.csv'
+    geral = pasta/'RESULTADO_GERAL.xlsx'; negativos = pasta/'SEM_RELACIONAMENTO.xlsx'
     resultados = {c: ['PENDENTE', '', '', ''] for c in todos}
     resultados.update({c: ['MULTIPLOS_EXECUTADOS', '', str(n), ''] for c,n in multiplos})
     from collections import Counter
     status_contagens = Counter(r[0] for r in resultados.values())
     def salvar():
-        _csv_atomico(geral, ['PROCESSO','STATUS','RELACIONAMENTOS','DETALHE','DATA_HORA','DOCUMENTO'],
+        _xlsx_atomico(geral, ['PROCESSO','STATUS','RELACIONAMENTOS','DETALHE','DATA_HORA','DOCUMENTO'],
                      ([c,*r,todos.get(c,'')] for c,r in resultados.items()))
-        _csv_atomico(negativos, ['PROCESSO','STATUS'],
+        _xlsx_atomico(negativos, ['PROCESSO','STATUS'],
                      ([c,r[0]] for c,r in resultados.items() if r[0]=='SEM RELACIONAMENTO'))
-        _csv_atomico(pasta/'Processos_pendentes.csv', ['processo','cpf_cnpj'],
+        _xlsx_atomico(pasta/'Processos_pendentes.xlsx', ['processo','cpf_cnpj'],
                      ((c,d) for c,d in todos.items() if resultados[c][0] not in ('SEM RELACIONAMENTO','COM RELACIONAMENTO')))
         ao_salvar(pasta, {c:list(r) for c,r in resultados.items()})
     def contadores():
@@ -561,27 +601,26 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
     try:
         for arquivo in historicos:
             if cancelar():motivo='INTERROMPIDO';break
-            with open(arquivo, encoding='utf-8-sig', newline='') as f:
-                for linha in csv.DictReader(f, delimiter=';'):
-                    if cancelar():motivo='INTERROMPIDO';break
-                    r={k.lower():v for k,v in linha.items()}; c=formatar_cnj(r['processo'])
-                    status={'CERTIDAO_SALVA':'SEM RELACIONAMENTO','COM_RELACIONAMENTOS':'COM RELACIONAMENTO'}.get(r['status'],r['status'])
-                    if c not in todos or status not in ('SEM RELACIONAMENTO','COM RELACIONAMENTO'): continue
-                    if r.get('documento') and re.sub(r'\D','',r['documento']) != todos[c]:
-                        raise ValueError('Documento do histórico difere da planilha: '+c)
-                    q=int(r['relacionamentos'])
-                    if q<0 or (q==0)!=(status=='SEM RELACIONAMENTO'): raise ValueError('Histórico inconsistente: '+c)
-                    anterior=resultados[c]
-                    if anterior[0]!='PENDENTE' and (anterior[0]!=status or anterior[1]!=q): raise ValueError('Históricos conflitantes: '+c)
-                    detalhe=''
-                    if q==0:
-                        pdf=Path(r['detalhe']); validar_certidao(pdf,todos[c])
-                        if not nome_historico_certidao_compativel(pdf,c): raise ValueError('Nome histórico incompatível: '+c)
-                        final=caminho_certidao(pasta,c)
-                        if final.exists() and final.read_bytes()!=pdf.read_bytes(): raise ValueError('Certidões históricas conflitantes: '+c)
-                        if not final.exists(): shutil.copyfile(pdf,final)
-                        detalhe=str(final.resolve())
-                    registrar_resultado(c,status,q,detalhe)
+            for linha in ler_relatorio(arquivo)[1]:
+                if cancelar():motivo='INTERROMPIDO';break
+                r={k.lower():v for k,v in linha.items()}; c=formatar_cnj(r['processo'])
+                status={'CERTIDAO_SALVA':'SEM RELACIONAMENTO','COM_RELACIONAMENTOS':'COM RELACIONAMENTO'}.get(r['status'],r['status'])
+                if c not in todos or status not in ('SEM RELACIONAMENTO','COM RELACIONAMENTO'): continue
+                if r.get('documento') and re.sub(r'\D','',r['documento']) != todos[c]:
+                    raise ValueError('Documento do histórico difere da planilha: '+c)
+                q=int(r['relacionamentos'])
+                if q<0 or (q==0)!=(status=='SEM RELACIONAMENTO'): raise ValueError('Histórico inconsistente: '+c)
+                anterior=resultados[c]
+                if anterior[0]!='PENDENTE' and (anterior[0]!=status or anterior[1]!=q): raise ValueError('Históricos conflitantes: '+c)
+                detalhe=''
+                if q==0:
+                    pdf=Path(r['detalhe']); validar_certidao(pdf,todos[c])
+                    if not nome_historico_certidao_compativel(pdf,c): raise ValueError('Nome histórico incompatível: '+c)
+                    final=caminho_certidao(pasta,c)
+                    if final.exists() and final.read_bytes()!=pdf.read_bytes(): raise ValueError('Certidões históricas conflitantes: '+c)
+                    if not final.exists(): shutil.copyfile(pdf,final)
+                    detalhe=str(final.resolve())
+                registrar_resultado(c,status,q,detalhe)
         pendentes=[(c,d) for c,d in todos.items() if resultados[c][0]=='PENDENTE']
         if pendentes and not cancelar():
             url_minutas=_abrir_nova_minuta(page,log,timeout=180000,cancelar=cancelar)
@@ -639,6 +678,6 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
     finally:
         if armazenamento is None:salvar()
         else:armazenamento.finalizar(motivo)
-    return dict(pasta=pasta, sem_relacionamento_csv=negativos, resultado_geral_csv=geral,
-                pendentes_csv=pasta/'Processos_pendentes.csv', motivo=motivo, **contadores(),
+    return dict(pasta=pasta, sem_relacionamento_xlsx=negativos, resultado_geral_xlsx=geral, sem_relacionamento_csv=negativos, resultado_geral_csv=geral,
+                pendentes_xlsx=pasta/'Processos_pendentes.xlsx', pendentes_csv=pasta/'Processos_pendentes.xlsx', motivo=motivo, **contadores(),
                 **(armazenamento.resumo() if armazenamento is not None else {}))

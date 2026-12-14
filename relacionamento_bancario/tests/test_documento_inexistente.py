@@ -47,7 +47,7 @@ class Lote(unittest.TestCase):
    self.assertEqual(self.page.evaluate('window.consultas'),['01234567',fixture.D2])
    self.assertEqual(ret['pesquisados'],1);self.assertEqual(ret['sem_relacionamento'],0);self.assertFalse(list(Path(ret['pasta']).glob('*.pdf')))
    w=load_workbook(ret['resultado_excel']);self.assertEqual(w.active['C2'].value,'CPF/CNPJ INEXISTENTE');self.assertEqual(w.active['C3'].value,'COM RELACIONAMENTO');self.assertIn(mensagem,w['Detalhes']['F2'].value);w.close()
-   with Path(ret['resultado_geral_csv']).open(encoding='utf-8-sig',newline='') as arq:linhas=list(csv.DictReader(arq,delimiter=';'))
+   linhas=core.ler_relatorio(ret['resultado_geral_xlsx'])[1]
    self.assertEqual(linhas[0]['STATUS'],'CPF/CNPJ INEXISTENTE')
  def test_mensagem_vermelha_pula_apenas_o_primeiro_processo(self):self.executar()
  def test_alerta_nativo_tambem_segue_sem_repetir(self):self.executar(nativo=True)

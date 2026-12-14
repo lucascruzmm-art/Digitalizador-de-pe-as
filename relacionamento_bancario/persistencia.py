@@ -198,11 +198,11 @@ class Armazenamento:
                 geral = [[p,*v,docs.get(p,'')] for p,v in resultados.items()]
                 geral.extend([r['processo'],r['resultado'],'',r['detalhe'],r['data_hora'],r['documento_original']]
                              for r in self.entrada if not r.get('apto_consulta', True))
-                core._csv_atomico(self.pasta/'RESULTADO_GERAL.csv',
+                core._xlsx_atomico(self.pasta/'RESULTADO_GERAL.xlsx',
                     ['PROCESSO','STATUS','RELACIONAMENTOS','DETALHE','DATA_HORA','DOCUMENTO'], geral)
-                core._csv_atomico(self.pasta/'SEM_RELACIONAMENTO.csv', ['PROCESSO','STATUS'],
+                core._xlsx_atomico(self.pasta/'SEM_RELACIONAMENTO.xlsx', ['PROCESSO','STATUS'],
                     ([p,v[0]] for p,v in resultados.items() if v[0]=='SEM RELACIONAMENTO'))
-                core._csv_atomico(self.pasta/'Processos_pendentes.csv', ['processo','cpf_cnpj'],
+                core._xlsx_atomico(self.pasta/'Processos_pendentes.xlsx', ['processo','cpf_cnpj'],
                     ([p,docs.get(p,'')] for p,v in resultados.items() if v[0] not in SUCESSOS))
                 exportar_excel(self.pasta/'RESULTADO.xlsx', dados)
                 with self.lock:

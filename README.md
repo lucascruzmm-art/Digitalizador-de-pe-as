@@ -1,6 +1,10 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.83
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.84
 
-**Versão 1.3.79 aprovada pelo usuário e referência estável atual.**
+**Versão 1.3.83 aprovada pelo usuário e referência estável atual.**
+
+## Relacionamento: relatórios XLSX e remoção de Modelo — 1.3.84
+
+Os relatórios RESULTADO_GERAL, SEM_RELACIONAMENTO e Processos_pendentes passam a XLSX, junto de RESULTADO.xlsx e ENTRADA_CONSULTADA.xlsx. Preserva números como texto, zeros à esquerda e retomada por históricos antigos CSV ou pelos novos XLSX. Retira o botão Modelo do relacionamento integrado, compacto e avulso. Históricos existentes e registro individual preservados. Referência aprovada 1.3.83; validação desta revisão no ambiente real pendente.
 
 ## Juntada: importação e reconferência — 1.3.83
 
