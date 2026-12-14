@@ -18,13 +18,13 @@ spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module
 for quantidade in (2,40):
  pronto=threading.Event();parar=threading.Event();h={}
  def interface():
-  root=win32gui.CreateWindowEx(0,'STATIC','Sistema de Automacao da Justica - teste local',0x10CF0000,10,10,1000,760,0,0,0,None)
-  page=win32gui.CreateWindowEx(0,'STATIC','Visualizacao de Autos',0x50000000,0,0,980,700,root,0,0,None)
-  combo=win32gui.CreateWindowEx(0,'COMBOBOX','',0x50010003,10,165,217,180,page,0,0,None)
+  root=win32gui.CreateWindowEx(0,'STATIC','Sistema de Automacao da Justica - teste local',0x10CF0000,10,10,1000,760,0,0,win32api.GetModuleHandle(None),None)
+  page=win32gui.CreateWindowEx(0,'STATIC','Visualizacao de Autos',0x50000000,0,0,980,700,root,0,win32api.GetModuleHandle(None),None)
+  combo=win32gui.CreateWindowEx(0,'COMBOBOX','',0x50010003,10,165,217,180,page,0,win32api.GetModuleHandle(None),None)
   cbtexto=ctypes.create_unicode_buffer('Exibir em ordem cronologica')
   api(combo,0x143,0,ctypes.addressof(cbtexto))
   api(combo,0x14E,0,0)
-  tree=win32gui.CreateWindowEx(0,'SysTreeView32','',0x50010007,5,190,228,213,page,0,0,None)
+  tree=win32gui.CreateWindowEx(0,'SysTreeView32','',0x50010007,5,190,228,213,page,0,win32api.GetModuleHandle(None),None)
   for i in range(quantidade):
    texto='0000001-00.0000.8.26.0000' if i==0 else 'Documento '+str(i)
    buf=ctypes.create_unicode_buffer(texto);item=ITEM();item.mask=1;item.pszText=ctypes.cast(buf,w.LPWSTR);item.cchTextMax=len(buf)
@@ -32,7 +32,7 @@ for quantidade in (2,40):
    assert api(tree,0x1132,0,ctypes.addressof(ins))
   if quantidade==40:
    rr=win32gui.GetWindowRect(tree);pr=win32gui.GetWindowRect(page)
-   scroll=win32gui.CreateWindowEx(0,'SCROLLBAR','',0x50000001,rr[2]-17-pr[0],rr[1]-pr[1],17,rr[3]-rr[1],page,0,0,None)
+   scroll=win32gui.CreateWindowEx(0,'SCROLLBAR','',0x50000001,rr[2]-17-pr[0],rr[1]-pr[1],17,rr[3]-rr[1],page,0,win32api.GetModuleHandle(None),None)
    api(scroll,0xE2,0,100)
    win32gui.SetWindowPos(scroll,0,0,0,0,0,0x43)
    h['scroll']=scroll
@@ -50,6 +50,11 @@ for quantidade in (2,40):
    dados=m.principal.ler_barra_vertical(h['tree']);pt=((dados['rect'][0]+dados['rect'][2])//2,dados['rect'][1]+(dados['thumb_top']+dados['thumb_bottom'])//2)
    hit=win32gui.WindowFromPoint(pt);print('CONTROLE SEPARADO '+win32gui.GetClassName(hit),flush=True)
    assert hit==h['scroll'] and not win32gui.IsChild(h['tree'],hit)
+  x.acoes_integradas=('sigilo','liberacao');x.observador=NS(pid_saj=win32process.GetWindowThreadProcessId(h['root'])[1],janela_consulta=NS(handle=h['root']))
+  x.autos_hwnd=None;pg.moveTo(900,100)
+  assert x.focar_arvore_antes_de_confirmar_autos()
+  assert x.autos_hwnd is None,'O foco inicial não deve marcar autos como confirmados'
+  x.autos_hwnd=h['page']
   achado=x.preparar_foco_arvore();assert achado[0]==h['tree']
   assert win32gui.GetWindowText(h['combo'])=='Exibir em ordem cronologica'
   if quantidade==2:

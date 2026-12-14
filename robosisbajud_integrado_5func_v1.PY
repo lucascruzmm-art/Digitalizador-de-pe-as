@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.88'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.89'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -788,6 +788,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
             confirmado = self.reconhecer_autos_pelo_cabecalho(registro)
             if confirmado is None:
                 confirmado = self.reconhecer_autos_na_tela(registro)
+            if confirmado is None and self.focar_arvore_antes_de_confirmar_autos():
+                confirmado = self.reconhecer_autos_na_tela(registro)
             if confirmado is None:
                 raise RuntimeError('O número do processo não foi reconfirmado nos autos após a recuperação.')
         else:
@@ -967,7 +969,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
-        self.log('Consulta SAJ 1.3.88 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
+        self.log('Consulta SAJ 1.3.89 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
         if 'peticoes' in self.acoes_integradas:
             validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
@@ -1852,6 +1854,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.verificar()
         largura, altura = self.pg.size()
         regiao = (0, 80, min(600, largura), min(300, altura-80))
+        arvore=getattr(self,'_arvore_abertura_ret',None)
+        if arvore is not None:
+            regiao=(0,80,min(600,largura),min(altura-80,max(300,int(arvore[1])+60-80)))
         linhas = ler_arvore_com_ocr_windows(self.pg.screenshot(region=regiao), self.verificar)
         rotulo = reconhecer_autos_visiveis(linhas, registro['processo'], regiao[:2])
         if rotulo is None:
@@ -1959,6 +1964,73 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.aguardar(.2)
         return hwnd
 
+    def focar_arvore_antes_de_confirmar_autos(self):
+        """Só navega a árvore da página visível; ainda não autoriza ações documentais."""
+        if not any(a in ACOES_AUTOS for a in self.acoes_integradas):
+            return False
+        import win32gui as w
+        import win32process as p
+        consulta=getattr(self.observador,'janela_consulta',None)
+        base=int(getattr(consulta,'handle',0) or 0)
+        pid=getattr(self.observador,'pid_saj',None)
+        ativo=w.GetForegroundWindow()
+        if not base or not pid or not ativo or not w.IsWindow(base):
+            return False
+        raiz=w.GetAncestor(base,2) or base
+        if (p.GetWindowThreadProcessId(ativo)[1]!=pid or (w.GetAncestor(ativo,2) or ativo)!=raiz
+                or not w.IsWindowEnabled(raiz)):
+            return False
+        titulos=[];arvores=[]
+        def ler(h,extra):
+            if not w.IsWindowVisible(h) or p.GetWindowThreadProcessId(h)[1]!=pid:
+                return
+            if principal.normalizar(w.GetWindowText(h)).startswith('VISUALIZACAO DE AUTOS'):
+                titulos.append(h)
+            if 'TREE' in w.GetClassName(h).upper() and w.IsWindowEnabled(h):
+                e,t,d,b=w.GetWindowRect(h)
+                if 90<=d-e<=500 and b-t>60:
+                    sobre=w.WindowFromPoint((e+min(60,(d-e)//2),t+10))
+                    if sobre==h or w.IsChild(h,sobre):
+                        arvores.append(h)
+        ler(raiz,None);w.EnumChildWindows(raiz,ler,None)
+        paginas=set()
+        for arvore in arvores:
+            pagina=arvore;vistos=set()
+            while pagina and pagina not in vistos:
+                vistos.add(pagina)
+                e,t,d,b=w.GetWindowRect(pagina)
+                if (d-e>=400 and b-t>=250 and 'MDICLIENT' not in w.GetClassName(pagina).upper()
+                        and any(pagina==titulo or w.IsChild(pagina,titulo) for titulo in titulos)
+                        and (pagina!=raiz or principal.normalizar(w.GetWindowText(raiz)).startswith('VISUALIZACAO DE AUTOS'))):
+                    paginas.add(pagina);break
+                if pagina==raiz:
+                    break
+                pagina=w.GetParent(pagina)
+        if not paginas and titulos and arvores:
+            # Algumas versões desenham a legenda fora do contêiner MDI. A
+            # moldura conhecida serve só de âncora para o clique não mutante.
+            paginas.add(raiz)
+        if len(paginas)!=1:
+            return False
+        pagina=next(iter(paginas));anterior=getattr(self,'autos_hwnd',None)
+        try:
+            self.autos_hwnd=pagina  # Âncora temporária exclusivamente para foco/rolagem.
+            achado=self.preparar_foco_arvore()
+            if achado is None:
+                return False
+            hwnd,ret=achado
+            self.verificar()
+            if (w.GetForegroundWindow()!=ativo or not w.IsWindowVisible(hwnd)
+                    or not w.IsWindowEnabled(hwnd) or not w.IsChild(pagina,hwnd)):
+                return False
+            w.PostMessage(hwnd,0x0115,6,0)  # WM_VSCROLL / SB_TOP: expõe o número da raiz.
+            self.aguardar(.2)
+            self._arvore_abertura_ret=ret
+            self.log('Árvore preparada antes do reconhecimento dos autos; conferir número da raiz e depois procurar sigilo pela rolagem.')
+            return True
+        finally:
+            self.autos_hwnd=anterior
+
     def consultar_fluxo_e_abrir_autos(self, registro):
         self.garantir_fluxo()
         self.etapa('consultar o primeiro processo pelo Fluxo → Pesquisar → Alt+C')
@@ -1983,10 +2055,14 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     self.tecla('enter',pausa=.25)
             self.aguardar(.2)
 
+        foco_inicial_preparado=False
+        self._arvore_abertura_ret=None
         while time.monotonic() < limite:
             self.verificar()
             if self.transicao_isolada_concluida():
                 return
+            if not foco_inicial_preparado:
+                foco_inicial_preparado=self.focar_arvore_antes_de_confirmar_autos()
             if time.monotonic()-inicio_abertura >= TEMPO_BUSCA_PENDENCIAS_INTEGRADO and self.confirmar_ausencia_transicao_isolada(registro):
                 return
             if 'transicao' not in self.acoes_integradas and time.monotonic() < limite_pendencias:
@@ -3224,7 +3300,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.88', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.89', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -3849,7 +3925,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Label(cabecalho,text='Versão 1.3.88',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Label(cabecalho,text='Versão 1.3.89',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)

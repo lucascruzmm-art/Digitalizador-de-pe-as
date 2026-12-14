@@ -1,6 +1,10 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.88
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.89
 
 **Versão 1.3.83 aprovada pelo usuário e referência estável atual.**
+
+## Foco na árvore antes de confirmar os autos — 1.3.89
+
+Corrige a ordem da abertura: após F12, usa a rotina de clique na barra de rolagem ou no número da primeira linha antes da conferência dos autos. Expõe o topo da árvore para confirmar o CNJ da raiz quando o cabeçalho não fica legível; só então permite as ações e a rolagem habitual para procurar peças sigilosas. A recuperação também pode preparar esse foco. Ausência de peças aguardando liberação continua sendo constatação normal. Foram aprovados 50 scripts de regressão e testes de clique físico com controles do Windows, com e sem barra. Validação no SAJ real pendente; referência aprovada 1.3.83 e históricos preservados.
 
 ## Releitura dos campos sem bordas — 1.3.88
 
