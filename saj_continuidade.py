@@ -46,6 +46,8 @@ class Janela:
 def esperada(janela, fase, recuperando=False):
     titulo, fase = normalizar(janela.titulo), normalizar(fase)
     texto = normalizar(janela.texto)
+    if titulo == 'SPFORM' and not texto and not janela.botoes and fase == 'CLICAR NO BOTAO DE LIBERACAO' and not recuperando:
+        return True  # Construção transitória; a rotina de liberação limita a espera.
     if titulo == 'LIBERAR OS DOCUMENTOS NOS AUTOS DIGITAIS':
         return (classificar(janela) not in ('tecnica','conexao','sessao') and
                 (recuperando or fase in ('CLICAR NO BOTAO DE LIBERACAO',
@@ -86,7 +88,7 @@ def classificar(janela):
     if any(t in texto for t in ('SESSAO EXPIR', 'SESSAO ENCERR', 'EFETUE LOGIN',
                                 'AUTENTICACAO NECESSARIA', 'USUARIO NAO AUTENTICADO')):
         return 'sessao'
-    if any(t in texto for t in ('RECONECT', 'DESCONECT', 'CONNECTION LOST', 'ERRO DE COMUNICACAO', 'FALHA DE COMUNICACAO', 'CONEXAO PERDIDA', 'PERDA DE CONEXAO',
+    if any(t in texto for t in ('APLICACAO NAO CONECTADA', 'RECONECT', 'DESCONECT', 'CONNECTION LOST', 'ERRO DE COMUNICACAO', 'FALHA DE COMUNICACAO', 'CONEXAO PERDIDA', 'PERDA DE CONEXAO',
                                 'SEM CONEXAO', 'SERVIDOR INDISPONIVEL',
                                 'CONEXAO COM O SERVIDOR', 'NAO FOI POSSIVEL CONECTAR')):
         return 'conexao'

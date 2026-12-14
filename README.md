@@ -1,4 +1,8 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.77
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.78
+
+## Novas tentativas de liberação — 1.3.78
+
+Liberar peças passa a tentar até três vezes no mesmo processo antes de registrar a falha definitiva. Entre tentativas recupera a tela, reconsulta e reconfirma o processo, preservando outras ações concluídas. Aguarda até cinco segundos quando o formulário transitório spForm ainda está construindo a janela de liberação. Reconhece Aplicação não conectada como perda de conexão, usando a recuperação já existente. Parada manual e impossibilidade de restabelecer a tela mantêm a interrupção. Históricos e interface preservados; validação no SAJ real pendente.
 
 ## Janela de liberação — 1.3.77
 
