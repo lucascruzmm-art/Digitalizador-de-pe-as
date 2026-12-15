@@ -161,3 +161,36 @@ def diagnosticar(motor,motivo):
         detalhe+=' | página: '+str(pagina)+' '+w.GetClassName(pagina)+' '+str(w.GetWindowRect(pagina))+' | habilitada: '+str(bool(w.IsWindowEnabled(pagina)))
     motor.log(detalhe)
     motor.supervisor.registrar(None,'navegacao',detalhe)
+
+def retornar_autos_apos_liberacao(motor,tempo=6):
+    """Devolve o foco à página conhecida antes de Alt+L; não fecha nem assina diálogos."""
+    import win32gui as w
+    import win32process as p
+    pagina=getattr(motor,'autos_hwnd',None)
+    if not pagina or not w.IsWindow(pagina):raise RuntimeError('Página dos autos não disponível após liberar.')
+    raiz=w.GetAncestor(pagina,2) or pagina;pid=p.GetWindowThreadProcessId(pagina)[1]
+    limite=time.monotonic()+tempo;avisou=False
+    while True:
+        motor.verificar()
+        if not w.IsWindow(pagina) or not w.IsWindow(raiz):raise RuntimeError('A página dos autos foi fechada durante o retorno da liberação.')
+        ativo=w.GetForegroundWindow()
+        disponivel=(w.IsWindowVisible(pagina) and w.IsWindowEnabled(pagina) and w.IsWindowEnabled(raiz)
+                    and p.GetWindowThreadProcessId(raiz)[1]==pid)
+        if disponivel:
+            if ativo and (w.GetAncestor(ativo,2) or ativo)==raiz and p.GetWindowThreadProcessId(ativo)[1]==pid:
+                return
+            if not avisou:
+                motor.log('Liberação encerrada; devolver foco aos autos conhecidos antes de Limpar, sem repetir a assinatura.')
+                avisou=True
+            try:
+                w.SetForegroundWindow(raiz)
+            except Exception:
+                from pywinauto import Desktop
+                Desktop(backend='win32').window(handle=raiz).set_focus()
+            ativo=w.GetForegroundWindow()
+            if ativo and (w.GetAncestor(ativo,2) or ativo)==raiz and p.GetWindowThreadProcessId(ativo)[1]==pid:
+                motor.ativar_autos()
+                return
+        if time.monotonic()>=limite:
+            raise RuntimeError('Os autos não ficaram disponíveis após a liberação; não enviar Alt+L a outro formulário.')
+        motor.aguardar(.1)

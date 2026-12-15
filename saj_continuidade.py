@@ -49,6 +49,8 @@ FORMULARIOS_LIBERACAO=('LIBERAR OS DOCUMENTOS NOS AUTOS DIGITAIS','ASSINAR E LIB
 def esperada(janela, fase, recuperando=False):
     titulo, fase = normalizar(janela.titulo), normalizar(fase)
     texto = normalizar(janela.texto)
+    if titulo=='SPFORM' and not texto and not janela.botoes and fase=='RETORNAR AOS AUTOS APOS LIBERACAO':
+        return True  # Só aguardar/reativar página conhecida; rotina limita a seis segundos.
     if titulo == 'SPFORM' and not texto and not janela.botoes and fase == 'CLICAR NO BOTAO DE LIBERACAO' and not recuperando:
         return True  # Construção transitória; a rotina de liberação limita a espera.
     if titulo in FORMULARIOS_LIBERACAO:

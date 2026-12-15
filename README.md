@@ -1,6 +1,16 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.95
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.96
 
 **Versão 1.3.94 aprovada pelo usuário até o fluxo testado e referência atual.**
+
+## Continuidade após assinatura e seleção mais rápida — 1.3.96
+
+O usuário validou a janela Assinar e Liberar na 1.3.95, mas o log mostrou o foco remanescente em spForm após a assinatura. Agora o robô devolve o foco aos autos conhecidos e disponíveis, envia Alt+L diretamente e confirma que o campo Processo ficou vazio antes da próxima consulta. Dispensa a busca por imagem/OCR do botão Limpar nesse retorno. Uma liberação já concluída permanece registrada se houver falha de navegação; não repete assinatura para tentar limpar.
+
+A recuperação desse retorno dispõe de até dez segundos por tentativa e trinta no total, encerrando antes assim que a tela estiver pronta. Um diálogo bloqueador continua impedindo o atalho. Não fecha indiscriminadamente spForm nem envia Alt+L na janela de assinatura.
+
+Quando a ausência de peças sigilosas já foi conferida na árvore, evita repetir a preparação de foco antes da liberação. A seleção de todas as peças verifica os dois estados sem aguardar um segundo por imagem ausente e não faz pausa fixa após clicar. Mantém a confirmação da caixa marcada. A espera de oito segundos para o SAJ gravar permanece.
+
+Passaram 57 scripts de regressão, incluindo dois processos consecutivos com assinatura, foco em spForm, retorno aos autos e Alt+L, além de rejeição de modal bloqueador. A continuação corrigida aguarda teste no SAJ real. Referência aprovada 1.3.94 e históricos preservados.
 
 ## Assinar e Liberar os Documentos nos Autos Digitais — 1.3.95
 

@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.95",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.96",
   "data": "2026-12-15",
-  "revisao": "formulario_assinar_e_liberar_alt_a",
-  "situacao": "aguardando_validacao_assinar_liberar",
+  "revisao": "retorno_autos_pos_assinatura_e_selecao_liberacao_rapida",
+  "situacao": "aguardando_validacao_continuidade_pos_assinatura",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -1077,6 +1077,23 @@
     "janela_persistente_nao_e_sucesso": true,
     "recuperacao_fecha_apenas_formulario_reconhecido": true,
     "scripts_regressao": 56,
+    "validacao_usuario_pendente": true
+  },
+  "validacao_parcial_1_3_95": {
+    "confirmacao_usuario": "Passou no teste dessa janela de Assinar Liberar, mas não deu continuidade para o próximo processo.",
+    "escopo": "Assinatura validada; continuidade após a assinatura ainda requer correção."
+  },
+  "correcoes_1_3_96": {
+    "restaurar_foco_autos_conhecidos_apos_assinatura": true,
+    "alt_l_direto_apos_liberacao": true,
+    "conferir_campo_processo_vazio": true,
+    "preservar_liberacao_concluida_se_limpeza_falhar": true,
+    "recuperacao_pos_liberacao_ate_30s_sem_espera_fixa": true,
+    "selecionar_todas_sem_pausas_fixas": true,
+    "conferencia_caixa_marcada_preservada": true,
+    "ausencia_sigilo_evitar_foco_arvore_repetido": true,
+    "espera_gravacao_8s_preservada": true,
+    "scripts_regressao": 57,
     "validacao_usuario_pendente": true
   }
 }

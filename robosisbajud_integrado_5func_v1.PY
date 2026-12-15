@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.95'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.96'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -1105,7 +1105,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
-        self.log('Consulta SAJ 1.3.95 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
+        self.log('Consulta SAJ 1.3.96 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
         if 'peticoes' in self.acoes_integradas:
             validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
@@ -1409,8 +1409,36 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.pg.hotkey('alt','a')
             self.log('Janela Assinar e Liberar reconhecida; Alt+A enviado uma única vez.')
 
+    def selecionar_todas(self):
+        self.etapa('conferir o topo de Peças aguardando liberação')
+        painel=self.subir_aguardando_ate_topo()
+        if painel is None:return None
+        self.etapa('selecionar todas as peças aguardando liberação')
+        titulo=self.localizar('aguardando')
+        largura,altura=self.pg.size();x=max(0,titulo.left)
+        altura_caixa=max(principal.carregar_referencia('caixa_desmarcada').height,principal.carregar_referencia('caixa_marcada').height)
+        regiao=principal.normalizar_regiao((painel[0],painel[1],min(350,painel[2]-painel[0]),min(painel[3]-painel[1],max(26,altura_caixa*2))),self.pg.size())
+        limite=time.monotonic()+2
+        while True:
+            self.verificar()
+            vazia=self.localizar('caixa_desmarcada',tempo=0,opcional=True,regiao=regiao)
+            marcada=self.localizar('caixa_marcada',tempo=0,opcional=True,regiao=regiao)
+            caixas=[(c,estado) for c,estado in ((vazia,False),(marcada,True)) if c is not None]
+            if caixas:break
+            if time.monotonic()>=limite:raise RuntimeError('Caixa de selecionar todas não localizada na primeira linha; nenhuma peça individual marcada.')
+            self.aguardar(.1)
+        caixa,selecionada=min(caixas,key=lambda item:(item[0].top,item[0].left))
+        if not selecionada:
+            self.verificar();self.pg.click(self.pg.center(caixa))
+        rx=max(0,caixa.left-4);ry=max(0,caixa.top-4)
+        self.localizar('caixa_marcada',tempo=5,regiao=(rx,ry,min(caixa.width+8,largura-rx),min(caixa.height+8,altura-ry)))
+        return (x,max(0,titulo.top),min(450,largura-x),min(190,altura-max(0,titulo.top)))
+
     def liberar_pecas(self):
-        self.preparar_foco_arvore()
+        if not getattr(self,'sem_pecas_sigilosas',False):
+            self.preparar_foco_arvore()
+        else:
+            self.verificar()
         regiao = self.selecionar_todas()
 
         if regiao is None:
@@ -1453,6 +1481,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
             raise RuntimeError('A janela de liberação permaneceu aberta após o comando. Liberação não confirmada.')
 
         self._acao_gravacao_incerta=None
+        self._liberacao_concluida_aguarda_limpeza=bool(getattr(self,'autos_hwnd',None))
         return 'Peças liberadas; gravação automática aguardada'
 
     def tratar_sigilo(self):
@@ -2642,6 +2671,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         regiao = (painel[0],painel[1],painel[2]-painel[0],painel[3]-painel[1])
         grupo = self.localizar_grupo_sigilo(regiao,tempo=0,opcional=True)
         if grupo is None:
+            self.sem_pecas_sigilosas=True
             self.log('Grupo Peças sigilosas ausente no fim da árvore. Dispensar Cadastro e cadeado; seguir para a próxima ação.')
             return False
         if not self.saj_disponivel(grupo):
@@ -2758,6 +2788,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
     def processo_integrado(self, registro, acoes):
         acoes = normalizar_acoes(acoes)
         self.sem_pecas_sigilosas = False
+        self._liberacao_concluida_aguarda_limpeza=False
         self.decisao_pendente = False
         self.grupo_apos_peticoes = None
         self.acao_atual = ''
@@ -2953,6 +2984,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     self.pg.press('esc')
                     self.aguardar(.2)
             # A ativação exige a página conhecida do mesmo SAJ; um modal bloqueia.
+            if getattr(self,'_liberacao_concluida_aguarda_limpeza',False):
+                self.etapa('retornar aos autos após liberação')
+                navegacao.retornar_autos_apos_liberacao(self)
             self.ativar_autos()
             self.tela_atual = 'autos'
             self.limpar_para_proximo(recuperar=True)
@@ -3003,13 +3037,15 @@ class MotorIntegrado(MotorPrincipalAprovado):
             # identificada continua tendo seu próprio limite de até 180 s.
             while True:
                 consulta_fluxo=getattr(self,'tela_atual','') in ('fluxo','abrindo_fluxo')
-                orcamento=30 if consulta_fluxo else 10
+                retorno_liberacao=getattr(self,'_liberacao_concluida_aguarda_limpeza',False)
+                recuperacao_longa=consulta_fluxo or retorno_liberacao
+                orcamento=30 if recuperacao_longa else 10
                 inicio_recuperacao=supervisor.agora()
                 for tentativa in range(1, 4):
                     inicio_tentativa=supervisor.agora()
                     self.log('Recuperação SAJ: tentativa ' + str(tentativa) + '/3.')
                     try:
-                        with supervisor.prazo('preparar tela após ocorrência', min(10 if consulta_fluxo else 3 if tentativa<3 else 4,max(.1,orcamento-(supervisor.agora()-inicio_recuperacao)))):
+                        with supervisor.prazo('preparar tela após ocorrência', min(10 if recuperacao_longa else 3 if tentativa<3 else 4,max(.1,orcamento-(supervisor.agora()-inicio_recuperacao)))):
                             self.verificar()
                             if tentativa==3 and getattr(self,'autos_hwnd',None) and getattr(self,'tela_atual','')=='autos':
                                 self.log('Última alternativa: fechar a página auxiliar e restabelecer o Fluxo de Trabalho.')
@@ -3043,19 +3079,26 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def limpar_para_proximo(self, recuperar=False):
         if getattr(self,'tela_atual','')=='autos' and getattr(self,'autos_hwnd',None):
-            with self.supervisor.prazo('limpar e conferir campo Processo nos autos', 8):
+            retorno=getattr(self,'_liberacao_concluida_aguarda_limpeza',False)
+            with self.supervisor.prazo('limpar e conferir campo Processo nos autos',15 if retorno else 8):
+                if retorno:
+                    self.etapa('retornar aos autos após liberação')
+                    navegacao.retornar_autos_apos_liberacao(self)
                 self.etapa('limpar os autos para o próximo processo')
-                nativo=comando_rodape_nativo(self.autos_hwnd,'Limpar')
-                caixa=nativo[1] if nativo is not None and nativo[2] else None
-                if nativo is not None and not nativo[2]:
-                    raise RuntimeError('Limpar dos autos está desabilitado.')
-                if caixa is None:
-                    caixa=self.localizar_limpar_autos_visual()
-                if caixa is None or not self.saj_disponivel(caixa):
-                    navegacao.diagnosticar(self,'Limpar não confirmado no rodapé; tentar Alt+L somente após conferir autos e ausência de diálogo')
+                if retorno:
                     navegacao.limpar_autos(self)
                 else:
-                    self.pg.click(int(caixa.left+caixa.width//2),int(caixa.top+caixa.height//2))
+                    nativo=comando_rodape_nativo(self.autos_hwnd,'Limpar')
+                    caixa=nativo[1] if nativo is not None and nativo[2] else None
+                    if nativo is not None and not nativo[2]:
+                        raise RuntimeError('Limpar dos autos está desabilitado.')
+                    if caixa is None:
+                        caixa=self.localizar_limpar_autos_visual()
+                    if caixa is None or not self.saj_disponivel(caixa):
+                        navegacao.diagnosticar(self,'Limpar não confirmado no rodapé; tentar Alt+L somente após conferir autos e ausência de diálogo')
+                        navegacao.limpar_autos(self)
+                    else:
+                        self.pg.click(int(caixa.left+caixa.width//2),int(caixa.top+caixa.height//2))
                 self.aguardar(.15)
                 limite=time.monotonic()+5
                 while True:
@@ -3064,6 +3107,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     if rotulo is not None and self.saj_disponivel(rotulo):
                         if self.verificar_campo_limpo_visual(rotulo) is True:
                             self._arvore_abertura_ret=None
+                            self._liberacao_concluida_aguarda_limpeza=False
                             self.log('Autos limpos e campo Processo conferido; seguir imediatamente para o próximo número.')
                             return
                     if time.monotonic()>=limite:
@@ -3577,7 +3621,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.95', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.96', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -4180,7 +4224,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Label(cabecalho,text='Versão 1.3.95',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Label(cabecalho,text='Versão 1.3.96',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)
