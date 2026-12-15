@@ -1,6 +1,16 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.93
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.94
 
 **Versão 1.3.91 aprovada pelo usuário e referência estável atual.**
+
+## Seleção antes do F12 e recuperação do Fluxo — 1.3.94
+
+O log do cartório mostrou falha de reconhecimento da caixa após o primeiro Espaço, antes de enviar F12. O detector global dependia de pixels escuros e das cores de fundo branco/azul. Quando ele deixa de localizar a caixa depois da seleção, agora confere a mesma posição já identificada por borda e contraste, incluindo tique branco em caixa azul/escura. Continua exigindo evidência de marcação e não envia outro Espaço sobre caixa já marcada. Não presume seleção apenas porque a linha ficou azul.
+
+A confirmação após cada Espaço pode aguardar até 1,5 segundo, retornando antes quando já conferida. Se a seleção continuar inconclusiva, o log registra coordenadas esperadas/atuais e estado, sem enviar F12 às cegas. Símbolos de expansão são rejeitados.
+
+Na recuperação da pesquisa do Fluxo, cada tentativa tem até dez segundos e as três até trinta, evitando interromper Nova pesquisa antes de terminar no computador mais lento. Demais contextos mantêm seus prazos anteriores. Não acrescenta espera fixa a uma consulta já concluída.
+
+Passaram 55 scripts, incluindo pixels em temas claro/azul/escuro e escalas 100%, 125%, 150% e 200%, seleção com um Espaço e recuperação de consulta que leva cinco segundos. Validação no computador do cartório pendente. Referência aprovada 1.3.91, relatórios XLSX e históricos preservados. Beta avulsa de Minutar permanece separada.
 
 ## Relatórios somente XLSX — 1.3.93
 

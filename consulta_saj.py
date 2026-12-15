@@ -63,6 +63,75 @@ def caixas_de_processo(imagem, candidatos, ancora=None):
     return validas
 
 
+def checkbox_ancorado(imagem,esperada):
+    """Lê a mesma caixa por borda/contraste, inclusive tique branco em azul."""
+    import cv2
+    import numpy as np
+    from pyscreeze import Box
+    rgb=np.asarray(imagem.convert('RGB'),dtype=np.uint8)
+    x,y,w,h=map(int,esperada)
+    e=max(0,x-4);t=max(0,y-4);d=min(rgb.shape[1],x+w+4);b=min(rgb.shape[0],y+h+4)
+    rec=rgb[t:b,e:d]
+    if rec.size==0:return None
+    cinza=cv2.cvtColor(rec,cv2.COLOR_RGB2GRAY)
+    bordas=cv2.Canny(cinza,20,65)
+    contornos,_=cv2.findContours(bordas,cv2.RETR_LIST,cv2.CHAIN_APPROX_SIMPLE)
+    caixas=[]
+    for contorno in contornos:
+        l,c,a,z=cv2.boundingRect(contorno)
+        if not (abs(e+l-x)<=3 and abs(t+c-y)<=3 and abs(a-w)<=4 and abs(z-h)<=4 and min(a,z)>=8):continue
+        hull=cv2.convexHull(contorno)
+        poligono=cv2.approxPolyDP(hull,.04*cv2.arcLength(hull,True),True)
+        if not 4<=len(poligono)<=8 or cv2.contourArea(hull)<.75*a*z:continue
+        caixas.append((l,c,a,z))
+    if not caixas:
+        # Borda colorida pode se ligar ao tique no Canny. Conferir os quatro
+        # lados do quadrado na vizinhança ancorada, sem buscar outra linha.
+        exterior=np.concatenate((rec[0,:,:],rec[-1,:,:],rec[:,0,:],rec[:,-1,:]),axis=0)
+        base=np.median(exterior.astype('int16'),axis=0)
+        contraste=np.max(np.abs(rec.astype('int16')-base),axis=2)>35
+        candidatos=[]
+        for dx in range(-2,3):
+            for dy in range(-2,3):
+                for dw in range(-2,3):
+                    for dh in range(-2,3):
+                        l=x-e+dx;c=y-t+dy;a=w+dw;z=h+dh
+                        if l<0 or c<0 or l+a>rec.shape[1] or c+z>rec.shape[0] or min(a,z)<8:continue
+                        lados=[contraste[c,l+2:l+a-2],contraste[c+z-1,l+2:l+a-2],contraste[c+2:c+z-2,l],contraste[c+2:c+z-2,l+a-1]]
+                        if all(f.size and float(f.mean())>=.65 for f in lados):
+                            candidatos.append((sum(float(f.mean()) for f in lados)-.01*(abs(dx)+abs(dy)+abs(dw)+abs(dh)),(l,c,a,z)))
+        if candidatos:caixas=[max(candidatos,key=lambda q:q[0])[1]]
+    if not caixas:return None
+    l,c,a,z=min(caixas,key=lambda q:abs(q[0]+e-x)+abs(q[1]+t-y)+abs(q[2]-w)+abs(q[3]-h))
+    margem=max(2,int(round(min(a,z)*.20)))
+    miolo=cinza[c+margem:c+z-margem,l+margem:l+a-margem]
+    if min(miolo.shape,default=0)<4:return None
+    miolo_rgb=rec[c+margem:c+z-margem,l+margem:l+a-margem].astype('int16')
+    colorido=miolo_rgb.max(axis=2)-miolo_rgb.min(axis=2)>55
+    fundo=float(np.median(miolo[colorido])) if float(colorido.mean())>.15 else float(np.median(miolo))
+    mascara=miolo<min(160,fundo-45) if fundo>=180 else (miolo>max(180,fundo+50))|(miolo<max(0,fundo-60))
+    yy,xx=np.nonzero(mascara)
+    if len(xx)<=max(1,int(miolo.size*.035)):
+        estado=False if fundo>=210 else None
+    else:
+        estado=None
+        largura=int(xx.max()-xx.min()+1);altura=int(yy.max()-yy.min()+1)
+        if largura>=3 and altura>=3:
+            linha=int(mascara.sum(axis=1).argmax());coluna=int(mascara.sum(axis=0).argmax())
+            cruz=(abs(yy-linha)<=1)|(abs(xx-coluna)<=1)
+            if (mascara[linha,:].sum()>=largura*.8 and mascara[:,coluna].sum()>=altura*.8 and float(cruz.mean())>=.94):return None
+            # Tique: vértice inferior entre os braços, com diagonal direita longa.
+            for ponta in range(int(xx.min())+1,int(xx.max())):
+                centro=yy[abs(xx-ponta)<=1];esquerda=yy[xx<ponta-1];direita=yy[xx>ponta+1]
+                if len(centro) and len(esquerda) and len(direita):
+                    base=float(np.percentile(centro,75))
+                    if base-float(np.median(esquerda))>=1 and base-float(np.median(direita))>=1:
+                        estado=True;break
+    if estado is None:return None
+    # A caixa é ancorada na linha já conferida; fundo da linha não determina o estado.
+    return Box(e+l,t+c,a,z),estado,'contraste'
+
+
 @dataclass(frozen=True)
 class Alvo:
     hwnd: int
@@ -236,7 +305,7 @@ class ConsultaConferida:
             self.log('Seleção: Espaço '+str(tentativa)+'/2; conferir se a caixa ficou marcada.')
             self.pg.press('space')
             self.aguardar(.5)
-            if self.aguardar_caixa_marcada(caixa,tempo=.5):
+            if self.aguardar_caixa_marcada(caixa,tempo=1.5):
                 self.log('Caixa marcada e conferida após '+str(tentativa)+' Espaço(s).')
                 return
             atual,estado,_ = self.caixa_resultado_visivel()
@@ -246,6 +315,7 @@ class ConsultaConferida:
                 self.log('Caixa marcada na reconferência; nenhuma tecla adicional enviada.')
                 return
             if not mesma_linha or estado is not False:
+                self.log('Seleção não confirmada: caixa esperada '+str(tuple(caixa))+'; caixa atual '+str(tuple(atual) if atual is not None else None)+'; estado '+str(estado)+'. Nenhuma tecla adicional enviada.')
                 raise RuntimeError('A caixa não permaneceu desmarcada na mesma linha; nenhuma tecla adicional enviada.')
             caixa = atual
         # Recurso já existente: um único clique, somente com estado desmarcado
@@ -417,6 +487,7 @@ class ConsultaConferida:
     def preparar_regiao_resultado(self):
         self._ancora_selecao = None
         self._ultima_caixa_resultado = None
+        self._ultimo_estado_contraste = None
         return super().preparar_regiao_resultado()
 
     def caixa_resultado_visivel(self):
@@ -432,6 +503,17 @@ class ConsultaConferida:
         if len(candidatos)>1:
             raise RuntimeError('Mais de uma caixa de processo foi encontrada na área do resultado. Nenhuma caixa foi escolhida.')
         if not candidatos:
+            if local is not None:
+                leitura=checkbox_ancorado(captura,local)
+                if leitura is not None:
+                    c,estado,fundo=leitura
+                    absoluto=Box(int(x+c.left),int(y+c.top),int(c.width),int(c.height))
+                    self._ultima_caixa_resultado=absoluto
+                    assinatura=(tuple(absoluto),estado)
+                    if getattr(self,'_ultimo_estado_contraste',None)!=assinatura:
+                        self.log('Caixa da mesma linha reconhecida por borda/contraste: '+('marcada' if estado else 'desmarcada')+'.')
+                        self._ultimo_estado_contraste=assinatura
+                    return absoluto,estado,fundo
             self._ultima_caixa_resultado = None
             return None,None,None
         caixa,estado,fundo = candidatos[0]

@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.93",
-  "data": "2026-12-14",
-  "revisao": "relatorios_somente_xlsx",
-  "situacao": "aguardando_validacao_exportacao_xlsx",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.94",
+  "data": "2026-12-15",
+  "revisao": "checkbox_ancorado_temas_e_prazo_recuperacao_fluxo",
+  "situacao": "aguardando_validacao_cartorio",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -1048,5 +1048,18 @@
     "scripts_regressao": 54,
     "teste_relatorios_relacionamento": true,
     "validacao_usuario_pendente": true
+  },
+  "correcoes_1_3_94": {
+    "checkbox_ancorado_borda_contraste": true,
+    "tique_branco_azul_ou_escuro": true,
+    "escala_100_125_150_200_simulada": true,
+    "sem_segundo_espaco_quando_marcada": true,
+    "simbolo_expansao_nao_e_tique": true,
+    "espera_conferencia_selecao_segundos": 1.5,
+    "recuperacao_fluxo_por_tentativa_segundos": 10,
+    "recuperacao_fluxo_total_maximo_segundos": 30,
+    "demais_contextos_orcamento_anterior_preservado": true,
+    "scripts_regressao": 55,
+    "validacao_cartorio_pendente": true
   }
 }

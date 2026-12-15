@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.93'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.94'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -1105,7 +1105,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
-        self.log('Consulta SAJ 1.3.93 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
+        self.log('Consulta SAJ 1.3.94 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
         if 'peticoes' in self.acoes_integradas:
             validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
@@ -2967,12 +2967,14 @@ class MotorIntegrado(MotorPrincipalAprovado):
             # Orçamento local de 10 s, com estratégias diferentes. A conexão
             # identificada continua tendo seu próprio limite de até 180 s.
             while True:
+                consulta_fluxo=getattr(self,'tela_atual','') in ('fluxo','abrindo_fluxo')
+                orcamento=30 if consulta_fluxo else 10
                 inicio_recuperacao=supervisor.agora()
                 for tentativa in range(1, 4):
                     inicio_tentativa=supervisor.agora()
                     self.log('Recuperação SAJ: tentativa ' + str(tentativa) + '/3.')
                     try:
-                        with supervisor.prazo('preparar tela após ocorrência', min(3 if tentativa<3 else 4,max(.1,10-(supervisor.agora()-inicio_recuperacao)))):
+                        with supervisor.prazo('preparar tela após ocorrência', min(10 if consulta_fluxo else 3 if tentativa<3 else 4,max(.1,orcamento-(supervisor.agora()-inicio_recuperacao)))):
                             self.verificar()
                             if tentativa==3 and getattr(self,'autos_hwnd',None) and getattr(self,'tela_atual','')=='autos':
                                 self.log('Última alternativa: fechar a página auxiliar e restabelecer o Fluxo de Trabalho.')
@@ -2992,7 +2994,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
                             try:self.aguardar(.2)
                             except continuidade.FalhaEtapa:pass
                 if supervisor.conexao_desde is None:
-                    self.pausar_indisponibilidade('Não foi possível restabelecer a consulta do SAJ após 3 estratégias de recuperação em até 10 segundos.')
+                    self.pausar_indisponibilidade('Não foi possível restabelecer a consulta do SAJ após 3 estratégias de recuperação em até '+str(orcamento)+' segundos.')
                 self.evento('fase', 'Aguardando SAJ: recuperação da conexão (até 3 minutos)')
                 # Não executar a próxima linha até o retorno e limpeza confirmados.
                 try:
@@ -3540,7 +3542,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.93', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.94', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -4143,7 +4145,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Label(cabecalho,text='Versão 1.3.93',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Label(cabecalho,text='Versão 1.3.94',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)
