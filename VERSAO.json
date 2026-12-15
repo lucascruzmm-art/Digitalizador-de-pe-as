@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.97",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.98",
   "data": "2026-12-15",
-  "revisao": "cnj_raiz_ampliada_sem_alterar_digitos_e_recuperacao_abertura",
-  "situacao": "aguardando_validacao_reconhecimento_raiz",
+  "revisao": "relacionamento_limite_20_tentativas",
+  "situacao": "aguardando_validacao_limite_20",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -1109,6 +1109,14 @@
     "recuperacao_abrindo_autos_ate_30s_sem_espera_fixa": true,
     "ausencia_pecas_resultado_normal_preservado": true,
     "scripts_regressao": 58,
+    "validacao_usuario_pendente": true
+  },
+  "correcoes_1_3_98": {
+    "limite_tentativas_relacionamento": 20,
+    "primeira_tentativa_incluida": true,
+    "intervalo_segundos": 3,
+    "seguir_apos_limite": true,
+    "ultimo_erro_preservado": true,
     "validacao_usuario_pendente": true
   }
 }

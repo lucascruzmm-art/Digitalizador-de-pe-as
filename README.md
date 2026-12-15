@@ -1,4 +1,9 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.97
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.98
+
+## Relacionamento: máximo de 20 tentativas — 1.3.98
+
+O relacionamento passa de 100 para 20 tentativas no total por processo, incluindo a primeira. Mantém três segundos entre tentativas (no máximo 19 intervalos). Aceita sucesso na vigésima tentativa. Após vinte falhas, registra LIMITE DE TENTATIVAS com o último motivo e segue para a próxima linha, reiniciando o contador. Erros cadastrais já classificados para seguir imediatamente mantêm esse comportamento.
+
 
 **Versão 1.3.96 aprovada pelo usuário e referência estável atual.**
 
@@ -212,7 +217,7 @@ Atualize a **pasta completa**, abra **iniciar.bat na raiz**, confira **Versão 1
 
 Quando o Sisbajud informar que o **CPF/CNPJ é inexistente na base de dados da Receita Federal**, o robô registra **CPF/CNPJ INEXISTENTE**, preserva a mensagem original nos detalhes e **segue ao próximo processo, sem repetir a consulta**. A ocorrência entra no contador de erros e em Retomar erros. Não gera certidão nem registra SEM RELACIONAMENTO, porque não houve consulta concluída do documento.
 
-O aviso de **situação cadastral não regular/ativa** continua apenas informativo e permite concluir a consulta, conforme a 1.3.64. Mantém erros de CPF/CNPJ inválido e cadastro/RFB, 3 segundos/100 tentativas para falhas temporárias, históricos, exibição adaptável e demais motores.
+O aviso de **situação cadastral não regular/ativa** continua apenas informativo e permite concluir a consulta, conforme a 1.3.64. Mantém erros de CPF/CNPJ inválido e cadastro/RFB, 3 segundos/20 tentativas para falhas temporárias, históricos, exibição adaptável e demais motores.
 
 A alteração é compartilhada pelo integrado e pelo avulso. Atualize a **pasta completa**, abra **iniciar.bat na raiz** e confira **Versão 1.3.65**. [Validação e detalhes](docs/VALIDACAO_1_3_65.md). Registros anteriores abaixo.
 
@@ -220,7 +225,7 @@ A alteração é compartilhada pelo integrado e pelo avulso. Atualize a **pasta 
 
 O aviso **“CPF/CNPJ informado não está com a situação cadastral regular/ativo na Receita Federal”** é informativo. O robô dispensa o aviso quando houver botão de fechamento identificado e **continua a mesma consulta até ler a quantidade de relacionamentos**, independentemente da cor do painel. Esse aviso também é reconhecido em alerta nativo e não aparece como erro, pendência ou observação na planilha de resultados.
 
-Com quantidade positiva, registra **COM RELACIONAMENTO**. Com zero, segue a geração/validação da certidão e registra **SEM RELACIONAMENTO**. O aviso sozinho não comprova qualquer resultado. Erro real de cadastro/RFB, CPF/CNPJ inválido e excesso de requisições continuam com seus tratamentos próprios; as tentativas temporárias permanecem em **3 segundos / 100 tentativas por processo**.
+Com quantidade positiva, registra **COM RELACIONAMENTO**. Com zero, segue a geração/validação da certidão e registra **SEM RELACIONAMENTO**. O aviso sozinho não comprova qualquer resultado. Erro real de cadastro/RFB, CPF/CNPJ inválido e excesso de requisições continuam com seus tratamentos próprios; as tentativas temporárias permanecem em **3 segundos / 20 tentativas por processo**.
 
 A correção é compartilhada pelo integrado e pelo avulso. Exibição adaptável, históricos, juntada NEGATIVO 938 e demais motores foram preservados. As propostas da auditoria de continuidade e “Todas as pendências” não foram implementadas nesta revisão.
 
@@ -233,7 +238,7 @@ Para abrir esta versão, extraia a pasta completa e execute **iniciar.bat** na r
 ## Relacionamento: ocorrências, tentativas e exibição — 1.3.63
 
 - **Erro de cadastro na RFB/Receita Federal** e **CPF/CNPJ inválido apontado pelo Sisbajud:** registra a ocorrência e a mensagem original e segue ao próximo processo, sem repetir esse documento.
-- Outros avisos, excesso de requisições, demora/ausência de tabela ou quantidade não reconhecida: **3 segundos** entre tentativas, até **100 tentativas no total por processo**, incluindo a primeira. Uma resposta válida na centésima é aceita. Após a centésima falha, registra **LIMITE DE TENTATIVAS**, com o último erro, e continua. O contador reinicia no próximo processo. Falhas temporárias ao reconstruir a pesquisa também consomem o limite.
+- Outros avisos, excesso de requisições, demora/ausência de tabela ou quantidade não reconhecida: **3 segundos** entre tentativas, até **20 tentativas no total por processo**, incluindo a primeira. Uma resposta válida na vigésima é aceita. Após a vigésima falha, registra **LIMITE DE TENTATIVAS**, com o último erro, e continua. O contador reinicia no próximo processo. Falhas temporárias ao reconstruir a pesquisa também consomem o limite.
 - Resultados dessas falhas não são SEM RELACIONAMENTO e não geram certidão negativa. Continuam disponíveis na aba Detalhes/CSV, no contador de erros e em Retomar erros.
 - Os painéis do **integrado — SAJ, desdobramento e relacionamento —** agora usam a apresentação compacta nas janelas baixas ou com escala maior: no SAJ, os cartões viram um resumo em linha; nos painéis Sisbajud, conexão e seletor ficam juntos. Os comandos ocupam uma faixa menor. A lista e suas barras vertical/horizontal continuam acessíveis; em janela maior, voltam os cartões completos. Seleção, aba e dados permanecem.
 

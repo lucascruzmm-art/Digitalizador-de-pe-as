@@ -123,16 +123,16 @@ class Retentativas(unittest.TestCase):
     self.assertEqual(self.page.evaluate('window.consultas'),['01234567',D2]);self.assertEqual(self.esperas,[])
     self.assertEqual([r['resultado'] for r in rows],['CPF/CNPJ INVÁLIDO','COM RELACIONAMENTO'])
     self.assertIn(mensagem,rows[0]['detalhe']);self.assertEqual(ret['sem_relacionamento'],0)
- def test_100_falhas_exatas_99_pausas_e_proximo_processo(self):
+ def test_20_falhas_exatas_19_pausas_e_proximo_processo(self):
   from playwright.sync_api import Locator
   self.site({'01234567':[dict(texto='Excesso de requisições',snack=True)],D2:[dict(qtd=1)]})
-  # Acelera só digitação/esperas da página fictícia; o laço de produção conserva 100 e 3 s.
+  # Acelera só digitação/esperas da página fictícia; o laço de produção conserva 20 e 3 s.
   with patch.object(Locator,'press_sequentially',lambda alvo,texto,**kw:alvo.fill(texto)),patch.object(self.page,'wait_for_timeout',return_value=None):
    ret,rows=self.executar([registro(P1,D1,2),registro(P2,D2,3)])
-  self.assertEqual(self.page.evaluate('window.consultas'),['01234567']*100+[D2])
-  self.assertEqual(self.esperas,[3]*99)
+  self.assertEqual(self.page.evaluate('window.consultas'),['01234567']*20+[D2])
+  self.assertEqual(self.esperas,[3]*19)
   self.assertEqual([r['resultado'] for r in rows],['LIMITE DE TENTATIVAS','COM RELACIONAMENTO'])
-  self.assertIn('100 tentativas',rows[0]['detalhe']);self.assertIn('Excesso de requisições',rows[0]['detalhe'])
+  self.assertIn('20 tentativas',rows[0]['detalhe']);self.assertIn('Excesso de requisições',rows[0]['detalhe'])
   self.assertEqual(ret['sem_relacionamento'],0);self.assertFalse(list(Path(ret['pasta']).glob('*.pdf')))
   w=load_workbook(ret['resultado_excel']);self.assertEqual(w.active['C2'].value,'LIMITE DE TENTATIVAS');self.assertEqual(w.active['C3'].value,'COM RELACIONAMENTO');w.close()
 
@@ -145,17 +145,17 @@ class RegrasDeTentativas(unittest.TestCase):
    self.assertIsInstance(core._erro_aviso(texto),core.ErroCadastroRFB)
   self.assertIs(type(core._erro_aviso('Serviço temporariamente indisponível')),core.AvisoConsulta)
   self.assertIsInstance(core._erro_aviso('Excesso de requisições'),core.LimiteConsultas)
- def test_sucesso_na_centesima_tentativa_e_contagem_reiniciada_no_proximo(self):
+ def test_sucesso_na_vigesima_tentativa_e_contagem_reiniciada_no_proximo(self):
   page=self.pagina();falha=core.ConsultaSemResposta('Sem tabela')
-  with patch.object(core,'_consultar_uma_vez',side_effect=[falha]*99+[(2,'linha'),(3,'outra')]) as consulta,patch.object(core,'_reiniciar_pesquisa'),patch.object(core,'_fechar_avisos_consulta'),patch.object(core,'_esperar_nova_tentativa') as espera:
+  with patch.object(core,'_consultar_uma_vez',side_effect=[falha]*19+[(2,'linha'),(3,'outra')]) as consulta,patch.object(core,'_reiniciar_pesquisa'),patch.object(core,'_fechar_avisos_consulta'),patch.object(core,'_esperar_nova_tentativa') as espera:
    self.assertEqual(core.consultar(page,D2,lambda t:None),(2,'linha'))
    self.assertEqual(core.consultar(page,D2,lambda t:None),(3,'outra'))
-  self.assertEqual(consulta.call_count,101);self.assertEqual(espera.call_count,99)
+  self.assertEqual(consulta.call_count,21);self.assertEqual(espera.call_count,19)
   self.assertTrue(all(c.args[1]==3 for c in espera.call_args_list));self.assertEqual(page.remove_listener.call_count,2)
- def test_falha_temporaria_de_reconstrucao_tambem_respeita_100(self):
+ def test_falha_temporaria_de_reconstrucao_tambem_respeita_20(self):
   page=self.pagina()
   with patch.object(core,'_consultar_uma_vez',side_effect=core.ConsultaSemResposta('Sem tabela')) as consulta,patch.object(core,'_reiniciar_pesquisa',side_effect=RuntimeError('Minutas indisponíveis')) as reiniciar,patch.object(core,'_fechar_avisos_consulta'),patch.object(core,'_esperar_nova_tentativa') as espera:
-   with self.assertRaisesRegex(core.ConsultaEsgotada,'100 tentativas'):core.consultar(page,D2,lambda t:None)
-  self.assertEqual(consulta.call_count,1);self.assertEqual(reiniciar.call_count,99);self.assertEqual(espera.call_count,99)
+   with self.assertRaisesRegex(core.ConsultaEsgotada,'20 tentativas'):core.consultar(page,D2,lambda t:None)
+  self.assertEqual(consulta.call_count,1);self.assertEqual(reiniciar.call_count,19);self.assertEqual(espera.call_count,19)
   page.remove_listener.assert_called_once()
 if __name__=='__main__':unittest.main(verbosity=2)

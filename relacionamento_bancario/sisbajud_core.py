@@ -8,7 +8,7 @@ from datetime import datetime
 from collections import defaultdict
 URL = 'https://sisbajud.cnj.jus.br/'
 INTERVALO_TENTATIVAS_SEGUNDOS = 3
-LIMITE_TENTATIVAS = 100
+LIMITE_TENTATIVAS = 20
 COL_PROCESSO = ('processo', 'numero_processo', 'numero do processo', 'número do processo')
 COL_DOC = ('cpf_cnpj', 'cpf/cnpj', 'cpf', 'cnpj', 'documento', 'cpf/cnpj do executado', 'documento do executado', 'documento_executado')
 def normalizar_cabecalho(s):
@@ -272,7 +272,7 @@ def _esperar_nova_tentativa(page,segundos,cancelar,log=print):
 
 
 def consultar(page, documento, log=print, cancelar=lambda: False, url_minutas=None):
-    """Até 100 tentativas por processo; erros cadastrais não são repetidos."""
+    """Até 20 tentativas por processo; erros cadastrais não são repetidos."""
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     from urllib.parse import urlsplit
     documento=documento_consulta(documento)
