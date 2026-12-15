@@ -1,6 +1,14 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.96
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.97
 
-**Versão 1.3.94 aprovada pelo usuário até o fluxo testado e referência atual.**
+**Versão 1.3.96 aprovada pelo usuário e referência estável atual.**
+
+## Reconhecimento do processo pela raiz ampliada — 1.3.97
+
+O novo log mostrou uma falha anterior à procura de peças: o OCR do cabeçalho juntou uma borda ao foro e a releitura capturou o contêiner inteiro. O robô não chegou a avaliar se havia sigilo ou liberação. Agora, se o cabeçalho não confirmar o CNJ, relê em tamanho triplo a primeira linha da árvore já exposta e exige o número completo exato. Confere título dos autos, rótulo Processo, árvore nativa visível e habilitada, geometria, foco, PID e contêiner antes de continuar. Não exclui dígitos ambíguos para forçar correspondência.
+
+A recuperação após F12 ainda inconclusivo passa a ter o mesmo orçamento das consultas do Fluxo: até dez segundos por tentativa e trinta no total, terminando antes se a tela ficar pronta. Evita cortar Nova pesquisa em três segundos nessa fase.
+
+Ausência de sigilo ou de peças aguardando liberação continua sendo resultado normal. Os testes exercitam limpeza e segunda linha em cinco combinações de ações. Mantém o retorno por Alt+L após assinatura e todas as demais regras aprovadas. Passaram 58 scripts. Esta correção aguarda teste no SAJ real; referência aprovada 1.3.96 e históricos preservados.
 
 ## Continuidade após assinatura e seleção mais rápida — 1.3.96
 

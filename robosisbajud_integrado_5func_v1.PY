@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.96'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.97'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -1105,7 +1105,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
-        self.log('Consulta SAJ 1.3.96 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
+        self.log('Consulta SAJ 1.3.97 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
         if 'peticoes' in self.acoes_integradas:
             validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
@@ -2091,6 +2091,48 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     return Box(e,(t+b)//2-18,min(40,d-e),10)
         return None
 
+    def reler_cnj_raiz_arvore(self, linhas, registro, origem):
+        """Confere o CNJ exato na raiz exposta; não corrige dígitos do cabeçalho."""
+        import win32gui as w
+        import win32process as p
+        from pyscreeze import Box
+        arvore=getattr(self,'_arvore_abertura_hwnd',None)
+        ret=getattr(self,'_arvore_abertura_ret',None)
+        if not arvore or ret is None:return None
+        esperado=principal.digitos(registro['processo'])
+        palavras=[v for l in linhas for v in (l.get('words') or [l])]
+        rotulos=[v for v in palavras if principal.normalizar(v['text'])=='PROCESSO'
+                 and v['left']<160 and 20<=v['top']<=130]
+        if (len(esperado)!=20 or len(rotulos)!=1 or not any(
+                'VISUALIZACAO DE AUTOS' in principal.normalizar(l['text']) and l['top']<100 for l in linhas)):
+            return None
+        ativo=w.GetForegroundWindow();pid=getattr(self.observador,'pid_saj',None)
+        if (not ativo or not pid or not w.IsWindow(arvore) or not w.IsWindowVisible(arvore)
+                or not w.IsWindowEnabled(arvore) or 'TREE' not in w.GetClassName(arvore).upper()
+                or tuple(w.GetWindowRect(arvore))!=tuple(ret)
+                or p.GetWindowThreadProcessId(ativo)[1]!=pid or p.GetWindowThreadProcessId(arvore)[1]!=pid
+                or w.GetAncestor(arvore,2)!=w.GetAncestor(ativo,2)):
+            return None
+        e,t,d,b=ret;altura=min(32,b-t)
+        if d-e<90 or altura<16:return None
+        # Só a primeira linha da árvore, sem conteúdo do PDF ou documentos abaixo.
+        ponto=(int(e+min(80,(d-e)//2)),int(t+8));sobre=w.WindowFromPoint(ponto)
+        if sobre!=arvore and not w.IsChild(arvore,sobre):return None
+        self.verificar()
+        imagem=self.pg.screenshot(region=(int(e+1),int(t+1),int(d-e-2),int(altura)))
+        imagem=imagem.resize((imagem.width*3,imagem.height*3))
+        lidas=ler_arvore_com_ocr_windows(imagem,self.verificar,tempo=4)
+        candidatos=[l for l in lidas if l['top']<60 and re.search(
+            r'(?<![0-9])'+re.escape(str(registro['processo']))+r'(?![0-9])',str(l['text']))]
+        if len(candidatos)!=1 or principal.digitos(candidatos[0]['text'])!=esperado:return None
+        if (w.GetForegroundWindow()!=ativo or not w.IsWindowVisible(arvore)
+                or tuple(w.GetWindowRect(arvore))!=tuple(ret)):
+            return None
+        self.log('CNJ completo conferido por releitura ampliada da primeira linha da árvore; não usar dígitos incertos do cabeçalho.')
+        r=rotulos[0]
+        return Box(int(origem[0]+r['left']),int(origem[1]+r['top']),
+                   int(min(r['width'],max(25,r['height']*4))),max(8,int(r['height'])))
+
     def reconhecer_autos_na_tela(self, registro):
         import win32gui
         import win32process
@@ -2102,6 +2144,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
             regiao=(0,80,min(600,largura),min(altura-80,max(300,int(arvore[1])+60-80)))
         linhas = ler_arvore_com_ocr_windows(self.pg.screenshot(region=regiao), self.verificar)
         rotulo = reconhecer_autos_visiveis(linhas, registro['processo'], regiao[:2])
+        if rotulo is None:
+            rotulo = self.reler_cnj_raiz_arvore(linhas,registro,regiao[:2])
         if rotulo is None:
             rotulo = self.reler_campos_cnj_sem_bordas(linhas,registro,regiao[:2])
         if rotulo is None:
@@ -2269,6 +2313,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
             w.PostMessage(hwnd,0x0115,6,0)  # WM_VSCROLL / SB_TOP: expõe o número da raiz.
             self.aguardar(.2)
             self._arvore_abertura_ret=ret
+            self._arvore_abertura_hwnd=hwnd
             self.log('Árvore preparada antes do reconhecimento dos autos; conferir número da raiz e depois procurar sigilo pela rolagem.')
             return True
         finally:
@@ -2300,6 +2345,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
         foco_inicial_preparado=False
         self._arvore_abertura_ret=None
+        self._arvore_abertura_hwnd=None
         while time.monotonic() < limite:
             self.verificar()
             if self.transicao_isolada_concluida():
@@ -3036,7 +3082,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
             # Orçamento local de 10 s, com estratégias diferentes. A conexão
             # identificada continua tendo seu próprio limite de até 180 s.
             while True:
-                consulta_fluxo=getattr(self,'tela_atual','') in ('fluxo','abrindo_fluxo')
+                consulta_fluxo=getattr(self,'tela_atual','') in ('fluxo','abrindo_fluxo','abrindo_autos')
                 retorno_liberacao=getattr(self,'_liberacao_concluida_aguarda_limpeza',False)
                 recuperacao_longa=consulta_fluxo or retorno_liberacao
                 orcamento=30 if recuperacao_longa else 10
@@ -3621,7 +3667,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.96', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.97', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -4224,7 +4270,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Label(cabecalho,text='Versão 1.3.96',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Label(cabecalho,text='Versão 1.3.97',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)
