@@ -11,7 +11,7 @@ BASE = Path(__file__).resolve().parent
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.94'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.3.95'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -1105,7 +1105,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
-        self.log('Consulta SAJ 1.3.94 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
+        self.log('Consulta SAJ 1.3.95 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
         if 'peticoes' in self.acoes_integradas:
             validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
@@ -1384,6 +1384,31 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.log('Não havia peças aguardando liberação: árvore dos documentos ocupa o painel; seguir sem espera.')
         return True
 
+    def assinar_e_liberar(self,janela):
+        import win32gui as w
+        import win32process as p
+        if (continuidade.normalizar(janela.titulo)!='ASSINAR E LIBERAR OS DOCUMENTOS NOS AUTOS DIGITAIS'
+                or not janela.pertence_saj or continuidade.classificar(janela) in ('tecnica','sessao','conexao')):
+            raise RuntimeError('Janela de assinatura não confirmada; nenhum comando enviado.')
+        self.etapa('assinar e liberar com Alt + A')
+        self.verificar()
+        if (w.GetForegroundWindow()!=janela.hwnd or not w.IsWindow(janela.hwnd)
+                or not w.IsWindowVisible(janela.hwnd) or not w.IsWindowEnabled(janela.hwnd)
+                or p.GetWindowThreadProcessId(janela.hwnd)[1]!=janela.pid
+                or continuidade.normalizar(w.GetWindowText(janela.hwnd))!=continuidade.normalizar(janela.titulo)):
+            raise RuntimeError('A janela mudou antes de assinar e liberar; Alt+A não enviado.')
+        botoes=[b for b in janela.botoes if continuidade.normalizar(b.texto)=='ASSINAR E LIBERAR']
+        if len(botoes)>1 or botoes and not botoes[0].habilitado:
+            raise RuntimeError('Assinar e liberar está ambíguo ou desabilitado; comando não enviado.')
+        self._acao_gravacao_incerta='liberacao'
+        if botoes:
+            if not self.supervisor.leitor.dispensar(janela,botoes[0]):
+                raise RuntimeError('O botão Assinar e liberar mudou antes do clique; liberação não confirmada.')
+            self.log('Assinar e liberar acionado no botão nativo da janela conferida.')
+        else:
+            self.pg.hotkey('alt','a')
+            self.log('Janela Assinar e Liberar reconhecida; Alt+A enviado uma única vez.')
+
     def liberar_pecas(self):
         self.preparar_foco_arvore()
         regiao = self.selecionar_todas()
@@ -1403,10 +1428,15 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 raise RuntimeError('O formulário transitório spForm não terminou de abrir em 5 segundos.')
             self.aguardar(.2)
 
-        self.etapa('liberar com Alt + L')
-        self.verificar()
-        self._acao_gravacao_incerta='liberacao'
-        self.pg.hotkey('alt', 'l')
+        assinou=False
+        if janela and continuidade.normalizar(janela.titulo)=='ASSINAR E LIBERAR OS DOCUMENTOS NOS AUTOS DIGITAIS':
+            self.assinar_e_liberar(janela)
+            assinou=True
+        else:
+            self.etapa('liberar com Alt + L')
+            self.verificar()
+            self._acao_gravacao_incerta='liberacao'
+            self.pg.hotkey('alt', 'l')
 
         self.etapa(
             'aguardar 8 segundos para o SAJ salvar automaticamente'
@@ -1414,8 +1444,13 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.aguardar(principal.ESPERA_APOS_ALT_L)
 
         janela = self.supervisor.leitor.ler()
-        if janela and continuidade.normalizar(janela.titulo) == 'LIBERAR OS DOCUMENTOS NOS AUTOS DIGITAIS':
-            raise RuntimeError('A janela de liberação permaneceu aberta após Alt+L. Liberação não confirmada.')
+        if (janela and not assinou and continuidade.normalizar(janela.titulo)=='ASSINAR E LIBERAR OS DOCUMENTOS NOS AUTOS DIGITAIS'):
+            self.assinar_e_liberar(janela)
+            self.etapa('aguardar 8 segundos para o SAJ salvar automaticamente')
+            self.aguardar(principal.ESPERA_APOS_ALT_L)
+            janela=self.supervisor.leitor.ler()
+        if janela and continuidade.normalizar(janela.titulo) in continuidade.FORMULARIOS_LIBERACAO:
+            raise RuntimeError('A janela de liberação permaneceu aberta após o comando. Liberação não confirmada.')
 
         self._acao_gravacao_incerta=None
         return 'Peças liberadas; gravação automática aguardada'
@@ -2853,7 +2888,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def fechar_liberacao_apos_erro(self):
         janela = self.supervisor.leitor.ler()
-        if not janela or continuidade.normalizar(janela.titulo) != 'LIBERAR OS DOCUMENTOS NOS AUTOS DIGITAIS':
+        if not janela or continuidade.normalizar(janela.titulo) not in continuidade.FORMULARIOS_LIBERACAO:
             return False
         import win32gui as w
         import win32process as p
@@ -3542,7 +3577,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.94', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.3.95', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -4145,7 +4180,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Label(cabecalho,text='Versão 1.3.94',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Label(cabecalho,text='Versão 1.3.95',bg='#255b93',fg='#ffffff',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)

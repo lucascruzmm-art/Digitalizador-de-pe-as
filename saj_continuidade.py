@@ -43,15 +43,18 @@ class Janela:
     retangulo: tuple = ()
 
 
+FORMULARIOS_LIBERACAO=('LIBERAR OS DOCUMENTOS NOS AUTOS DIGITAIS','ASSINAR E LIBERAR OS DOCUMENTOS NOS AUTOS DIGITAIS')
+
+
 def esperada(janela, fase, recuperando=False):
     titulo, fase = normalizar(janela.titulo), normalizar(fase)
     texto = normalizar(janela.texto)
     if titulo == 'SPFORM' and not texto and not janela.botoes and fase == 'CLICAR NO BOTAO DE LIBERACAO' and not recuperando:
         return True  # Construção transitória; a rotina de liberação limita a espera.
-    if titulo == 'LIBERAR OS DOCUMENTOS NOS AUTOS DIGITAIS':
+    if titulo in FORMULARIOS_LIBERACAO:
         return (classificar(janela) not in ('tecnica','conexao','sessao') and
                 (recuperando or fase in ('CLICAR NO BOTAO DE LIBERACAO',
-                 'LIBERAR COM ALT + L', 'AGUARDAR 8 SEGUNDOS PARA O SAJ SALVAR AUTOMATICAMENTE')))
+                 'LIBERAR COM ALT + L', 'ASSINAR E LIBERAR COM ALT + A', 'AGUARDAR 8 SEGUNDOS PARA O SAJ SALVAR AUTOMATICAMENTE')))
     if titulo.startswith(('DIGITALIZACAO DE PECAS', 'VISUALIZACAO DE AUTOS', 'FLUXO DE TRABALHO')) and classificar(janela) not in ('tecnica', 'conexao', 'sessao'):
         return True
     if (not janela.botoes and titulo in ('AGUARDE','CONSULTANDO','PESQUISANDO')

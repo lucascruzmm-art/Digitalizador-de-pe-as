@@ -1,6 +1,14 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.94
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.95
 
-**Versão 1.3.91 aprovada pelo usuário e referência estável atual.**
+**Versão 1.3.94 aprovada pelo usuário até o fluxo testado e referência atual.**
+
+## Assinar e Liberar os Documentos nos Autos Digitais — 1.3.95
+
+A liberação reconhece também o formulário Assinar e Liberar os Documentos nos Autos Digitais, sem classificá-lo como janela inesperada nessa rotina. Usa o botão nativo Assinar e liberar quando identificado e habilitado; caso não seja exposto, envia Alt+A somente na janela conferida do próprio SAJ. Mantém a assinatura selecionada e não altera Sigilo externo nem Polo para consulta.
+
+A variante pode aparecer diretamente após pedir a liberação ou após o comando Alt+L do formulário anterior. Envia o comando de assinatura uma única vez e preserva a espera existente para o SAJ gravar. Se um dos formulários continuar aberto, não declara sucesso nem repete automaticamente o envio incerto. O fechamento específico de recuperação também reconhece esse formulário.
+
+Passaram 56 scripts de regressão, incluindo variante direta/encadeada, clique/atalho, foco divergente, botão desabilitado e janela persistente. Referência 1.3.94 registrada como aprovada até o fluxo testado. Históricos, demais funções e Beta avulsa Minutar preservados; nova variante aguarda validação no SAJ real.
 
 ## Seleção antes do F12 e recuperação do Fluxo — 1.3.94
 
