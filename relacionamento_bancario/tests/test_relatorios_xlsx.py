@@ -7,10 +7,10 @@ import test_persistencia as t
 from openpyxl import load_workbook
 with tempfile.TemporaryDirectory() as tmp:
  r=t.executar(t.dados(3),tmp);pasta=Path(r['pasta'])
- esperados={'RESULTADO_GERAL.xlsx','SEM_RELACIONAMENTO.xlsx','Processos_pendentes.xlsx','RESULTADO.xlsx','ENTRADA_CONSULTADA.xlsx'}
- assert esperados<={p.name for p in pasta.glob('*.xlsx')}
+ esperados={'RESULTADO_TOTAL.xlsx','RESULTADO_COM RELACIONAMENTO.xlsx','RESULTADO_SEM RELACIONAMENTO.xlsx'}
+ assert esperados=={p.name for p in pasta.glob('*.xlsx')}
  assert not list(pasta.glob('*.csv'))
- geral=pasta/'RESULTADO_GERAL.xlsx';campos,linhas=t.core.ler_relatorio(geral)
+ geral=pasta/'RESULTADO_TOTAL.xlsx';campos,linhas=t.core.ler_relatorio(geral)
  assert len(linhas)==3 and linhas[0]['DOCUMENTO']=='01234567890'
  consultas=[]
  isolado=Path(tmp)/'historico.xlsx';isolado.write_bytes(geral.read_bytes())
@@ -21,4 +21,4 @@ with tempfile.TemporaryDirectory() as tmp:
  assert not consultas and novo['pesquisados']==3
  seguro=Path(tmp)/'texto.xlsx';t.core._xlsx_atomico(seguro,['DOCUMENTO','DETALHE'],[['0000123','=1+1']])
  wb=load_workbook(seguro,data_only=False);assert wb.active['A2'].value=='0000123';assert wb.active['B2'].value=='=1+1' and wb.active['B2'].data_type=='s';wb.close()
-print('PASSOU: cinco relatórios XLSX sem CSV na execução, zeros preservados, conteúdo não vira fórmula, retomada por XLSX e CSV antigo sem repetir consultas.')
+print('PASSOU: três relatórios XLSX sem CSV na execução, zeros preservados, conteúdo não vira fórmula, retomada por XLSX e CSV antigo sem repetir consultas.')

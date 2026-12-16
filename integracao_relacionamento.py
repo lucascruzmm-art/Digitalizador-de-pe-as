@@ -84,6 +84,9 @@ def criar_aplicativo(base, api):
                 self.rel_cards.append(title)
             actions=ttk.Frame(frame,style='Sidebar.TFrame',padding=(8,4,8,8))
             actions.grid(row=3,column=0,sticky='ew')
+            self.rel_proporcao=ttk.Label(actions,text='Proporção: 0,00%',style='Relacionamento.White.TLabel',font=('Segoe UI',10,'bold'),foreground='#1675cb')
+            self.rel_proporcao.pack(side='left',padx=(4,10))
+            ttk.Label(actions,text='Sem relacionamento / total da lista',style='Relacionamento.White.TLabel').pack(side='left')
             self.rel_excluir=ttk.Button(actions,text='Remover da lista',image=self.icone('trash',tamanho=17),compound='left',command=self.excluir_selecionados)
             self.rel_excluir.pack(side='right')
             body = ttk.Frame(frame)
@@ -318,6 +321,7 @@ def criar_aplicativo(base, api):
                 self.rel_config_dir.mkdir(parents=True,exist_ok=True)
                 (self.rel_config_dir/'preferencias.json').write_text(json.dumps({'pasta':str(pasta),'porta':self.rel_porta},ensure_ascii=False),encoding='utf-8')
                 dados=copy.deepcopy(self.rel_dados);historicos=tuple(self.rel_historicos) if retomar else ()
+                retomar_pasta=self.rel_pasta_atual if retomar is True and self.rel_pasta_atual else None
             except Exception as exc:messages.showerror('Preparação',str(exc),parent=self.root);return
             self.parar.clear();self.retomando=bool(retomar);self.definir_executando(True);self.retomando=False
             self.estado.set('Consultando relacionamento no Sisbajud...')
@@ -325,7 +329,7 @@ def criar_aplicativo(base, api):
                 retorno=None
                 try:
                     retorno=servico.executar_sessao(f'http://127.0.0.1:{self.rel_porta}',identificador,dados,pasta,processos=selecionados,historicos=historicos,cancelar=self.parar.is_set,evento=lambda t,d:self.rel_fila.put((t,d)),
-                                                  ignorar_historico_processos=tuple(getattr(self,'_repetir_explicitos',())))
+                                                  ignorar_historico_processos=tuple(getattr(self,'_repetir_explicitos',())),retomar_pasta=retomar_pasta)
                 except Exception as exc:self.rel_fila.put(('mensagem','Erro de execução: '+str(exc)))
                 finally:self.rel_fila.put(('fim',(retorno,time.monotonic())))
             threading.Thread(target=trabalho,daemon=True).start()
@@ -350,7 +354,7 @@ def criar_aplicativo(base, api):
             quantidade=r.get('quantidade','')
             texto=('Concluído: certidão salva' if status=='SEM RELACIONAMENTO' else f'Concluído: {quantidade} '+('relacionamento' if str(quantidade)=='1' else 'relacionamentos') if sucesso else detalhe_registro(r) or 'Pronto para consultar')
             values=(r['processo'],r.get('documento_original',r['documento']),status,texto)
-            opts=dict(text='',image=self.icone('box_checked' if iid in selecionados else 'box','#0876dc' if iid in selecionados else '#a1afc2',17),values=values,tags=('erro' if not sucesso and status!='PENDENTE' else 'alternada' if int(r['linha'])%2 else 'normal',))
+            opts=dict(text='',image=self.icone('box_checked' if iid in selecionados else 'box','#0876dc' if iid in selecionados else '#a1afc2',17),values=values,tags=('erro' if not sucesso and status not in ('PENDENTE','PAUSADO') else 'alternada' if int(r['linha'])%2 else 'normal',))
             if (iid in existentes if existentes is not None else self.rel_tabela.exists(iid)):self.rel_tabela.item(iid,**opts)
             else:self.rel_tabela.insert('','end',iid=iid,**opts)
 
@@ -359,6 +363,7 @@ def criar_aplicativo(base, api):
             validos=len(indice.validos);total=len(indice.processos)
             self.rel_resumo.set(f'{total} processos   |   {validos} válidos   |   {com} com   |   {sem} sem relacionamento')
             for widget,texto in zip(self.rel_cards,(f'{total} processos',f'{validos} válidos',f'{com} com relacionamento',f'{sem} sem relacionamento')):widget.configure(text=texto)
+            self.rel_proporcao.configure(text=f'Proporção: {100*sem/total if total else 0:.2f}%'.replace('.',','))
             if recalcular or getattr(self,'_rel_plano_obj',None) is not self.rel_plano:
                 self._rel_plano_obj=self.rel_plano;self._rel_plano_set=set(self.rel_plano)
                 self._rel_prontos=len(indice.sucessos & self._rel_plano_set)
@@ -493,7 +498,7 @@ def criar_aplicativo(base, api):
                     elif tipo=='mensagem':self.estado.set(str(dados));self.evento('log',str(dados))
                     elif tipo=='pasta':
                         self.rel_pasta_atual=str(dados);self.rel_execucao.set('Execução atual: '+Path(dados).name)
-                        historico=str(Path(dados)/'RESULTADO_GERAL.xlsx')
+                        historico=str(Path(dados)/'RESULTADO_TOTAL.xlsx')
                         if historico not in self.rel_historicos:self.rel_historicos.append(historico)
                     elif tipo=='registro':
                         self.rel_historicos=[str(dados)]

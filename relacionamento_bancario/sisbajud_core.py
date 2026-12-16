@@ -133,7 +133,7 @@ def _reiniciar_pesquisa(page, url_minutas, log=print, cancelar=lambda: False):
     _abrir_nova_minuta(page, log, cancelar=cancelar)
     page.wait_for_url('**/minuta/cadastrar**', timeout=15000)
     campo = page.get_by_placeholder('CPF/CNPJ do réu/executado', exact=True)
-    campo.wait_for(state='visible', timeout=15000)
+    aguardar_cancelavel(lambda t:campo.wait_for(state='visible',timeout=t),cancelar,15000)
     linhas = page.locator('table, mat-table, [role="table"]').first.locator('tr.mat-row, mat-row')
     # Validar somente a nova minuta, após a navegação.
     for _ in range(5):
@@ -339,14 +339,50 @@ def _cor_aviso(aviso):
     }""")
 
 
+def aguardar_cancelavel(operacao, cancelar, timeout=15000):
+    """Espera do Playwright em fatias; uma pausa não espera o timeout completo."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    limite=time.monotonic()+timeout/1000
+    while True:
+        if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
+        try:
+            retorno=operacao(max(1,min(200,int((limite-time.monotonic())*1000))))
+            if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
+            return retorno
+        except PlaywrightTimeout:
+            if time.monotonic()>=limite:raise
+
+
+def abrir_certidao_cancelavel(page, opc, cancelar):
+    abas=[]
+    def aberta(aba):abas.append(aba)
+    page.context.on('page',aberta)
+    try:
+        if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
+        opc.click(timeout=1000)
+        limite=time.monotonic()+20
+        while not abas:
+            if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
+            if time.monotonic()>=limite:raise RuntimeError('A certidão não abriu em vinte segundos.')
+            page.wait_for_timeout(100)
+        if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
+        return abas[0]
+    except Exception:
+        for aba in abas:
+            try:aba.close()
+            except Exception:pass
+        raise
+    finally:page.context.remove_listener('page',aberta)
+
+
 def _consultar_uma_vez(page, documento, log=print, cancelar=lambda: False, avisos_nativos=None):
     documento = documento_consulta(documento)
     campo = page.get_by_placeholder('CPF/CNPJ do réu/executado', exact=True)
-    campo.wait_for(state='visible', timeout=15000)
+    aguardar_cancelavel(lambda t:campo.wait_for(state='visible',timeout=t),cancelar,15000)
     # Campos com mascara podem truncar CNPJ quando preenchidos de uma vez.
     # Digita gradualmente e confere os digitos efetivamente aceitos.
     campo.fill('')
-    campo.press_sequentially(documento, delay=110)
+    campo.press_sequentially(documento, delay=110,timeout=3000)
     valor_campo = re.sub(r'\D', '', campo.input_value())
     if valor_campo != documento:
         raise DocumentoTruncado(
@@ -355,7 +391,8 @@ def _consultar_uma_vez(page, documento, log=print, cancelar=lambda: False, aviso
         )
     if campo.get_attribute('aria-invalid') == 'true':
         raise DocumentoInvalido('SISBAJUD sinalizou CPF/CNPJ inválido; inclusão cancelada.')
-    botao_adicionar(page, campo).click(timeout=10000)
+    if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
+    botao_adicionar(page, campo).click(timeout=1000)
     tabela = page.locator('table, mat-table, [role="table"]').first
     linhas = tabela.locator('tr.mat-row, mat-row')
     limite = time.monotonic() + 30
@@ -399,23 +436,25 @@ def _consultar_uma_vez(page, documento, log=print, cancelar=lambda: False, aviso
         raise RuntimeError('Quantidade inesperada de linhas na tabela; nao prosseguir.')
     linha = linhas.first
     celula = linha.locator('td.mat-column-qtdeRelacionamentos')
-    celula.wait_for(state='visible', timeout=10000)
+    aguardar_cancelavel(lambda t:celula.wait_for(state='visible',timeout=t),cancelar,10000)
     texto = celula.locator('button').inner_text().strip()
     if not re.fullmatch(r'\d+', texto):
         raise ConsultaSemResposta('Numero de relacionamentos nao reconhecido.')
     return int(texto), linha
 
-def excluir(page, linha):
+def excluir(page, linha, cancelar=lambda:False):
+    if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
     menu = linha.locator('td.mat-column-acoes button')
     if menu.count() != 1:
         raise RuntimeError('Menu Acoes ambiguo.')
-    menu.click(timeout=10000)
+    menu.click(timeout=1000)
     opcoes = page.locator('.mat-menu-item').filter(has_text=re.compile(r'^\s*Excluir\s*$'))
     visiveis = [opcoes.nth(i) for i in range(opcoes.count()) if opcoes.nth(i).is_visible()]
     if len(visiveis) != 1:
         raise RuntimeError('Opcao Excluir nao identificada unicamente.')
-    visiveis[0].click(timeout=10000)
-    linha.wait_for(state='detached', timeout=15000)
+    if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
+    visiveis[0].click(timeout=1000)
+    aguardar_cancelavel(lambda t:linha.wait_for(state='detached',timeout=t),cancelar,15000)
 
 def pdf_valido(caminho):
     try:
@@ -549,6 +588,10 @@ def ler_relatorio(path):
         from openpyxl import load_workbook
         wb=load_workbook(path,read_only=True,data_only=True)
         try:
+            if 'Detalhes' in wb.sheetnames:
+                linhas=wb['Detalhes'].iter_rows(values_only=True);next(linhas,None)
+                campos=['PROCESSO','DOCUMENTO','STATUS','RELACIONAMENTOS','DETALHE','DATA_HORA']
+                return campos,[dict(zip(campos,('' if v is None else str(v) for v in linha[1:7]))) for linha in linhas]
             linhas=wb.active.iter_rows(values_only=True);campos=[str(v or '') for v in next(linhas,())]
             return campos,[dict(zip(campos,('' if v is None else str(v) for v in linha))) for linha in linhas]
         finally:wb.close()
@@ -558,15 +601,15 @@ def ler_relatorio(path):
 
 def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                        cancelar=lambda: False, progresso=lambda dados: None, ao_salvar=lambda pasta, resultados: None,
-                       armazenamento=None):
+                       armazenamento=None, pasta_execucao=None):
     """Executa lote sequencial. Retorna caminhos, contadores e motivo de parada.
     historicos: relatórios RESULTADO_GERAL.xlsx deste core ou relatorio_execucao.csv
     da v5.0.27, provenientes do mesmo lote e conferidos pelo operador.
     """
     elegiveis, multiplos, _ = ler_csv(origem)
     todos = dict(elegiveis)
-    pasta = criar_pasta(Path(pasta_base))
-    geral = pasta/'RESULTADO_GERAL.xlsx'; negativos = pasta/'SEM_RELACIONAMENTO.xlsx'
+    pasta = Path(pasta_execucao) if pasta_execucao else criar_pasta(Path(pasta_base))
+    geral = pasta/'RESULTADO_TOTAL.xlsx'; negativos = pasta/'RESULTADO_SEM RELACIONAMENTO.xlsx'
     resultados = {c: ['PENDENTE', '', '', ''] for c in todos}
     resultados.update({c: ['MULTIPLOS_EXECUTADOS', '', str(n), ''] for c,n in multiplos})
     from collections import Counter
@@ -576,8 +619,8 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                      ([c,*r,todos.get(c,'')] for c,r in resultados.items()))
         _xlsx_atomico(negativos, ['PROCESSO','STATUS'],
                      ([c,r[0]] for c,r in resultados.items() if r[0]=='SEM RELACIONAMENTO'))
-        _xlsx_atomico(pasta/'Processos_pendentes.xlsx', ['processo','cpf_cnpj'],
-                     ((c,d) for c,d in todos.items() if resultados[c][0] not in ('SEM RELACIONAMENTO','COM RELACIONAMENTO')))
+        _xlsx_atomico(pasta/'RESULTADO_COM RELACIONAMENTO.xlsx', ['PROCESSO','STATUS','RELACIONAMENTOS','DETALHE','DATA_HORA','DOCUMENTO'],
+                     ([c,*r,todos.get(c,'')] for c,r in resultados.items() if r[0]=='COM RELACIONAMENTO'))
         ao_salvar(pasta, {c:list(r) for c,r in resultados.items()})
     def contadores():
         a=status_contagens['SEM RELACIONAMENTO']; b=status_contagens['COM RELACIONAMENTO']
@@ -595,6 +638,7 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                 status_contagens[status]-=1;status_contagens[anterior[0]]+=1
                 raise
         progresso(contadores())
+    def pausado():return getattr(getattr(cancelar,'__self__',None),'motivo','')=='PAUSA'
     motivo='CONCLUIDO'
     if armazenamento is None:salvar()
     else:armazenamento.iniciar(pasta,resultados,todos)
@@ -624,11 +668,11 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
         pendentes=[(c,d) for c,d in todos.items() if resultados[c][0]=='PENDENTE']
         if pendentes and not cancelar():
             url_minutas=_abrir_nova_minuta(page,log,timeout=180000,cancelar=cancelar)
-            page.wait_for_url('**/minuta/cadastrar**',timeout=15000)
+            aguardar_cancelavel(lambda t:page.wait_for_url('**/minuta/cadastrar**',timeout=t),cancelar,15000)
             for c,doc in pendentes:
                 gancho=getattr(getattr(cancelar,'__self__',None),'antes_processo',None)
                 if gancho:gancho(c)
-                if cancelar(): motivo='INTERROMPIDO'; break
+                if cancelar(): motivo='PAUSADO' if pausado() else 'INTERROMPIDO'; break
                 qtd=''; aba=None; tmp=None
                 try:
                     campo=page.get_by_placeholder('CPF/CNPJ do réu/executado',exact=True)
@@ -640,20 +684,23 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                     if qtd==0:
                         menu=linha.locator('td.mat-column-acoes button')
                         if menu.count()!=1: raise RuntimeError('Menu Ações ambíguo.')
-                        menu.click(timeout=10000)
+                        menu.click(timeout=1000)
                         opc=page.locator('.mat-menu-item').filter(has_text=re.compile('Gerar Certid[aã]o de Impossibilidade de Protocolo',re.I))
-                        with page.context.expect_page(timeout=20000) as evento: opc.click(timeout=10000)
-                        aba=evento.value; aba.wait_for_url('blob:**',timeout=20000)
+                        aba=abrir_certidao_cancelavel(page,opc,cancelar)
+                        aguardar_cancelavel(lambda t:aba.wait_for_url('blob:**',timeout=t),cancelar,20000)
                         final=caminho_certidao(pasta,c); tmp=caminho_certidao(pasta,c,parcial=True)
                         tmp.write_bytes(obter_pdf_blob(page,aba)); validar_certidao(tmp,doc)
                         aba.close(); aba=None; page.bring_to_front()
                         if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
-                        excluir(page,linha)
+                        excluir(page,linha,cancelar)
+                        if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
                         if final.exists(): raise RuntimeError('PDF já existente.')
                         tmp.replace(final); registrar_resultado(c,'SEM RELACIONAMENTO',0,str(final.resolve()))
                         log('Certidão salva: '+str(final.resolve()))
                     else:
-                        excluir(page,linha); registrar_resultado(c,'COM RELACIONAMENTO',qtd)
+                        excluir(page,linha,cancelar)
+                        if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
+                        registrar_resultado(c,'COM RELACIONAMENTO',qtd)
                 except Exception as e:
                     if isinstance(e,FalhaRegistro):raise
                     if aba is not None:
@@ -665,19 +712,19 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                     if isinstance(e,DocumentoInvalido): status='CPF/CNPJ INVÁLIDO'
                     if isinstance(e,ConsultaEsgotada): status='LIMITE DE TENTATIVAS'
                     if isinstance(e,LimiteConsultas): status='LIMITE DE REQUISICOES'
-                    if cancelar(): status='INTERROMPIDO'
-                    registrar_resultado(c,status,qtd,str(e)); log('ERRO — '+c+' | '+str(e))
+                    if cancelar(): status='PAUSADO' if pausado() else 'INTERROMPIDO'
+                    registrar_resultado(c,status,qtd,'Consulta pausada; retomar este processo.' if status=='PAUSADO' else str(e)); log(('PAUSA — ' if status=='PAUSADO' else 'ERRO — ')+c+' | '+str(e))
                     if isinstance(e,(LimiteConsultas,RecuperacaoInsegura)) or cancelar():
                         motivo='INTERROMPIDO: '+str(e); break
                     try: _reiniciar_pesquisa(page,url_minutas,log,cancelar)
                     except Exception as rec:
                         motivo='RECUPERACAO INSEGURA: '+str(rec); break
-        if cancelar(): motivo='INTERROMPIDO'
+        if cancelar(): motivo='PAUSADO' if pausado() else 'INTERROMPIDO'
     except Exception as e:
-        motivo='INTERROMPIDO: '+str(e); log(motivo)
+        motivo='PAUSADO' if pausado() else 'INTERROMPIDO: '+str(e); log(motivo)
     finally:
         if armazenamento is None:salvar()
         else:armazenamento.finalizar(motivo)
     return dict(pasta=pasta, sem_relacionamento_xlsx=negativos, resultado_geral_xlsx=geral, sem_relacionamento_csv=negativos, resultado_geral_csv=geral,
-                pendentes_xlsx=pasta/'Processos_pendentes.xlsx', pendentes_csv=pasta/'Processos_pendentes.xlsx', motivo=motivo, **contadores(),
+                com_relacionamento_xlsx=pasta/'RESULTADO_COM RELACIONAMENTO.xlsx', pendentes_xlsx=geral, pendentes_csv=geral, motivo=motivo, **contadores(),
                 **(armazenamento.resumo() if armazenamento is not None else {}))

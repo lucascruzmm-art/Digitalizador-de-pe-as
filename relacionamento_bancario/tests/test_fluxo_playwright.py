@@ -58,12 +58,12 @@ class Fluxo(unittest.TestCase):
    pasta=Path(r['pasta']);pdf=pasta/(P1+'.pdf');core.validar_certidao(pdf,D1)
    self.assertEqual(len(list(pasta.glob('*.pdf'))),1);self.assertFalse(list(pasta.glob('*.parcial.pdf')))
    w=load_workbook(r['resultado_excel']);self.assertEqual(w.active['C2'].value,'SEM RELACIONAMENTO');self.assertEqual(w.active['C3'].value,'COM RELACIONAMENTO');self.assertEqual(w.active['C4'].value,'MULTIPLOS_EXECUTADOS');self.assertEqual(w.active['B2'].value,D1);w.close()
-   rel=core.ler_relatorio(pasta/'RESULTADO_GERAL.xlsx')[1]
+   rel=core.ler_relatorio(pasta/'RESULTADO_TOTAL.xlsx')[1]
    self.assertEqual(rel[0]['DOCUMENTO'],D1)
-   retomada=executar_com_pagina(None,dados,tmp,historicos=[pasta/'RESULTADO_GERAL.xlsx'])
+   retomada=executar_com_pagina(None,dados,tmp,historicos=[pasta/'RESULTADO_TOTAL.xlsx'])
    self.assertEqual(retomada['pesquisados'],2);self.assertEqual((Path(retomada['pasta'])/(P1+'.pdf')).read_bytes(),pdf.read_bytes())
    outros=[registro(P1,D1,2),registro(P2,'11111111111',3)]
-   erro=executar_com_pagina(None,outros,tmp,historicos=[pasta/'RESULTADO_GERAL.xlsx'])
+   erro=executar_com_pagina(None,outros,tmp,historicos=[pasta/'RESULTADO_TOTAL.xlsx'])
    self.assertIn('Documento do histórico difere',erro['motivo'])
  def test_certidao_salva_so_com_cnj_mesmo_com_titulo_prefixado(self):
   from io import BytesIO

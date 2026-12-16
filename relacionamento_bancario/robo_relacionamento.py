@@ -1,4 +1,4 @@
-"""Consulta de relacionamento bancário — versão avulsa 0.1.10."""
+"""Consulta de relacionamento bancário — versão avulsa 0.1.13."""
 import json
 import os
 import queue
@@ -10,16 +10,19 @@ from tkinter import ttk,filedialog,messagebox
 from planilhas import ler_planilha,modelo_excel,exportar_excel,SUCESSOS,detalhe_registro
 from navegador import abrir_navegador,listar_abas
 from servico import executar_sessao
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parent.parent))
+from controle_execucao import SinalExecucao
 
 BASE=Path(__file__).resolve().parent
 DIR_CONFIG=Path(os.environ.get('LOCALAPPDATA',str(Path.home()/'.config')))/'RoboSisbajudRelacionamento'
-VERSAO='0.1.10'
+VERSAO='0.1.13'
 
 class Aplicativo(tk.Tk):
     def __init__(self):
         super().__init__();self.title('Robô Sisbajud • Verificar relacionamento • '+VERSAO)
         self.geometry('1220x760');self.minsize(980,640)
-        self.fila=queue.SimpleQueue();self.parar=threading.Event();self.ocupado=False;self.rodando=False
+        self.fila=queue.SimpleQueue();self.parar=SinalExecucao();self.parar.pausa_imediata=True;self.ocupado=False;self.rodando=False
         self.registros=[];self.abas=[];self.historicos=[];self.pasta_atual=None
         self.inicio=None;self.fim=None;self.processos_rodada=set();self.controles=[]
         self.cfg={}
@@ -49,6 +52,7 @@ class Aplicativo(tk.Tk):
         self.combo=ttk.Combobox(navegador,textvariable=self.aba,state='readonly');self.combo.grid(row=0,column=2,sticky='ew');self.controles.append(self.combo)
         self.botao(navegador,'Conexão',self.conexao).grid(row=0,column=3,padx=(7,0))
         ttk.Label(navegador,text='Primeiro uso: abra o navegador, faça o login e deixe Minutas Pendentes aberta. Essa sessão poderá ser reutilizada.').grid(row=1,column=0,columnspan=4,sticky='w',pady=(7,0))
+        ttk.Label(self,textvariable=self.resumo,padding=(12,4)).pack(fill='x')
         self.notebook=ttk.Notebook(self);self.notebook.pack(fill='both',expand=True,padx=12)
         tab=ttk.Frame(self.notebook);self.notebook.add(tab,text='Processos')
         self.tabela=ttk.Treeview(tab,columns=('processo','documento','resultado'),show='headings',selectmode='extended')
@@ -67,6 +71,7 @@ class Aplicativo(tk.Tk):
         self.botao(barra,'Iniciar lote',lambda:self.iniciar('todos'),'Primary.TButton').pack(side='left',padx=(0,6))
         self.botao(barra,'Executar selecionados',lambda:self.iniciar('selecionados')).pack(side='left',padx=(0,6))
         self.botao(barra,'Retomar pendentes',lambda:self.iniciar('pendentes')).pack(side='left',padx=(0,6))
+        self.btn_pausar=ttk.Button(barra,text='Pausar',command=self.alternar_pausa,state='disabled');self.btn_pausar.pack(side='left',padx=(0,6))
         self.btn_parar=ttk.Button(barra,text='Parar',command=self.solicitar_parada,state='disabled');self.btn_parar.pack(side='left')
         self.botao(barra,'Exportar Excel',self.exportar).pack(side='right')
         self.botao(barra,'Abrir resultados',self.abrir_resultados).pack(side='right',padx=6)
@@ -74,6 +79,7 @@ class Aplicativo(tk.Tk):
         status=ttk.Frame(self,padding=(12,0,12,5));status.pack(fill='x')
         ttk.Label(status,textvariable=self.resumo).pack(side='left');ttk.Label(status,textvariable=self.tempo).pack(side='right')
         self.progresso=ttk.Progressbar(self,maximum=100);self.progresso.pack(fill='x',padx=12,pady=(0,10))
+        self.after(50,self.monitorar_mouse)
         self.protocol('WM_DELETE_WINDOW',self.fechar);self.after(150,self.eventos)
 
     def botao(self,pai,texto,comando,estilo='TButton'):
@@ -139,7 +145,11 @@ class Aplicativo(tk.Tk):
     def habilitar(self):
         for c in self.controles:
             c.configure(state='disabled' if self.ocupado else 'readonly' if c is self.combo else 'normal')
-        self.btn_parar.configure(state='normal' if self.rodando else 'disabled')
+        pausado=self.parar.estado=='PAUSADO'
+        if pausado:
+            for c in self.controles:c.configure(state='disabled')
+        self.btn_pausar.configure(text='Continuar' if pausado else 'Pausar',state='normal' if self.rodando or pausado else 'disabled')
+        self.btn_parar.configure(state='normal' if self.rodando or pausado else 'disabled')
 
     def operacao(self,tipo,funcao):
         if self.ocupado:return
@@ -163,9 +173,12 @@ class Aplicativo(tk.Tk):
     def iniciar(self,modo):
         self.editor.salvar()
         if self.ocupado:return
+        retomada=modo=='continuar'
+        if self.parar.estado=='PAUSADO' and not retomada:return
         if not self.registros:messagebox.showinfo('Consulta','Carregue a planilha primeiro.',parent=self);return
         if modo=='selecionados':
             linhas=set(self.tabela.selection());processos={r['processo'] for r in self.registros if str(r['linha']) in linhas}
+        elif modo=='continuar':processos={p for _,p in self.parar.pendentes()}
         elif modo=='pendentes':processos={r['processo'] for r in self.registros if r['resultado'] not in SUCESSOS}
         else:processos={r['processo'] for r in self.registros}
         if not processos:messagebox.showinfo('Consulta','Nenhum processo para executar nessa seleção.',parent=self);return
@@ -174,19 +187,32 @@ class Aplicativo(tk.Tk):
             indice=self.combo.current();ident=self.abas[indice]['id'] if 0<=indice<len(self.abas) else ''
             if len(self.abas)>1 and not ident:raise ValueError('Selecione a aba de Minutas Pendentes antes de iniciar.')
         except Exception as exc:messagebox.showerror('Preparação',str(exc),parent=self);return
-        self.salvar_config();self.parar.clear();self.ocupado=True;self.rodando=True;self.inicio=time.monotonic();self.fim=None
+        retomar_pasta=self.pasta_atual if (retomada or modo=='pendentes') and self.pasta_atual else None
+        self.salvar_config();self.parar.iniciar([(p,p) for p in dict.fromkeys(r['processo'] for r in self.registros if r['processo'] in processos)]);self.ocupado=True;self.rodando=True;self.inicio=self.inicio if retomada else time.monotonic();self.fim=None
         self.processos_rodada=processos;self.progresso["value"]=0;self.habilitar();self.estado.set('Conectando ao navegador e iniciando a consulta...');self.registrar('Iniciar '+str(len(processos))+' processo(s).')
-        dados=[dict(r) for r in self.registros];historicos=tuple(self.historicos)
+        dados=[dict(r) for r in self.registros];historicos=tuple(self.historicos) if retomada or modo=='pendentes' else ()
         def trabalho():
             retorno=None
             try:
-                retorno=executar_sessao(endereco,ident,dados,pasta,processos=processos,historicos=historicos,cancelar=self.parar.is_set,evento=lambda t,d:self.fila.put((t,d)))
+                retorno=executar_sessao(endereco,ident,dados,pasta,processos=processos,historicos=historicos,cancelar=self.parar.is_set,evento=lambda t,d:self.fila.put((t,d)),retomar_pasta=retomar_pasta)
             except Exception as exc:self.fila.put(('erro_execucao',str(exc)))
             finally:self.fila.put(('fim',(retorno,time.monotonic())))
         threading.Thread(target=trabalho,daemon=True).start()
 
+    def alternar_pausa(self):
+        if self.rodando:
+            self.parar.pedir_pausa();self.estado.set('Pausa imediata solicitada; retome o processo atual por Continuar.')
+        elif self.parar.estado=='PAUSADO':self.iniciar('continuar')
+
+    def monitorar_mouse(self):
+        from controle_execucao import canto_emergencia,posicao_mouse
+        if self.rodando and canto_emergencia(posicao_mouse()):self.parar.interromper('EMERGENCIA')
+        self.after(50,self.monitorar_mouse)
+
     def solicitar_parada(self):
-        self.parar.set();self.estado.set('Parada solicitada. Aguardando a operação atual do site terminar; o navegador permanecerá aberto.')
+        self.parar.interromper('MANUAL');
+        if self.parar.estado=='PAUSADO':self.parar.estado='INTERROMPIDO';self.habilitar()
+        self.estado.set('Parada solicitada. Aguardando a operação atual do site terminar; o navegador permanecerá aberto.')
 
     def salvar_edicao(self,iid,coluna,valor):
         from planilhas import editar_registro
@@ -203,7 +229,7 @@ class Aplicativo(tk.Tk):
         else:transicoes=self.indice.aplicar(mudancas)
         selecionados=self.tabela.selection() if mudancas is None else ();existentes=set(self.tabela.get_children()) if mudancas is None else None
         for r in (self.registros if mudancas is None else mudancas):
-            iid=str(r['linha']);status=r['resultado'];tag='sem' if status=='SEM RELACIONAMENTO' else 'com' if status=='COM RELACIONAMENTO' else 'pendente' if status=='PENDENTE' else 'erro'
+            iid=str(r['linha']);status=r['resultado'];tag='sem' if status=='SEM RELACIONAMENTO' else 'com' if status=='COM RELACIONAMENTO' else 'pendente' if status in ('PENDENTE','PAUSADO') else 'erro'
             valores=(r['processo'],r.get('documento_original',r['documento']),status)
             if (iid in existentes if existentes is not None else self.tabela.exists(iid)):self.tabela.item(iid,values=valores,tags=(tag,))
             else:self.tabela.insert('','end',iid=iid,values=valores,tags=(tag,))
@@ -217,8 +243,8 @@ class Aplicativo(tk.Tk):
         from indice_interface import IndiceLinhas
         if not hasattr(self,'indice') or self.indice.dados is not self.registros:self.indice=IndiceLinhas(self.registros);recalcular=True
         com=self.indice.contagens['COM RELACIONAMENTO'];sem=self.indice.contagens['SEM RELACIONAMENTO']
-        total=len(self.indice.processos);erros=total-com-sem-self.indice.contagens['PENDENTE']
-        self.resumo.set(f'{total} processos | Consultados: {com+sem} | Com: {com} | Sem: {sem} | Conferir: {erros}')
+        total=len(self.indice.processos);erros=total-com-sem-self.indice.contagens['PENDENTE']-self.indice.contagens['PAUSADO']
+        self.resumo.set(f'{total} processos | Consultados: {com+sem} | Com: {com} | Sem: {sem} | Conferir: {erros} | Proporção: {100*sem/total if total else 0:.2f}%'.replace('.',','))
         if recalcular or getattr(self,'_plano_obj',None) is not self.processos_rodada:
             self._plano_obj=self.processos_rodada;self._prontos=len(self.indice.sucessos & self.processos_rodada)
         else:
@@ -268,7 +294,7 @@ class Aplicativo(tk.Tk):
                     self.estado.set(dados);self.registrar(dados)
                 elif tipo=='livre':self.ocupado=False;self.habilitar()
                 elif tipo=='fim':
-                    retorno,self.fim=dados;self.rodando=False;self.ocupado=False;self.habilitar()
+                    retorno,self.fim=dados;self.parar.finalizar(bool(retorno and retorno['motivo'].startswith('CONCLUIDO')));self.rodando=False;self.ocupado=False;self.habilitar()
                     if retorno:
                         self.registrar('Fim: '+retorno['motivo']);self.registrar('Excel: '+str(retorno['resultado_excel']))
                         self.estado.set('Execução finalizada. Confira a terceira coluna e os casos pendentes/erros.' if retorno['motivo']=='CONCLUIDO' else retorno['motivo'])

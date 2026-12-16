@@ -1,17 +1,17 @@
 {
   "robo": "Verificar relacionamento bancário",
-  "versao": "0.1.12",
+  "versao": "0.1.13",
   "data": "2026-12-15",
-  "situacao": "limite_20_tentativas_aguardando_validacao",
-  "integrado": "1.3.98",
+  "situacao": "pausa_imediata_mesma_pasta_tres_xlsx_proporcao_aguardando_validacao",
+  "integrado": "1.3.99",
   "origem_sha256": "0faf1a72c483acab121e290efcecfc4cd22803d595249a96286bad9210b38239",
-  "testes_automatizados": 95,
+  "testes_automatizados": 101,
   "teste_interface_linux": true,
-  "teste_interface_windows_emulado": true,
+  "teste_interface_windows_emulado": false,
   "validado_no_sisbajud_real": false,
   "retentativas_mesmo_processo": true,
   "espera_progressiva": false,
-  "testes_disponiveis": 95,
+  "testes_disponiveis": 101,
   "intervalo_entre_tentativas_segundos": 3,
   "limite_automatico_de_tentativas": 20,
   "importacao_tolerante": true,
@@ -54,5 +54,13 @@
   },
   "relatorios_xlsx": true,
   "historicos_csv_compativeis": true,
-  "botao_modelo_removido": true
+  "botao_modelo_removido": true,
+  "pausa_imediata": true,
+  "mesma_pasta_ao_continuar": true,
+  "relatorios_automaticos": [
+    "RESULTADO_COM RELACIONAMENTO.xlsx",
+    "RESULTADO_SEM RELACIONAMENTO.xlsx",
+    "RESULTADO_TOTAL.xlsx"
+  ],
+  "proporcao_sem_sobre_total": true
 }

@@ -81,7 +81,8 @@ class Consulta(unittest.TestCase):
  def test_aviso_sem_quantidade_nao_e_convertido_em_resultado(self):
   self.site(sem_resposta=True);core._abrir_nova_minuta(self.page)
   valores=iter((0,100))
-  with patch.object(core,'time',SimpleNamespace(monotonic=lambda:next(valores))):
+  # O relógio abrevia só a ausência de resposta, fora da espera do campo.
+  with patch.object(core,'time',SimpleNamespace(monotonic=lambda:next(valores))),patch.object(core,'aguardar_cancelavel',side_effect=lambda op,cancelar,timeout:op(timeout)):
    with self.assertRaises(core.ConsultaSemResposta):core._consultar_uma_vez(self.page,D1,lambda _:None)
 
 if __name__=='__main__':unittest.main(verbosity=2)

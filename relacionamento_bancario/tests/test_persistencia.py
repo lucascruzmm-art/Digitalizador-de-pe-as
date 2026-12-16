@@ -61,7 +61,7 @@ class Persistencia(unittest.TestCase):
                 finally:
                     liberar.set();store.finalizar('CONCLUIDO')
             self.assertEqual(len(p.ler_registro(store.caminho)[1]),3)
-            self.assertTrue(all(r[2]=='COM RELACIONAMENTO' for r in linhas_excel(Path(tmp)/'RESULTADO.xlsx')))
+            self.assertTrue(all(r[2]=='COM RELACIONAMENTO' for r in linhas_excel(Path(tmp)/'RESULTADO_TOTAL.xlsx')))
 
     def test_45_resultados_usam_quatro_checkpoints_e_eventos_incrementais(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -88,13 +88,13 @@ class Persistencia(unittest.TestCase):
                 store.registrar(registros[0]['processo'],['COM RELACIONAMENTO',3,'','agora'])
                 try:self.assertTrue(timer.wait(3),'Timer não gravou o resultado durante a espera')
                 finally:store.finalizar('INTERROMPIDO')
-            self.assertEqual(linhas_excel(folder/'RESULTADO.xlsx')[0][2],'COM RELACIONAMENTO')
+            self.assertEqual(linhas_excel(folder/'RESULTADO_TOTAL.xlsx')[0][2],'COM RELACIONAMENTO')
 
     def test_excel_ocupado_registra_25_e_mantem_continuidade(self):
         with tempfile.TemporaryDirectory() as tmp:
             exportar=p.exportar_excel
             def ocupado(path,rows):
-                if Path(path).name=='RESULTADO.xlsx':raise PermissionError('Excel aberto no teste')
+                if Path(path).name=='RESULTADO_TOTAL.xlsx':raise PermissionError('Excel aberto no teste')
                 return exportar(path,rows)
             with patch.object(p,'exportar_excel',side_effect=ocupado):r=executar(dados(25),tmp)
             self.assertEqual(r['pesquisados'],25);self.assertTrue(r['relatorio_pendente'])
@@ -110,7 +110,7 @@ class Persistencia(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             exportar=p.exportar_excel
             def falhar(path,rows):
-                if Path(path).name=='RESULTADO.xlsx':raise IllegalCharacterError('Caractere inválido fictício')
+                if Path(path).name=='RESULTADO_TOTAL.xlsx':raise IllegalCharacterError('Caractere inválido fictício')
                 return exportar(path,rows)
             with patch.object(p,'exportar_excel',side_effect=falhar):r=executar(dados(3),tmp)
             self.assertEqual(r['pesquisados'],3);self.assertTrue(r['relatorio_pendente'])
@@ -126,7 +126,7 @@ class Persistencia(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             exportar=p.exportar_excel;tentativas=[]
             def ocupado_uma_vez(path,rows):
-                if Path(path).name=='RESULTADO.xlsx':
+                if Path(path).name=='RESULTADO_TOTAL.xlsx':
                     tentativas.append(1)
                     if len(tentativas)<3:raise PermissionError('Teste de bloqueio transitório')
                 return exportar(path,rows)
@@ -134,17 +134,17 @@ class Persistencia(unittest.TestCase):
             self.assertFalse(r['relatorio_pendente'])
             self.assertTrue(all(x[2]=='COM RELACIONAMENTO' for x in linhas_excel(r['resultado_excel'])))
 
-    def test_entrada_consultada_temporariamente_ocupada_e_tentada_novamente(self):
+    def test_particao_sem_temporariamente_ocupada_e_tentada_novamente(self):
         with tempfile.TemporaryDirectory() as tmp:
             exportar=p.exportar_excel;tentativas=[]
             def ocupado(path,rows):
-                if Path(path).name=='ENTRADA_CONSULTADA.xlsx':
+                if Path(path).name=='RESULTADO_SEM RELACIONAMENTO.xlsx':
                     tentativas.append(1)
                     if len(tentativas)<3:raise PermissionError('Entrada consultada ocupada no teste')
                 return exportar(path,rows)
             with patch.object(p,'exportar_excel',side_effect=ocupado):r=executar(dados(25),tmp)
             self.assertEqual(r['pesquisados'],25);self.assertFalse(r['relatorio_pendente'])
-            self.assertTrue((r['pasta']/'ENTRADA_CONSULTADA.xlsx').exists())
+            self.assertTrue((r['pasta']/'RESULTADO_SEM RELACIONAMENTO.xlsx').exists())
 
     def test_parada_com_7_resultados_fecha_relatorio_e_retomada_pula_sucessos(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -218,13 +218,13 @@ class Persistencia(unittest.TestCase):
             comando=[sys.executable,str(Path(__file__).resolve()),'--queda',tmp]
             ret=subprocess.run(comando,capture_output=True,text=True)
             self.assertEqual(ret.returncode,86,ret.stderr)
-            pasta=Path(tmp)/'Execucao_001';rows=linhas_excel(pasta/'RESULTADO.xlsx')
+            pasta=Path(tmp)/'Execucao_001';rows=linhas_excel(pasta/'RESULTADO_TOTAL.xlsx')
             self.assertEqual(sum(r[2]=='COM RELACIONAMENTO' for r in rows),20)
             registros=dados(60);info=p.recuperar_execucao(tmp,registros)
             self.assertEqual(info['resultados'],27)
             self.assertEqual(sum(r['resultado']=='COM RELACIONAMENTO' for r in registros),27)
             consultas=[]
-            r=executar(registros,tmp,historicos=[pasta/'RESULTADO_GERAL.xlsx'],consultar=lambda *a:(consultas.append(1) or (3,Mock())))
+            r=executar(registros,tmp,historicos=[pasta/'RESULTADO_TOTAL.xlsx'],consultar=lambda *a:(consultas.append(1) or (3,Mock())))
             self.assertEqual(len(consultas),33);self.assertEqual(r['pesquisados'],60)
             self.assertEqual(len(p.ler_registro(r['registro_individual'])[1]),60)
 

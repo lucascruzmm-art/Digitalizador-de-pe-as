@@ -1,5 +1,19 @@
 # Relacionamento bancário — relatórios Excel
 
+## Relacionamento: pausa imediata, mesma pasta, três relatórios e Proporção — 1.3.99
+
+No relacionamento, Pausar e o canto superior esquerdo do mouse interrompem a consulta atual. Continuar retoma esse processo e os seguintes na mesma pasta. Resultados concluídos e PDFs são preservados; não consulta novamente os concluídos. Parar encerra a pausa; Iniciar lote começa uma nova execução em outra pasta. As outras funções mantêm seu controle de pausa aprovado.
+
+A pausa é cooperativa: o sinal é imediato e impede iniciar a próxima ação assim que observado. Esperas por elementos e pela certidão verificam o sinal em intervalos curtos; uma chamada de navegador já enviada pode concluir antes de retornar. O processo interrompido fica PAUSADO, sem ser contado como consulta concluída ou erro técnico. Ao continuar, reconstrói a pesquisa na aba escolhida para retomar o documento atual.
+
+Os únicos relatórios XLSX automáticos da execução são RESULTADO_COM RELACIONAMENTO.xlsx, RESULTADO_SEM RELACIONAMENTO.xlsx e RESULTADO_TOTAL.xlsx. O total inclui pendentes, não aptos e erros; as duas partições contêm somente resultados confirmados. Mantém as abas Resultado e Detalhes, documentos como texto e arquivos individuais de controle. Não apaga arquivos de execuções antigas.
+
+Proporção aparece na barra superior da lista e calcula 100 × quantidade SEM RELACIONAMENTO ÷ total de processos da lista, incluindo os ainda pendentes e não aptos no denominador. Lista vazia mostra 0,00%. Atualiza após consulta, carga e remoção. No avulso, aparece no resumo superior.
+
+Verificados 100 testes unitários do componente, o script dos três XLSX, 13 testes do sinal compartilhado e cinco scripts de interface. Incluem pausa por botão/mouse, retomada na mesma pasta, preservação do registro, novo início em outra pasta e proporção em tela menor. O limite permanece vinte tentativas, com intervalos de três segundos. Validação no Sisbajud real pendente; históricos e referência aprovada 1.3.96 preservados.
+
+
+
 ## Relacionamento: máximo de 20 tentativas — 1.3.98
 
 O relacionamento passa de 100 para 20 tentativas no total por processo, incluindo a primeira. Mantém três segundos entre tentativas (no máximo 19 intervalos). Aceita sucesso na vigésima tentativa. Após vinte falhas, registra LIMITE DE TENTATIVAS com o último motivo e segue para a próxima linha, reiniciando o contador. Erros cadastrais já classificados para seguir imediatamente mantêm esse comportamento.

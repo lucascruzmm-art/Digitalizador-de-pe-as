@@ -88,7 +88,8 @@ def recuperar_execucao(pasta_base, registros):
 class Armazenamento:
     def __init__(self, dados, entrada, extras, evento, log, *, intervalo_processos=INTERVALO_PROCESSOS,
                  intervalo_segundos=INTERVALO_SEGUNDOS, preservar_resultados_anteriores=False,
-                 desconsiderar_anteriores=()):
+                 desconsiderar_anteriores=(),retomar=False):
+        self.retomar=retomar
         self.dados = dados; self.entrada = entrada; self.extras = extras
         self.evento = evento; self.log = log
         self.intervalo_processos = intervalo_processos; self.intervalo_segundos = intervalo_segundos
@@ -136,19 +137,25 @@ class Armazenamento:
         cabecalho = dict(schema=1, tipo='relacionamento', assinatura=self.assinatura, anteriores=list(self.anteriores.values()))
         self.arquivo = None
         try:
-            self.arquivo = self.caminho.open('xb')
-            self.arquivo.write((json.dumps(cabecalho)+'\n').encode())
+            if self.retomar:
+                cab,salvos=ler_registro(self.caminho)
+                if cab.get('assinatura')!=self.assinatura:raise core.FalhaRegistro('Registro de outra planilha; retomada cancelada.')
+                raw=self.caminho.read_bytes();completas=raw.splitlines(keepends=True)
+                completo=b''.join(l for l in completas if l.endswith(b'\n'))
+                self.seq=max([json.loads(l).get('seq',0) for l in completas if l.endswith(b'\n')],default=0)
+                # Retira somente a última linha incompleta de eventual queda anterior.
+                if completo!=raw:
+                    with self.caminho.open('r+b') as f:f.truncate(len(completo))
+                self.arquivo=self.caminho.open('ab')
+            else:
+                self.arquivo = self.caminho.open('xb')
+                self.arquivo.write((json.dumps(cabecalho)+'\n').encode())
             self.arquivo.flush(); os.fsync(self.arquivo.fileno())
         except OSError as exc:
             if self.arquivo is not None:self.arquivo.close()
             raise core.FalhaRegistro('Não foi possível criar o registro individual: '+str(exc)) from exc
         self.evento('pasta', str(self.pasta.resolve()))
         self.evento('registro', str(self.caminho.resolve()))
-        self.entrada_inicial = copy.deepcopy(self.entrada)
-        try:
-            exportar_excel(self.pasta/'ENTRADA_CONSULTADA.xlsx', self.entrada_inicial)
-        except Exception as exc:
-            self.entrada_pendente = True; self.log('Entrada consultada pendente: '+str(exc))
         self.evento('linhas', copy.deepcopy(self.dados))
         self.gravar(forcar=True)
         self.timer = threading.Thread(target=self._temporizador, daemon=True, name='relatorios-relacionamento')
@@ -192,19 +199,11 @@ class Armazenamento:
                 resultados = copy.deepcopy(self.resultados); docs = dict(self.docs)
                 self.ultima_tentativa = time.monotonic()
             try:
-                if self.entrada_pendente:
-                    exportar_excel(self.pasta/'ENTRADA_CONSULTADA.xlsx', self.entrada_inicial)
-                    self.entrada_pendente = False
-                geral = [[p,*v,docs.get(p,'')] for p,v in resultados.items()]
-                geral.extend([r['processo'],r['resultado'],'',r['detalhe'],r['data_hora'],r['documento_original']]
-                             for r in self.entrada if not r.get('apto_consulta', True))
-                core._xlsx_atomico(self.pasta/'RESULTADO_GERAL.xlsx',
-                    ['PROCESSO','STATUS','RELACIONAMENTOS','DETALHE','DATA_HORA','DOCUMENTO'], geral)
-                core._xlsx_atomico(self.pasta/'SEM_RELACIONAMENTO.xlsx', ['PROCESSO','STATUS'],
-                    ([p,v[0]] for p,v in resultados.items() if v[0]=='SEM RELACIONAMENTO'))
-                core._xlsx_atomico(self.pasta/'Processos_pendentes.xlsx', ['processo','cpf_cnpj'],
-                    ([p,docs.get(p,'')] for p,v in resultados.items() if v[0] not in SUCESSOS))
-                exportar_excel(self.pasta/'RESULTADO.xlsx', dados)
+                exportar_excel(self.pasta/'RESULTADO_TOTAL.xlsx', dados)
+                exportar_excel(self.pasta/'RESULTADO_COM RELACIONAMENTO.xlsx',
+                               [r for r in dados if r['resultado']=='COM RELACIONAMENTO'])
+                exportar_excel(self.pasta/'RESULTADO_SEM RELACIONAMENTO.xlsx',
+                               [r for r in dados if r['resultado']=='SEM RELACIONAMENTO'])
                 with self.lock:
                     anterior = self.erro_relatorio; self.erro_relatorio = ''
                     self.seq_salva = seq; self.gravacoes += 1; self.ultima_gravacao = time.monotonic()

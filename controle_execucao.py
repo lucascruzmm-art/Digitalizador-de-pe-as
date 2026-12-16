@@ -30,7 +30,7 @@ class SinalExecucao(threading.Event):
         self.trava = threading.RLock()
         self.pausa = threading.Event()
         self.ativo = False; self.estado = 'INATIVO'; self.motivo = ''
-        self.alvos = (); self.atual = None; self.restantes_pausa = ()
+        self.alvos = (); self.atual = None; self.restantes_pausa = (); self.pausa_imediata = False
 
     def iniciar(self, alvos):
         with self.trava:
@@ -42,10 +42,16 @@ class SinalExecucao(threading.Event):
     def pedir_pausa(self):
         with self.trava:
             if self.ativo and not self.is_set():
-                self.pausa.set(); self.estado = 'PAUSANDO'; return True
+                self.pausa.set(); self.estado = 'PAUSANDO'
+                if self.pausa_imediata:
+                    inicio=0 if self.atual is None else self.atual
+                    self.restantes_pausa=self.alvos[inicio:]
+                    self.motivo='PAUSA'; self.set()
+                return True
         return False
 
     def interromper(self, motivo='MANUAL'):
+        if motivo=='EMERGENCIA' and self.pausa_imediata:return self.pedir_pausa()
         with self.trava:
             if not self.ativo or self.motivo == 'EMERGENCIA':
                 return False
@@ -156,7 +162,7 @@ def criar_aplicativo(base, api):
             try:
                 while True:
                     self._controle_fila.get_nowait()
-                    if self.executando and self.parar.motivo=='EMERGENCIA':self.estado.set('Parada de emergência solicitada pelo mouse. Aguardando encerramento...')
+                    if self.executando:self.estado.set('Pausa imediata solicitada pelo mouse...' if self.parar.motivo=='PAUSA' else 'Parada de emergência solicitada pelo mouse. Aguardando encerramento...')
             except queue.Empty:pass
             if not self._controle_sair.is_set():self.root.after(50,self._controle_poll)
 
@@ -218,6 +224,7 @@ def criar_aplicativo(base, api):
             if pronto and ativo and not self.executando:
                 self._controle_saj_motivo=''
                 self._controle_normal=False;self._controle_assinatura=self.assinatura_controle()
+                self.parar.pausa_imediata=self.modo_execucao()=='relacionamento'
                 self.parar.iniciar(self._controle_preparacao or ())
                 self._controle_pedido=None
             super().definir_executando(ativo)
@@ -245,7 +252,7 @@ def criar_aplicativo(base, api):
 
         def alternar_pausa(self):
             if self.executando:
-                if self.parar.pedir_pausa():self.estado.set('Pausando após terminar e registrar o processo atual...')
+                if self.parar.pedir_pausa():self.estado.set('Pausa imediata solicitada; o processo atual poderá ser retomado.' if self.parar.pausa_imediata else 'Pausando após terminar e registrar o processo atual...')
                 self.atualizar_botao_retomar();return
             if self.parar.estado=='PAUSADO':self.continuar_controle('pausa')
             elif self.parar.estado=='INTERROMPIDO' and self.parar.alvos:self.mostrar_escolha_continuacao()
