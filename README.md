@@ -1374,3 +1374,6 @@ Versão 1.4.11: acompanhamento visual da linha atual em todas as funções, incl
 
 
 Versão 1.4.12: abre o instalador diretamente após baixar e verificar a atualização, sem confirmação final adicional.
+
+
+Versão 1.4.13: indicador de todas as funções simplificado para Tempo e Média por processo; relatórios completos preservados.
