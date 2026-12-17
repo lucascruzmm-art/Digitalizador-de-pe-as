@@ -1377,3 +1377,6 @@ Versão 1.4.12: abre o instalador diretamente após baixar e verificar a atualiz
 
 
 Versão 1.4.13: indicador de todas as funções simplificado para Tempo e Média por processo; relatórios completos preservados.
+
+
+Versão 1.4.14: rótulos curtos de tempo e correção de documento no formato recebido → corrigido, em todas as funções.
