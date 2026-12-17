@@ -44,9 +44,10 @@ def baixar(info,pasta,progresso=lambda n,t:None):
 def ocupado(app):
     return app.executando or any(getattr(app,n,False) for n in ('rel_operando','des_operando','min_operando'))
 def iniciar(app,atual,manual=False):
-    if getattr(app,'_atualizacao_consultando',False):return
+    if getattr(app,'_atualizacao_consultando',False) or getattr(app,'_atualizacao_baixando',False):return
     app._atualizacao_consultando=True;fila=queue.SimpleQueue()
     def download(info):
+        app._atualizacao_baixando=True
         app.fechar_aviso_controle();app.estado.set('Baixando atualização...');q=queue.SimpleQueue()
         def worker():
             try:
@@ -55,7 +56,10 @@ def iniciar(app,atual,manual=False):
             except Exception as exc:q.put(('erro',str(exc)))
         def instalar(p):
             if ocupado(app):app.estado.set('Encerre o lote antes de instalar a atualização.');return
-            subprocess.Popen([str(p)],cwd=str(p.parent));app.fechar_aviso_controle();app.root.destroy()
+            try:subprocess.Popen([str(p)],cwd=str(p.parent))
+            except OSError as exc:
+                app.estado.set(f'Não foi possível abrir o instalador: {exc}');return
+            app.fechar_aviso_controle();app.root.destroy()
         def poll_download():
             pronto=None
             try:
@@ -64,9 +68,11 @@ def iniciar(app,atual,manual=False):
                     if tipo=='progresso':app.estado.set(f'Baixando atualização: {v}%')
                     elif tipo=='pronto':pronto=v
                     else:
+                        app._atualizacao_baixando=False
                         app.mostrar_aviso('Atualização não baixada',v,[('Fechar',app.fechar_aviso_controle)]);return
             except queue.Empty:pass
             if pronto:
+                app._atualizacao_baixando=False
                 app.mostrar_aviso('Atualização pronta','Download e integridade conferidos. Encerre o lote antes de instalar.',[('Instalar atualização',lambda:instalar(pronto)),('Instalar depois',app.fechar_aviso_controle)]);return
             app.root.after(150,poll_download)
         threading.Thread(target=worker,daemon=True).start();app.root.after(150,poll_download)

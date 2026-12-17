@@ -141,6 +141,10 @@ def criar_aplicativo(base, api):
         def _controle_destruir(self,event):
             if event.widget is self.root:self._controle_sair.set()
 
+        def verificar_atualizacoes(self):
+            from atualizacoes import iniciar
+            iniciar(self,'1.4.1',manual=True)
+
         def modo_execucao(self):
             return 'minutar' if getattr(self,'_min_modo',False) else 'desdobramento' if getattr(self,'_des_modo',False) else 'relacionamento' if getattr(self,'_rel_modo',False) else 'saj'
 
