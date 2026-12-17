@@ -22,3 +22,9 @@ def acompanhar(app):
     # focus(iid) só define o item: não usar focus_set/focus_force, pois a
     # automação precisa manter o foco no SAJ ou no navegador.
     app._linha_acompanhada=chave
+
+    def reposicionar():
+        if app.executando and getattr(app,'_linha_acompanhada',None)==chave and tree.winfo_exists() and tree.exists(ids[0]):
+            tree.see(ids[0])
+    # No Windows, yview e a geometria podem ser aplicados apenas no idle.
+    tree.after_idle(reposicionar)
