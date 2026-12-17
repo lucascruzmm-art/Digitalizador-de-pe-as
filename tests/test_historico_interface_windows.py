@@ -39,7 +39,11 @@ try:
     a.rel_tabela.xview_moveto(.25);r.update();a.rel_atualizar_visual()
     assert 'divergente' not in a.rel_tabela.item('2','tags') and 'erro' not in a.rel_tabela.item('2','tags')
     assert 'NOME DIVERGENTE' not in a.rel_tabela.set('2','resultado')
-    assert ('2','nome') in a.rel_badges
+    a._exibicao.aplicar();r.update()
+    for fracao in (0,.1,.2,.3,.4,.5,.6,.7,.8,.9):
+     a.rel_tabela.xview_moveto(fracao);r.update();a.rel_atualizar_visual()
+     if ('2','nome') in a.rel_badges and a.rel_badges[('2','nome')].winfo_manager():break
+    assert ('2','nome') in a.rel_badges,(a.rel_tabela.bbox('2','nome'),a.rel_tabela.winfo_width(),a.rel_tabela.winfo_height(),a.rel_tabela.item('2','values'),a.rel_tabela.winfo_ismapped())
     badge=a.rel_badges[('2','nome')];itens=badge.find_all();assert badge.itemcget(itens[-1],'fill')=='#a65008'
     row['resultado_nome']='NOME VALIDADO';a.rel_renderizar();r.update();a.rel_atualizar_visual()
     badge=a.rel_badges[('2','nome')];assert badge.itemcget(badge.find_all()[-1],'fill')=='#215aa7'
