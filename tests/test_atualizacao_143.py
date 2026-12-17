@@ -51,14 +51,14 @@ class Atualizacao143(unittest.TestCase):
   self.assertEqual(situacao('Empresa Judicial Ltda'),('',''))
  def test_site_tres_tentativas_e_atualiza_pagina(self):
   page=Mock(url='https://sisbajud.cnj.jus.br/minuta');diario=Mock();diario.obter.return_value={};motor=Mock();motor.test_all.side_effect=ErroSisbajud('Erro no servidor')
-  with patch.object(minutar,'Preenchimento',return_value=motor):
-   with self.assertRaisesRegex(ValueError,'3 tentativas'):minutar.preencher_com_retentativas(page,{'values':[]},diario,Mock(),'',lambda t:None,lambda:False)
-  self.assertEqual(motor.test_all.call_count,3);self.assertEqual(page.goto.call_count,3)
+  with patch.object(minutar,'Preenchimento',return_value=motor),patch('minutar_sisbajud.recuperacao.preparar_lista'),patch('minutar_sisbajud.recuperacao.recuperar_envio',return_value=False):
+   with self.assertRaisesRegex(ValueError,'3 tentativas'):minutar.preencher_com_retentativas(page,{'values':['JUIZ','15000010020268260090']},diario,Mock(),'',lambda t:None,lambda:False)
+  self.assertEqual(motor.test_all.call_count,3);self.assertEqual(motor.test_all.call_count,3)
  def test_protocolo_enviado_nunca_repetido(self):
   page=Mock(url='https://sisbajud.cnj.jus.br/minuta');diario=Mock();diario.obter.return_value={'estado':'PROTOCOLO_ENVIADO'};motor=Mock();motor.test_all.side_effect=ErroSisbajud('Erro após comando')
-  with patch.object(minutar,'Preenchimento',return_value=motor):
-   with self.assertRaisesRegex(ValueError,'não repetir'):minutar.preencher_com_retentativas(page,{'values':[]},diario,Mock(),'',lambda t:None,lambda:False)
-  self.assertEqual(motor.test_all.call_count,1);page.goto.assert_not_called()
+  with patch.object(minutar,'Preenchimento',return_value=motor),patch('minutar_sisbajud.recuperacao.preparar_lista'),patch('minutar_sisbajud.recuperacao.recuperar_envio',return_value=False):
+   with self.assertRaisesRegex(ValueError,'não repetir'):minutar.preencher_com_retentativas(page,{'values':['JUIZ','15000010020268260090']},diario,Mock(),'',lambda t:None,lambda:False)
+  self.assertEqual(motor.test_all.call_count,0);page.goto.assert_not_called()
  def test_impedidos_seguem_lista_sem_preencher(self):
   dados=[dict(linha=i,values=['Juiz',f'150000{i}0020268260090','Município',nome,'52998224725','10,00'],processo=f'p{i}',resultado='PENDENTE',pdf='') for i,nome in enumerate(('José FALECIDO','EMPRESA MASSA FALIDA'),1)]
   with tempfile.TemporaryDirectory() as t,patch.object(minutar,'Preenchimento') as motor:

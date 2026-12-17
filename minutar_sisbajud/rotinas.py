@@ -109,7 +109,9 @@ def save_minuta(page, values, result, official, log):
         raise ValueError('Botão Salvar não identificado unicamente.')
     process = digits(values[1])
     inputs = page.locator('input,textarea')
-    matches = [x for x in inputs.all() if x.is_visible() and x.evaluate("e=>{const n=s=>(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[*:]/g,'').trim();return [e.placeholder,e.getAttribute('aria-label'),e.title,...Array.from(e.labels||[],x=>x.textContent)].some(x=>n(x)==='numero do processo')}")]
+    def campos_processo():
+        return [x for x in inputs.all() if x.is_visible() and x.evaluate("e=>{const n=s=>(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[*:]/g,'').trim();return [e.placeholder,e.getAttribute('aria-label'),e.title,...Array.from(e.labels||[],x=>x.textContent)].some(x=>n(x)==='numero do processo')}")]
+    matches=campos_processo()
     if len(matches) != 1 or digits(matches[0].input_value()) != process:
         raise ValueError('Processo do cadastro não conferido antes de Salvar.')
     official_guard(page, official)
@@ -117,15 +119,22 @@ def save_minuta(page, values, result, official, log):
     verificar()
     btn.click(timeout=5000)
     log('Salvar: clique único enviado. Não repetir em caso de falha.')
-    pattern = '(?<![0-9])' + '[.\\-/\\s]*'.join(map(re.escape, process)) + '(?![0-9])'
-    for _ in range(40):
-        verificar()
-        official_guard(page, official)
-        heading = page.get_by_text('Dados da Minuta de Bloqueio de Valores', exact=True)
-        if sum((x.is_visible() for x in heading.all())) == 1 and re.search(pattern, page.locator('body').inner_text()) and (unique_button(page, 'Protocolar') is not None):
+    from .avisos import conferir,ReuNaoParte
+    from .recuperacao import confirmar_envio
+    for _ in range(60):
+        verificar();official_guard(page,official)
+        if confirmar_envio(page,contexto().registro,'SALVAMENTO_ENVIADO'):
             log('Minuta salva: detalhamento, processo e botão Protocolar conferidos.')
-            return 'MINUTA SALVA — aguardando protocolo; nenhum MINUTADO registrado'
-        page.wait_for_timeout(250)
+            return 'MINUTA SALVA'
+        try:conferir(page)
+        except ReuNaoParte as exc:
+            # Só rejeição explícita, cadastro do mesmo processo e Salvar disponível
+            # autorizam nova tentativa. Um timeout nunca autoriza reenvio.
+            atuais=campos_processo()
+            if unique_button(page,'Salvar') is not None and len(atuais)==1 and digits(atuais[0].input_value())==process and unique_button(page,'Protocolar') is None:
+                marcar('SALVAMENTO_REJEITADO',page,motivo=str(exc))
+            raise
+        page.wait_for_timeout(200)
     raise ValueError('Salvamento solicitado; detalhamento não confirmado. Não repetir automaticamente.')
 
 def return_to_list(page, official, log, outcome=None):

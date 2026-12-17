@@ -33,7 +33,7 @@ try:
       while not self.cancelar():time.sleep(.01)
       raise servico.Interrompido()
      report.registrar(self.v[1],'nome_divergente');return True
-   with patch.object(servico,'Preenchimento',Motor):return servico.executar_com_pagina(NS(url='https://sisbajud.cnj.jus.br/minuta'),dados,pasta,**kw)
+   with patch.object(servico,'Preenchimento',Motor),patch('minutar_sisbajud.recuperacao.preparar_lista'):return servico.executar_com_pagina(NS(url='https://sisbajud.cnj.jus.br/minuta'),dados,pasta,**kw)
   backend=NS(ler_planilha=servico.ler_planilha,exportar=servico.exportar,executar_sessao=sessao)
   with patch.object(a,'min_backend',return_value=backend):
    a.iniciar(True);ate(start.is_set);a.btn_retomar.invoke();ate(lambda:not a.executando);r.update()

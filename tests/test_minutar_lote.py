@@ -26,7 +26,7 @@ class Lote(unittest.TestCase):
    def __init__(self,page,values,log,can):self.v=values;self.status=NS(get=lambda:'Falha fictícia')
    def test_all(self,finalize,report,password):return func(self.v,report,password)
   page=NS(url='https://sisbajud.cnj.jus.br/minuta')
-  with patch.object(s,'Preenchimento',Motor):return s.executar_com_pagina(page,rows,tmp,cancelar=cancelar)
+  with patch.object(s,'Preenchimento',Motor),patch('minutar_sisbajud.recuperacao.preparar_lista'):return s.executar_com_pagina(page,rows,tmp,cancelar=cancelar)
  def test_tres_destinos_e_historico_evitar_repetir(self):
   with tempfile.TemporaryDirectory() as tmp:
    rows=[row(i) for i in range(3)];n=[0]

@@ -10,7 +10,7 @@ def official(url):
 class Preenchimento:
     def __init__(self,page,values,log,cancelar):
         self.page=page;self.rows=[(1,values)];self.chosen=Valor('1');self.status=Valor('');self.stage=Valor('')
-        self.log=log;self.cancelar=cancelar;self.attempted=set();self.erro_sisbajud=None
+        self.log=log;self.cancelar=cancelar;self.attempted=set();self.erro_sisbajud=None;self.erro_original=None;self.etapa="início"
     def verificar(self):
         if self.cancelar():raise Interrompido('Pausa ou parada solicitada.')
         from .avisos import conferir,ErroSisbajud
@@ -101,48 +101,52 @@ class Preenchimento:
             judge.fill(name, timeout=5000)
             if judge.input_value() != name:
                 raise ValueError('Texto de pesquisa não conferido após digitação.')
-            self.log('Juiz: texto de pesquisa digitado e conferido.')
+            self.log('Juiz: nome preenchido de uma vez e conferido.')
             etapa = 'opções'
             fr = page.frames[frame_index]
-            options = fr.get_by_text(name, exact=True)
-            visible = []
-            for _ in range(20):
-                self.verificar()
-                if not official(page.url) or not official(fr.url):
-                    raise ValueError('Página oficial não confirmada.')
-                visible = [options.nth(i) for i in range(options.count()) if options.nth(i).is_visible()]
-                if len(visible) == 1:
-                    break
-                page.wait_for_timeout(250)
-            self.log(f'Juiz: opções com texto exato visíveis = {len(visible)}.')
-            if len(visible) != 1:
-                raise ValueError('Opção exata não identificada unicamente.')
-            option = visible[0].element_handle(timeout=3000)
-            if option is None:
-                raise ValueError('Opção desapareceu.')
+            from .magistrados import escolher,normalizar
+            selector='[role="option"],[role="menuitem"],li,mat-option,ng-option,nb-option,.ng-option,.p-autocomplete-item,.p-dropdown-item,.ui-autocomplete-list-item,.ui-autocomplete-item,.mat-option,.mat-mdc-option,.select2-results__option'
+            options=fr.locator(selector)
+            option=None;selecionado=''
+            for consulta in dict.fromkeys((name,normalizar(name).split()[0])):
+                if judge.input_value()!=consulta:judge.fill(consulta,timeout=5000)
+                for _ in range(20):
+                    self.verificar()
+                    if not official(page.url) or not official(fr.url):raise ValueError('Página oficial não confirmada.')
+                    visible=[o for o in options.all() if o.is_visible() and o.is_enabled() and not o.locator(selector).count()]
+                    nomes=[o.inner_text().strip() for o in visible]
+                    indice=escolher(name,nomes)
+                    if indice is not None:
+                        option=visible[indice].element_handle(timeout=3000);selecionado=nomes[indice];break
+                    page.wait_for_timeout(100)
+                if option is not None:break
+            if option is None:raise ValueError('Juiz sem correspondência única e confiável: '+name)
             evidence = option.evaluate('\n            e => {\n                const target=e.closest(\'[role="option"],[role="menuitem"],li,mat-option,ng-option,nb-option,ui-select-choice, .ng-option,.p-autocomplete-item,.p-dropdown-item,.ui-autocomplete-list-item,.ui-autocomplete-item,.mat-option,.mat-mdc-option,.select2-results__option\');\n                if (!target || target.closest(\'[aria-disabled="true"],[disabled]\')) return false;\n                if(target.matches(\'li\') && !target.closest(\'[role="listbox"],[role="menu"],[role="list"],.ui-autocomplete-panel,.p-autocomplete-panel,.dropdown-menu,.ng-dropdown-panel,.autocomplete,.mat-autocomplete-panel,.mat-mdc-autocomplete-panel\')) return false;\n                return true;\n            }\n            ')
             self.log('Juiz: estrutura de opção selecionável confirmada = ' + ('sim' if evidence else 'não') + '.')
             if not evidence:
                 raise ValueError('Texto encontrado, mas estrutura de opção não confirmada. Não houve clique.')
             etapa = 'seleção'
             option.click(timeout=5000, trial=True)
-            if not official(page.url) or not official(fr.url) or (not option.evaluate("(e, name) => e.isConnected && (e.textContent || '').replace(/\\s+/g,' ').trim() === name.replace(/\\s+/g,' ').trim()", name)):
+            if not official(page.url) or not official(fr.url) or (not option.evaluate("(e, name) => e.isConnected && (e.textContent || '').replace(/\\s+/g,' ').trim() === name.replace(/\\s+/g,' ').trim()", selecionado)):
                 raise ValueError('Opção alterada antes do clique.')
-            if not judge.evaluate('(e) => e.isConnected') or judge.input_value() != name:
+            if not judge.evaluate('(e) => e.isConnected') or judge.input_value() != consulta:
                 raise ValueError('Pesquisa do magistrado alterada antes da seleção.')
             option.click(timeout=5000)
-            self.log('Juiz: clique na opção exata enviado uma única vez.')
+            self.log('Juiz: selecionado '+selecionado+'; planilha: '+name)
             etapa = 'conferência'
-            page.wait_for_timeout(700)
-            if not official(page.url):
-                raise ValueError('Página alterada após seleção.')
-            retained = judge.evaluate('(e) => e.isConnected') and judge.input_value().strip() == name
-            remaining = sum((options.nth(i).is_visible() for i in range(options.count())))
-            self.log('Juiz: nome mantido após clique = ' + ('sim' if retained else 'não') + '.')
-            if not retained or remaining:
-                raise ValueError('Seleção não confirmada pelo DOM; confira manualmente.')
-            self.log('Juiz: texto mantido e lista de opções fechada.')
-            self.status.set('Seleção do magistrado conferida pelo DOM. Nenhuma minuta salva.')
+            for _ in range(30):
+                self.verificar()
+                if not official(page.url):raise ValueError('Página alterada após seleção.')
+                retained=judge.evaluate('(e)=>e.isConnected') and normalizar(judge.input_value())==normalizar(selecionado)
+                remaining=any(o.is_visible() for o in options.all())
+                if retained and not remaining:break
+                page.wait_for_timeout(100)
+            else:raise ValueError('Seleção do magistrado não confirmada pelo DOM.')
+            try:
+                from .controle import contexto
+                contexto().registro['juiz_sisbajud']=selecionado
+            except RuntimeError:pass
+            self.status.set('Seleção do magistrado conferida pelo DOM.')
             return page
         except Interrompido:
             raise
@@ -179,7 +183,7 @@ class Preenchimento:
             etapa = 'Juiz solicitante'
             page = self.test_juiz()
             if page is None:
-                raise ValueError('Pesquisa ou seleção do juiz não confirmada.')
+                raise ValueError(self.status.get() or 'Pesquisa ou seleção do juiz não confirmada.')
             completed.append(etapa)
 
             def guard():
@@ -281,51 +285,8 @@ class Preenchimento:
                             raise ValueError('Pesquisa não recebeu foco.')
                         self.log(etapa + ': foco da pesquisa confirmado.')
                         guard()
-                        page.wait_for_timeout(1000)
-                        for attempt in range(3):
-                            self.verificar()
-                            guard()
-                            current = page.evaluate_handle(search_js, search_path).as_element()
-                            if current is None:
-                                raise ValueError('Pesquisa deixou de estar disponível.')
-                            search = current
-                            search.evaluate('(e)=>e.focus()')
-                            if not search.evaluate('(e)=>e.isConnected && document.activeElement===e'):
-                                raise ValueError('Foco da pesquisa perdido.')
-                            search.press('Control+a', timeout=2500)
-                            search.press('Backspace', timeout=2500)
-                            page.wait_for_timeout(500)
-                            if not search.evaluate('(e)=>e.isConnected && document.activeElement===e') or search.input_value(timeout=2500) != '':
-                                raise ValueError('Pesquisa não ficou vazia e focada.')
-                            prefix = ''
-                            matched = True
-                            for digit in value:
-                                self.verificar()
-                                guard()
-                                if not search.evaluate('(e)=>e.isConnected && document.activeElement===e'):
-                                    matched = False
-                                    break
-                                page.keyboard.type(digit)
-                                prefix += digit
-                                page.wait_for_timeout(350)
-                                current = page.evaluate_handle(search_js, search_path).as_element()
-                                if current is None:
-                                    matched = False
-                                    break
-                                search = current
-                                if search.input_value(timeout=2500) != prefix:
-                                    matched = False
-                                    break
-                            if matched and search.input_value(timeout=2500) == value:
-                                page.wait_for_timeout(600)
-                                current = page.evaluate_handle(search_js, search_path).as_element()
-                                if current is not None and current.input_value(timeout=2500) == value:
-                                    search = current
-                                    break
-                            self.log(etapa + ': digitação incompleta; nova tentativa ' + str(attempt + 1) + ' de 3.')
-                            page.wait_for_timeout(800)
-                        else:
-                            raise ValueError('Código completo não confirmado após três tentativas.')
+                        from .campos import digitar_codigo
+                        search=digitar_codigo(page,lambda:page.evaluate_handle(search_js,search_path).as_element(),value,self.verificar,guard)
                         self.log(etapa + ': código digitado e conferido.')
                     else:
                         raise ValueError('Pesquisa da Vara não identificada.')
@@ -459,6 +420,10 @@ class Preenchimento:
                 page.wait_for_timeout(300)
             if result is None:
                 raise ValueError('Leitura da grade inconclusiva: ' + reason)
+            try:
+                from .controle import contexto
+                contexto().registro['executado_sisbajud']=result.get('observado','')
+            except RuntimeError:pass
             self.log('Grade: similaridade do nome = ' + format(result['score'], '.2%') + ' (exigido: superior a 75%).')
             if result['outcome'] != 'NOME DIVERGENTE':
                 self.log('Grade: Relacionamentos=' + str(result['relacionamentos']) + '; Atingidas=' + str(result['atingidas']) + '.')
@@ -480,9 +445,11 @@ class Preenchimento:
         except Interrompido:
             raise
         except ValueError as exc:
+            self.erro_original=exc;self.etapa=etapa
             self.log('Teste integrado: interrompido em ' + etapa + ' — ' + str(exc))
             self.status.set('Interrompido em ' + etapa + '. Confira o cadastro; não repita sobre a mesma minuta.')
         except Exception as exc:
+            self.erro_original=exc;self.etapa=etapa
             self.log('Teste integrado: falha em ' + etapa + ' — ' + type(exc).__name__)
             self.status.set('Falha em ' + etapa + '. Confira o cadastro.')
         finally:

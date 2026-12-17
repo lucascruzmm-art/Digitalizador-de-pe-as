@@ -1359,3 +1359,6 @@ Regressão simulada com a rotina real da decisão: só Decisão e páginas no gr
 
 
 Versão 1.4.7: carinha nas barras de título e de tarefas; ícone completo com balança preservado no desktop.
+
+
+Versão 1.4.8: recuperação do Minutar por linha, seleção normalizada de magistrado, Vara/Juízo mais rápida e diagnóstico detalhado no XLSX.

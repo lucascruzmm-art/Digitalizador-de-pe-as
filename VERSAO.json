@@ -1,7 +1,7 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.7",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.8",
   "data": "2026-12-17",
-  "revisao": "icone_carinha_barras_desktop_preservado",
+  "revisao": "minutar_recuperacao_por_linha_e_magistrado_normalizado",
   "situacao": "atualizacao_solicitada_pelo_usuario",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,

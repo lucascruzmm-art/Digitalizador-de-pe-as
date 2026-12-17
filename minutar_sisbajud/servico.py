@@ -19,15 +19,15 @@ def exportar(path,dados):
     from openpyxl import Workbook
     from .planilha import parse_money
     import os
-    p=Path(path).with_suffix('.xlsx');w=Workbook();s=w.active;s.title='Resultados';s.append([*HEADERS,'Resultado','PDF','Data e hora'])
+    p=Path(path).with_suffix('.xlsx');w=Workbook();s=w.active;s.title='Resultados';s.append([*HEADERS,'Resultado','PDF','Data e hora','Tentativas','Etapa','Motivo','Juiz no Sisbajud','Executado no Sisbajud'])
     for r in dados:
-        for col,v in enumerate([*r['values'],resultado_exibicao(r),r.get('pdf',''),r.get('data_hora','')],1):
+        for col,v in enumerate([*r['values'],resultado_exibicao(r),r.get('pdf',''),r.get('data_hora',''),r.get('tentativas',0),r.get('etapa',''),r.get('motivo',''),r.get('juiz_sisbajud',''),r.get('executado_sisbajud','')],1):
             c=s.cell(s.max_row+1 if col==1 else s.max_row,col,str(v if v is not None else ''));c.data_type='s';c.number_format='@'
     s.freeze_panes='A2';s.auto_filter.ref=s.dimensions
     for c in s[1]:
         from openpyxl.styles import Font,PatternFill
         c.font=Font(bold=True,color='FFFFFF');c.fill=PatternFill('solid',fgColor='0B3B70')
-    for col in 'ABCDEFGHI':s.column_dimensions[col].width=30
+    for col in 'ABCDEFGHIJKLMN':s.column_dimensions[col].width=30
     tmp=p.with_name(p.stem+'.tmp.xlsx')
     try:w.save(tmp);w.close();os.replace(tmp,p)
     finally:w.close();tmp.unlink(missing_ok=True)
@@ -38,27 +38,49 @@ class RelatorioAdaptado:
         status={'nome_divergente':'NOME DIVERGENTE','certidao':'SEM RELACIONAMENTO','confirmacao_enviada':'MINUTADO','falecido':'NÃO MINUTADO — FALECIDO','massa_falida':'NÃO MINUTADO — MASSA FALIDA'}[outcome]
         r=self.c.registro;r.update(resultado=status,data_hora=datetime.now().isoformat(timespec='seconds'))
         if outcome in ('certidao','confirmacao_enviada'):r['pdf']=str(rotinas.destino(r['values'],'Sem relacionamento' if outcome=='certidao' else 'Com relacionamento').resolve())
-        self.c.diario.gravar(r,'CONCLUIDO',resultado=status,pdf=r.get('pdf',''),avisos=r.get('avisos',''))
+        self.c.diario.gravar(r,'CONCLUIDO',resultado=status,pdf=r.get('pdf',''),avisos=r.get('avisos',''),tentativas=r.get('tentativas',0),juiz_sisbajud=r.get('juiz_sisbajud',''),executado_sisbajud=r.get('executado_sisbajud',''))
         self.atualizar(r);return status
 
 def preencher_com_retentativas(page,r,diario,report,senha,log,cancelar):
-    from .avisos import ErroSisbajud
+    from .recuperacao import preparar_lista,recuperar_envio,continuar_existente
     ultimo=None
     for tentativa in range(1,4):
-        verificar()
-        motor=Preenchimento(page,r['values'],log,cancelar)
+        verificar();motor=None;r['tentativas']=tentativa
         try:
+            estado=diario.obter(r).get('estado')
+            if estado=='CONCLUIDO':return
+            if estado in ('SALVAMENTO_ENVIADO','PROTOCOLO_ENVIADO'):
+                if not recuperar_envio(page,r,estado,log):
+                    raise ValueError('Pendente de conferência: comando enviado sem confirmação; não repetir automaticamente. Conferir a minuta/ordem existente.')
+                estado=diario.obter(r).get('estado')
+            if estado in ('MINUTA_SALVA','PROTOCOLO_CONFIRMADO'):
+                continuar_existente(page,r,diario,report,senha,log);return
+            preparar_lista(page,log,forcar=tentativa>1)
+            motor=Preenchimento(page,r['values'],log,cancelar)
             if motor.test_all(True,report,senha):return
-            if getattr(motor,'erro_sisbajud',None) is None:raise ValueError(motor.status.get() or 'Preenchimento não confirmado.')
-            raise motor.erro_sisbajud
-        except ErroSisbajud as exc:
+            erro=getattr(motor,'erro_sisbajud',None) or getattr(motor,'erro_original',None)
+            raise erro if erro is not None else ValueError(motor.status.get() or 'Preenchimento não confirmado.')
+        except Interrompido:raise
+        except Exception as exc:
             ultimo=exc
-            if diario.obter(r).get('estado') in ('SALVAMENTO_ENVIADO','MINUTA_SALVA','PROTOCOLO_ENVIADO','PROTOCOLO_CONFIRMADO','CONCLUIDO'):
-                raise ValueError('Comando enviado; não repetir automaticamente. '+str(exc)) from exc
-            log(f'Erro Sisbajud — tentativa {tentativa}/3: {exc}')
-            if not official(page.url):raise ValueError('A aba saiu do Sisbajud; confira o acesso.')
-            verificar();page.goto('https://sisbajud.cnj.jus.br/minuta',wait_until='domcontentloaded',timeout=15000);verificar()
-    raise ValueError('Erro Sisbajud após 3 tentativas: '+str(ultimo))
+            r['etapa']=getattr(motor,'etapa','Recuperação/abertura') if motor is not None else 'Recuperação/abertura'
+            r['motivo']=str(exc).replace(senha,'[senha protegida]') if senha else str(exc)
+            log(f"Minutar: tentativa {tentativa}/3; etapa {r['etapa']}: {r['motivo']}")
+            anterior=diario.obter(r);estado=anterior.get('estado')
+            if estado=='CONCLUIDO':return
+            if estado in ('SALVAMENTO_ENVIADO','PROTOCOLO_ENVIADO'):
+                if recuperar_envio(page,r,estado,log):
+                    log('Comando anterior confirmado pela tela; continuar sem repetir o envio.')
+                    if tentativa==3:
+                        continuar_existente(page,r,diario,report,senha,log);return
+                    # A próxima tentativa retoma somente a etapa ainda pendente.
+                else:
+                    diario.gravar(r,estado,tentativas=tentativa,etapa=r['etapa'],motivo=r['motivo'])
+                    raise ValueError(r['motivo']+' | Comando enviado sem confirmação; não repetir automaticamente.') from exc
+            else:
+                diario.gravar(r,estado or 'PREENCHIMENTO_PENDENTE',tentativas=tentativa,etapa=r['etapa'],motivo=r['motivo'])
+            if tentativa<3:log('Repetir o mesmo processo antes de avançar para a próxima linha.')
+    raise ValueError('Falha após 3 tentativas: '+str(ultimo))
 
 def _executar_com_pagina(page,registros,pasta,*,processos=None,cancelar=lambda:False,evento=lambda *a:None,senha='',retomar=False):
     dados=copy.deepcopy(registros)
@@ -94,6 +116,8 @@ def _executar_com_pagina(page,registros,pasta,*,processos=None,cancelar=lambda:F
             k=digits(r['values'][1])
             if k in vistos:raise ValueError('Processo duplicado na seleção; nenhuma nova minuta criada.')
             vistos.add(k);anterior=diario.obter(r)
+            for campo in ('tentativas','etapa','motivo','juiz_sisbajud','executado_sisbajud'):
+                if campo in anterior:r[campo]=anterior[campo]
             if anterior.get('estado')=='CONCLUIDO':
                 status=anterior['resultado']
                 r['avisos']=anterior.get('avisos','')
@@ -117,34 +141,7 @@ def _executar_com_pagina(page,registros,pasta,*,processos=None,cancelar=lambda:F
                         if not rotinas.check_pdf(arq.read_bytes(),r['values'],recibo):raise ValueError('PDF local existente não validado; não sobrescrever nem repetir a ordem.')
                         report.registrar(r['values'][1],outcome);achado=True;break
                 if achado:continue
-                estado=anterior.get('estado')
-                if estado in ('SALVAMENTO_ENVIADO','PROTOCOLO_ENVIADO'):
-                    try:
-                        titulo='Dados da Minuta de Bloqueio de Valores' if estado=='SALVAMENTO_ENVIADO' else 'Dados da Ordem Judicial de Bloqueio de Valores'
-                        heading=page.get_by_text(titulo,exact=True)
-                        padrao=r'(?<![0-9])'+r'[.\-/\s]*'.join(map(re.escape,digits(r['values'][1])))+r'(?![0-9])'
-                        botao='Protocolar' if estado=='SALVAMENTO_ENVIADO' else 'Gerar Recibo'
-                        if official(page.url) and sum(x.is_visible() for x in heading.all())==1 and re.search(padrao,page.locator('body').inner_text()) and rotinas.unique_button(page,botao) is not None:
-                            marcar('MINUTA_SALVA' if estado=='SALVAMENTO_ENVIADO' else 'PROTOCOLO_CONFIRMADO',page)
-                            anterior=diario.obter(r);estado=anterior['estado']
-                    except Interrompido:raise
-                    except Exception:pass
-                if estado in ('SALVAMENTO_ENVIADO','PROTOCOLO_ENVIADO'):raise ValueError('Pendente de conferência: comando enviado sem confirmação. Confira o histórico e a ordem antes de repetir.')
-                if estado in ('MINUTA_SALVA','PROTOCOLO_CONFIRMADO'):
-                    url=anterior.get('url','');u=urlsplit(url)
-                    if not official(url) or not re.fullmatch(r'/(?:minuta|ordem-judicial)/[^/?]+(?:/[^/?]+)?/?',u.path):raise ValueError('Endereço de retomada da ordem não confirmado.')
-                    page.goto(url,wait_until='domcontentloaded',timeout=15000);verificar()
-                    if estado=='MINUTA_SALVA':rotinas.protocol_and_receipt(page,r['values'],official,log,report,senha)
-                    else:
-                        heading=page.get_by_text('Dados da Ordem Judicial de Bloqueio de Valores',exact=True)
-                        if sum(x.is_visible() for x in heading.all())!=1 or digits(r['values'][1]) not in digits(page.locator('body').inner_text()):raise ValueError('Ordem de retomada divergente; nenhum protocolo reenviado.')
-                        receipt=rotinas.unique_button(page,'Gerar Recibo')
-                        if receipt is None:raise ValueError('Recibo ainda indisponível; não repetir protocolo.')
-                        pdf_page,before=rotinas.capture_pdf(page,r['values'],official,log,receipt,rotinas.destino(r['values'],'Com relacionamento'),True)
-                        report.registrar(r['values'][1],'confirmacao_enviada');rotinas.close_pdf_tab(page,pdf_page,before,official,log)
-                    rotinas.return_to_list(page,official,log,'COM RELACIONAMENTO');continue
                 if not official(page.url):raise ValueError('A aba não está no Sisbajud.')
-                if urlsplit(page.url).path.rstrip('/')!='/minuta':page.goto('https://sisbajud.cnj.jus.br/minuta',wait_until='domcontentloaded',timeout=15000)
                 r['resultado']='EM EXECUÇÃO';evento('linha',copy.deepcopy(r))
                 impedimento,aviso=situacao(r['values'][3])
                 if impedimento:
@@ -157,6 +154,7 @@ def _executar_com_pagina(page,registros,pasta,*,processos=None,cancelar=lambda:F
         except Exception as exc:
             if r['resultado'] in SUCESSOS:
                 log('Resultado confirmado preservado; retorno à lista pendente de recuperação.');salvar(r);continue
+            r.setdefault('etapa','Validação/retomada');r['motivo']=str(exc).replace(senha,'[senha protegida]') if senha else str(exc)
             r['resultado']='Pendente | '+(str(exc).replace(senha,'[senha protegida]') if senha else str(exc));log(r['resultado']);salvar(r)
     if motivo=='CONCLUIDO' and any(r['processo'] in selecionados and r['resultado'] not in SUCESSOS for r in dados):motivo='FINALIZADO COM PENDENCIAS'
     salvar();evento('linhas',dados)
