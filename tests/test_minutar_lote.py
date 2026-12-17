@@ -36,7 +36,7 @@ class Lote(unittest.TestCase):
      arq=rt.destino(v,'Com relacionamento' if k==0 else 'Sem relacionamento');rt.publish_pdf(arq,pdf(v,k==0))
     report.registrar(v[1],('confirmacao_enviada','certidao','nome_divergente')[k]);return True
    r=self.run_lote(tmp,rows,f);self.assertEqual(r['motivo'],'CONCLUIDO')
-   w=load_workbook(r['resultado_excel']);self.assertEqual([x[0] for x in w.active.iter_rows(min_row=2,min_col=7,max_col=7,values_only=True)],['MINUTADO','SEM RELACIONAMENTO','NOME DIVERGENTE']);w.close()
+   w=load_workbook(r['resultado_excel']);self.assertEqual([x[0] for x in w.active.iter_rows(min_row=2,min_col=7,max_col=7,values_only=True)],['MINUTADO '+__import__('datetime').datetime.now().strftime('%d/%m'),'SEM RELACIONAMENTO','NOME DIVERGENTE']);w.close()
    self.run_lote(tmp,rows,lambda *a:self.fail('Não repetir concluídos'))
    self.assertEqual(n[0],3);self.assertEqual(len(list(Path(tmp).rglob('*.pdf'))),2)
  def test_pausa_retoma_mesma_linha(self):

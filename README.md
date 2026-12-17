@@ -1365,3 +1365,6 @@ Versão 1.4.8: recuperação do Minutar por linha, seleção normalizada de magi
 
 
 Versão 1.4.9: seleção do juiz restrita à lista do campo, com suporte a formatos antigos de autocomplete e diagnóstico limitado por tempo.
+
+
+Versão 1.4.10: resultado MINUTADO com dia/mês na interface e no XLSX.

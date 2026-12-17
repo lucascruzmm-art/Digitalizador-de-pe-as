@@ -9,4 +9,11 @@ def situacao(nome):
     if re.search(r'\b(?:recuperacao|rec)\s+(?:em\s+)?judicial\b',s):return '', 'RECUPERAÇÃO JUDICIAL'
     return '', ''
 def resultado_exibicao(r):
-    return r['resultado']+(' | '+r['avisos'] if r.get('avisos') else '')
+    resultado=r['resultado']
+    if resultado=='MINUTADO':
+        from datetime import datetime
+        data=r.get('data_protocolo') or r.get('data_hora')
+        if data:
+            try:resultado+=' '+datetime.fromisoformat(str(data)).strftime('%d/%m')
+            except (TypeError,ValueError):pass
+    return resultado+(' | '+r['avisos'] if r.get('avisos') else '')

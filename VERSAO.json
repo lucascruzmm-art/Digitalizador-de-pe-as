@@ -1,7 +1,7 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.9",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.10",
   "data": "2026-12-17",
-  "revisao": "minutar_lista_juiz_limitada_ao_campo",
+  "revisao": "resultado_minutado_com_dia_mes",
   "situacao": "atualizacao_solicitada_pelo_usuario",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,

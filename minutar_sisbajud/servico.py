@@ -36,9 +36,9 @@ class RelatorioAdaptado:
     def registrar(self,processo,outcome,data=None):
         if digits(processo)!=digits(self.c.registro['values'][1]):raise ValueError('Processo do relatório divergente.')
         status={'nome_divergente':'NOME DIVERGENTE','certidao':'SEM RELACIONAMENTO','confirmacao_enviada':'MINUTADO','falecido':'NÃO MINUTADO — FALECIDO','massa_falida':'NÃO MINUTADO — MASSA FALIDA'}[outcome]
-        r=self.c.registro;r.update(resultado=status,data_hora=datetime.now().isoformat(timespec='seconds'))
+        r=self.c.registro;r.update(resultado=status,data_hora=r.get('data_protocolo') or datetime.now().isoformat(timespec='seconds'))
         if outcome in ('certidao','confirmacao_enviada'):r['pdf']=str(rotinas.destino(r['values'],'Sem relacionamento' if outcome=='certidao' else 'Com relacionamento').resolve())
-        self.c.diario.gravar(r,'CONCLUIDO',resultado=status,pdf=r.get('pdf',''),avisos=r.get('avisos',''),tentativas=r.get('tentativas',0),juiz_sisbajud=r.get('juiz_sisbajud',''),executado_sisbajud=r.get('executado_sisbajud',''))
+        self.c.diario.gravar(r,'CONCLUIDO',resultado=status,data_hora=r['data_hora'],pdf=r.get('pdf',''),avisos=r.get('avisos',''),tentativas=r.get('tentativas',0),juiz_sisbajud=r.get('juiz_sisbajud',''),executado_sisbajud=r.get('executado_sisbajud',''))
         self.atualizar(r);return status
 
 def preencher_com_retentativas(page,r,diario,report,senha,log,cancelar):
@@ -116,10 +116,11 @@ def _executar_com_pagina(page,registros,pasta,*,processos=None,cancelar=lambda:F
             k=digits(r['values'][1])
             if k in vistos:raise ValueError('Processo duplicado na seleção; nenhuma nova minuta criada.')
             vistos.add(k);anterior=diario.obter(r)
-            for campo in ('tentativas','etapa','motivo','juiz_sisbajud','executado_sisbajud'):
+            for campo in ('tentativas','etapa','motivo','juiz_sisbajud','executado_sisbajud','data_hora','data_protocolo'):
                 if campo in anterior:r[campo]=anterior[campo]
             if anterior.get('estado')=='CONCLUIDO':
                 status=anterior['resultado']
+                r['data_hora']=anterior.get('data_hora') or anterior.get('data','')
                 r['avisos']=anterior.get('avisos','')
                 if status=='NOME DIVERGENTE' or status in BLOQUEADOS:r.update(resultado=status,pdf='');salvar(r);continue
                 folder='Com relacionamento' if status=='MINUTADO' else 'Sem relacionamento'

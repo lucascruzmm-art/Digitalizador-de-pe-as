@@ -24,6 +24,13 @@ def marcar(estado,page=None,**extras):
         u=urlsplit(url)
         if u.username or u.password:raise ValueError('Endereço de ordem inválido.')
         url=urlunsplit((u.scheme,u.netloc,u.path,'',''))
+    if estado=='PROTOCOLO_CONFIRMADO':
+        anterior=c.diario.obter(c.registro)
+        data=anterior.get('data_protocolo') or c.registro.get('data_protocolo')
+        if not data and anterior.get('estado') in ('PROTOCOLO_CONFIRMADO','CONCLUIDO'):
+            data=anterior.get('data_hora') or c.registro.get('data_hora') or anterior.get('data')
+        data=data or datetime.now().isoformat(timespec='seconds')
+        c.registro['data_protocolo']=data;extras['data_protocolo']=data
     c.diario.gravar(c.registro,estado,url=url,**extras)
 @contextmanager
 def executar_contexto(c):
