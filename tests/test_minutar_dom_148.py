@@ -25,7 +25,7 @@ class Dom(unittest.TestCase):
  def tearDown(self):self.ctx.close()
  def abrir(self,html):self.html=html;self.page.goto(rec.LISTA+'/cadastrar')
  def test_juiz_acentos_e_espacos_preenchido_uma_vez(self):
-  self.abrir('''<label>Juiz solicitante<input type=text></label><button>Salvar</button><ul role=listbox hidden><li role=option>MARIANA FALAVIGNA BRANDÃO</li></ul><script>let i=document.querySelector('input'),ul=document.querySelector('ul');i.oninput=()=>ul.hidden=!i.value;document.querySelector('li').onclick=e=>{i.value=e.target.textContent;ul.hidden=true};</script>''')
+  self.abrir('''<ul><li>Menu inicial</li></ul><label>Juiz solicitante<input type=text></label><button>Salvar</button><ul role=listbox hidden><li role=option>MARIANA FALAVIGNA BRANDÃO</li></ul><script>let i=document.querySelector('input'),ul=document.querySelector('ul');i.oninput=()=>ul.hidden=!i.value;document.querySelector('li').onclick=e=>{i.value=e.target.textContent;ul.hidden=true};</script>''')
   v=row()['values'];v[0]='Mariana  Falavigna Brandao';m=Preenchimento(self.page,v,lambda x:None,lambda:False)
   self.assertIs(m.test_juiz(),self.page);self.assertEqual(self.page.locator('input').input_value(),'MARIANA FALAVIGNA BRANDÃO')
  def test_codigo_rapido_preserva_keydown_e_suporta_rerender(self):

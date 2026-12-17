@@ -138,7 +138,7 @@ class Preenchimento:
                 self.verificar()
                 if not official(page.url):raise ValueError('Página alterada após seleção.')
                 retained=judge.evaluate('(e)=>e.isConnected') and normalizar(judge.input_value())==normalizar(selecionado)
-                remaining=any(o.is_visible() for o in options.all())
+                remaining=any(o.is_visible() and normalizar(o.inner_text())==normalizar(selecionado) for o in options.all())
                 if retained and not remaining:break
                 page.wait_for_timeout(100)
             else:raise ValueError('Seleção do magistrado não confirmada pelo DOM.')
