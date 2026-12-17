@@ -1,7 +1,7 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.11",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.12",
   "data": "2026-12-17",
-  "revisao": "acompanhamento_visual_processo_atual_todas_funcoes",
+  "revisao": "atualizacao_abre_instalador_automaticamente",
   "situacao": "atualizacao_solicitada_pelo_usuario",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,

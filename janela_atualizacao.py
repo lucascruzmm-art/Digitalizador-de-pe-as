@@ -25,7 +25,8 @@ class JanelaDownload:
         percentual=int(n*100/total) if total else 0;self.valor.set(percentual);self.texto.configure(text=f'Baixando atualização… {percentual}%')
         self.detalhe.configure(text=f'{n/1024**2:.1f} MB de {total/1024**2:.1f} MB'.replace('.',','))
     def concluido(self,path):
-        self.pronto=path;self.valor.set(100);self.texto.configure(text='Atualização pronta para instalar');self.detalhe.configure(text='Download concluído e integridade verificada.')
-        for b in self.botoes.winfo_children():b.destroy()
-        ttk.Button(self.botoes,text='Instalar depois',command=self.ocultar).pack(side='left');ttk.Button(self.botoes,text='Instalar agora',command=lambda:self.instalar(path)).pack(side='right');self.mostrar()
+        if self.pronto is not None:return
+        self.pronto=path
+        self.ocultar()
+        self.instalar(path)
     def fechar(self):self.window.destroy()

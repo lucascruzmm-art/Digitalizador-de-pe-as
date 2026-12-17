@@ -63,9 +63,10 @@ def iniciar(app,atual,manual=False):
         app.fechar_aviso_controle();q=queue.SimpleQueue();cancelamento=threading.Event()
         def instalar(p):
             if ocupado(app):return
+            app.fechar_aviso_controle()
             try:subprocess.Popen([str(p)],cwd=str(p.parent))
             except OSError as exc:
-                janela.detalhe.configure(text=f'Não foi possível abrir o instalador: {exc}');return
+                app.mostrar_aviso('Instalador não iniciado',f'Não foi possível abrir o instalador: {exc}',[('Tentar novamente',lambda:instalar(p)),('Fechar',app.fechar_aviso_controle)]);return
             app.root.destroy()
         janela=JanelaDownload(app,info,cancelamento.set,instalar);app._atualizacao_janela=janela
         def worker_download():

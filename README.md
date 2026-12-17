@@ -1371,3 +1371,6 @@ Versão 1.4.10: resultado MINUTADO com dia/mês na interface e no XLSX.
 
 
 Versão 1.4.11: acompanhamento visual da linha atual em todas as funções, incluindo MINUTADO DD/MM.
+
+
+Versão 1.4.12: abre o instalador diretamente após baixar e verificar a atualização, sem confirmação final adicional.
