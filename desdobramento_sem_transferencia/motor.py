@@ -765,9 +765,9 @@ def executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,cance
             pesquisados+=1;em_processo=False;evento('progresso',dict(pesquisados=pesquisados,total=len(lista)))
     except (Interrompido,LimiteConsultas,RecuperacaoInsegura) as exc:
         if 'reg' in locals() and em_processo and reg['estado'] not in ('CONCLUIDO','SEM ORDENS'):
-            reg.update(estado='INTERROMPIDO' if isinstance(exc,Interrompido) else 'ERRO',resultado='Interrompido: '+str(exc))
+            reg.update(estado='PAUSADO' if getattr(getattr(cancelar,'__self__',None),'motivo','')=='PAUSA' else 'INTERROMPIDO' if isinstance(exc,Interrompido) else 'ERRO',resultado='Interrompido: '+str(exc))
             atualizar(processo,reg)
-        motivo='INTERROMPIDO: '+str(exc);evento('log',motivo)
+        motivo=('PAUSADO: ' if getattr(getattr(cancelar,'__self__',None),'motivo','')=='PAUSA' else 'INTERROMPIDO: ')+str(exc);evento('log',motivo)
         for r in dados:
             if r['estado']=='EM EXECUCAO':r.update(estado='INTERROMPIDO',resultado=motivo)
     finally:salvar()

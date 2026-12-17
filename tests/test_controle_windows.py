@@ -94,7 +94,7 @@ def main():
                 patches=[patch.object(a,nome,return_value=(backend[0],backend[1],SimpleNamespace(executar_sessao=executar_web)))]
             for item in patches:item.start()
             a.iniciar(True);esperar(root,iniciou.is_set);a.btn_retomar.invoke()
-            assert a.parar.estado=='PAUSANDO' and not a.parar.is_set()
+            assert a.parar.estado=='PAUSANDO' and a.parar.is_set()==(modo=='relacionamento')
             aguardar.set();esperar(root,lambda:not a.executando)
             assert a.parar.estado=='PAUSADO' and len(consultas)==1,(modo,a.parar.estado,consultas)
             assert a.btn_lote.instate(['disabled']) and str(a.btn_retomar.cget('text'))=='Continuar'
@@ -103,31 +103,28 @@ def main():
                 a.btn_retomar.invoke();root.update();assert not a.executando and a.parar.estado=='PAUSADO'
                 a.rel_dados[1]['documento_original']=original
             a.btn_retomar.invoke();esperar(root,lambda:not a.executando)
-            assert len(consultas)==3,(modo,consultas)
+            assert len(consultas)==(4 if modo=='relacionamento' else 3),(modo,consultas)
             assert a._controle_dialogo and a._controle_dialogo.title()=='Lote concluído'
             assert a._controle_dialogo.attributes('-topmost')
             a.fechar_aviso_controle()
-            # Emergência monitorada durante processo, seguida de repetição explícita.
+            # Emergência monitorada durante processo, seguida de Continuação.
             consultas.clear();aguardar.clear();iniciou.clear();a.iniciar(True);esperar(root,iniciou.is_set)
             if modo=='relacionamento':
                 m.controle_execucao.posicao_mouse=leitor_real
                 ctypes.windll.user32.SetCursorPos(0,0)
             else:ponto['valor']=(0,0)
             esperar(root,lambda:not a.executando)
-            assert a.parar.motivo=='EMERGENCIA' and a._controle_dialogo.title()=='Parada de emergência'
+            assert a.parar.motivo=='PAUSA' and a.parar.estado=='PAUSADO'
             if modo=='relacionamento':ctypes.windll.user32.SetCursorPos(300,300)
             m.controle_execucao.posicao_mouse=lambda:ponto['valor']
-            ponto['valor']=(300,300);botao(a._controle_dialogo,'Continuar...').invoke()
-            assert a._controle_dialogo.title()=='Continuar execução'
-            aguardar.set();botao(a._controle_dialogo,'Repetir último processo').invoke();esperar(root,lambda:not a.executando)
+            ponto['valor']=(300,300);aguardar.set();a.btn_retomar.invoke();esperar(root,lambda:not a.executando)
             assert len(consultas)==4,(modo,consultas)
             a.fechar_aviso_controle()
-            # A outra escolha começa no segundo processo, sem repetir o primeiro.
+            # Uma segunda pausa também retoma o processo corrente.
             consultas.clear();aguardar.clear();iniciou.clear();a.iniciar(True);esperar(root,iniciou.is_set)
             ponto['valor']=(0,0);esperar(root,lambda:not a.executando);ponto['valor']=(300,300)
-            botao(a._controle_dialogo,'Continuar...').invoke();aguardar.set()
-            botao(a._controle_dialogo,'Seguir para o próximo').invoke();esperar(root,lambda:not a.executando)
-            assert len(consultas)==3 and len(set(consultas))==3,(modo,consultas)
+            aguardar.set();a.btn_retomar.invoke();esperar(root,lambda:not a.executando)
+            assert len(consultas)==4 and len(set(consultas))==3,(modo,consultas)
             assert a._controle_dialogo.title()=='Lote concluído'
             assert a.btn_retomar.instate(['disabled'])
             a.fechar_aviso_controle()

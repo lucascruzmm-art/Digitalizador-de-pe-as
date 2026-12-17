@@ -866,10 +866,11 @@ def _executar_com_pagina(page,registros,pasta_base,*,periodo,processos=None,canc
     consulta.atualizar_arquivos(reg);resumir_desbloqueio(reg);atualizar(reg);pesquisados+=1;em_processo=False
     if processo!=lista[-1]:consulta.recuperar(page,cancelar,etapa)
   except Exception as exc:
-   motivo=('INTERROMPIDO' if isinstance(exc,consulta.Interrompido) or cancelar() else 'ERRO GLOBAL')+': '+str(exc);etapa(motivo)
+   pausado=getattr(getattr(cancelar,'__self__',None),'motivo','')=='PAUSA'
+   motivo=('PAUSADO' if pausado else 'INTERROMPIDO' if isinstance(exc,consulta.Interrompido) or cancelar() else 'ERRO GLOBAL')+': '+str(exc);etapa(motivo)
    if 'reg' in locals() and em_processo:
-    if 'ordem' in locals() and ordem in reg['ordens']:ordem.update(estado='ERRO',detalhe=str(exc))
-    resumir_desbloqueio(reg);reg.update(estado='INTERROMPIDO' if isinstance(exc,consulta.Interrompido) or cancelar() else 'ERRO',resultado=motivo);atualizar(reg)
+    if not pausado and 'ordem' in locals() and ordem in reg['ordens']:ordem.update(estado='ERRO',detalhe=str(exc))
+    resumir_desbloqueio(reg);reg.update(estado='PAUSADO' if pausado else 'INTERROMPIDO' if isinstance(exc,consulta.Interrompido) or cancelar() else 'ERRO',resultado=motivo);atualizar(reg)
   finally:salvar()
  estados={r['processo']:r['estado'] for r in dados if r['processo'] in escolhidos}
  resumo=dict(concluidos=sum(v=='CONCLUIDO' for v in estados.values()),erros=sum(v=='ERRO' for v in estados.values()),aguardando=sum(v=='AGUARDANDO' for v in estados.values()),sem_ordens=sum(v=='SEM ORDENS' for v in estados.values()))

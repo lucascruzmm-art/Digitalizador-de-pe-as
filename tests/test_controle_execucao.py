@@ -24,10 +24,14 @@ class Sinal(unittest.TestCase):
         s=SinalExecucao();s.iniciar(ALVOS);s.pedir_pausa();s.antes_processo(ALVOS[0][1]);s.finalizar(False)
         self.assertEqual(s.pendentes(),tuple(ALVOS));self.assertIsNone(s.processo_atual())
 
-    def test_emergencia_imediata_oferece_repetir_ou_proximo(self):
+    def test_emergencia_imediata_pausa_e_preserva_processo_atual(self):
         s=SinalExecucao();s.iniciar(ALVOS);s.antes_processo(ALVOS[1][1]);s.interromper('EMERGENCIA')
-        self.assertTrue(s.is_set());self.assertEqual(s.finalizar(False),'INTERROMPIDO')
-        self.assertEqual(s.pendentes('repetir'),tuple(ALVOS[1:]));self.assertEqual(s.pendentes('proximo'),tuple(ALVOS[2:]))
+        self.assertTrue(s.is_set());self.assertEqual(s.finalizar(False),'PAUSADO')
+        self.assertEqual(s.pendentes('repetir'),tuple(ALVOS[1:]));self.assertEqual(s.pendentes('proximo'),tuple(ALVOS[1:]))
+
+    def test_emergencia_apos_confirmar_ultima_linha_nao_cria_pendencia(self):
+        s=SinalExecucao();s.iniciar(ALVOS);s.antes_processo(ALVOS[-1][1]);s.interromper('EMERGENCIA')
+        self.assertEqual(s.finalizar(True),'CONCLUIDO')
 
     def test_repeticao_de_emergencia_nao_gera_novos_eventos(self):
         s=SinalExecucao();s.iniciar(ALVOS)
@@ -41,7 +45,7 @@ class Sinal(unittest.TestCase):
         for motivo in ['MANUAL','EMERGENCIA','']:
             s=SinalExecucao();s.iniciar(ALVOS)
             if motivo:s.interromper(motivo)
-            self.assertEqual(s.finalizar(False),'INTERROMPIDO')
+            self.assertEqual(s.finalizar(False),'PAUSADO' if motivo=='EMERGENCIA' else 'INTERROMPIDO')
 
     def test_continuar_sem_processo_iniciado_nao_pula_primeiro(self):
         s=SinalExecucao();s.iniciar(ALVOS);s.interromper('EMERGENCIA');s.finalizar(False)

@@ -80,7 +80,7 @@ class ControleLote(unittest.TestCase):
             def evento(tipo,valor):
                 if tipo=='linhas_alteradas':s.interromper('EMERGENCIA')
             r=executar(registros,tmp,cancelar=s.is_set,evento=evento);s.finalizar(False)
-            self.assertEqual([i for i,_ in s.pendentes('proximo')],[r['processo'] for r in registros[1:]])
+            self.assertEqual([i for i,_ in s.pendentes()],[r['processo'] for r in registros])
             p.recuperar_execucao(tmp,registros);chamadas=[]
             r2=executar(registros,tmp,historicos=[r['registro_individual']],
                 consultar=lambda *a:(chamadas.append(1) or (3,Mock())))
@@ -92,7 +92,7 @@ class ControleLote(unittest.TestCase):
             def consultar(*args):chamadas.append(1);s.interromper('EMERGENCIA');return 3,Mock()
             r=executar(registros,tmp,cancelar=s.is_set,consultar=consultar)
             self.assertEqual(len(chamadas),1);self.assertEqual(r['pesquisados'],0)
-            self.assertEqual(p.ler_registro(r['registro_individual'])[1][registros[0]['processo']]['valores'][0],'INTERROMPIDO')
+            self.assertEqual(p.ler_registro(r['registro_individual'])[1][registros[0]['processo']]['valores'][0],'PAUSADO')
 
 
 if __name__=='__main__':unittest.main(verbosity=2)

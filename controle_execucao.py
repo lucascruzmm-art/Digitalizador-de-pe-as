@@ -39,11 +39,11 @@ class SinalExecucao(threading.Event):
             self.atual = None; self.restantes_pausa = (); self.motivo = ''
             self.pausa.clear(); self.clear(); self.ativo = True; self.estado = 'EXECUTANDO'
 
-    def pedir_pausa(self):
+    def pedir_pausa(self, imediata=False):
         with self.trava:
             if self.ativo and not self.is_set():
                 self.pausa.set(); self.estado = 'PAUSANDO'
-                if self.pausa_imediata:
+                if self.pausa_imediata or imediata:
                     inicio=0 if self.atual is None else self.atual
                     self.restantes_pausa=self.alvos[inicio:]
                     self.motivo='PAUSA'; self.set()
@@ -51,7 +51,7 @@ class SinalExecucao(threading.Event):
         return False
 
     def interromper(self, motivo='MANUAL'):
-        if motivo=='EMERGENCIA' and self.pausa_imediata:return self.pedir_pausa()
+        if motivo=='EMERGENCIA':return self.pedir_pausa(imediata=True)
         with self.trava:
             if not self.ativo or self.motivo == 'EMERGENCIA':
                 return False
@@ -70,7 +70,8 @@ class SinalExecucao(threading.Event):
         with self.trava:
             if not self.ativo:return None
             self.ativo = False
-            self.estado = ('PAUSADO' if self.motivo == 'PAUSA' else
+            self.estado = ('CONCLUIDO' if concluido and self.motivo=='PAUSA' else
+                           'PAUSADO' if self.motivo == 'PAUSA' else
                            'INTERROMPIDO' if self.motivo or not concluido else 'CONCLUIDO')
             return self.estado
 

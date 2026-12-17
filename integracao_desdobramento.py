@@ -452,7 +452,7 @@ def criar_aplicativo(base, api):
             for iid in existentes-ids:self.des_tabela.delete(iid)
             unicos={r['processo']:r for r in self.des_dados}
             concluidos=sum(r['estado'] in SUCESSOS for r in unicos.values())
-            pendentes=sum(r['estado'] in ('ERRO','AGUARDANDO','INTERROMPIDO') for r in unicos.values())
+            pendentes=sum(r['estado'] in ('ERRO','AGUARDANDO','INTERROMPIDO','PAUSADO') for r in unicos.values())
             pdfs=len({p for r in unicos.values() for p in r.get('pdfs',[])})
             for widget,texto in zip(self.des_cards,(f'{len(unicos)} processos',f'{concluidos} concluídos',f'{pendentes} com pendência',f'{pdfs} PDFs salvos')):widget.configure(text=texto)
             self.root.after_idle(self.des_atualizar_visual)

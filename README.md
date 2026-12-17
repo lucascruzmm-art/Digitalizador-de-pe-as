@@ -1,4 +1,18 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.99
+# Robô Sisbajud TJSP — Integrado — Versão 1.3.100
+
+## Pausa pelo mouse em todas as funções do integrado — 1.3.100
+
+Arrastar o mouse ao canto superior esquerdo da tela passa a solicitar pausa imediata em todas as funções disponíveis do integrado. O botão Continuar retoma a partir do processo interrompido. Mantém as etapas já confirmadas, os registros e as proteções existentes para ações cujo salvamento/protocolo ainda não pôde ser confirmado.
+
+Aplica-se a Encerrar pendências/Transição, Juntar documento, Retirar sigilo de petições e decisões, Liberar peças, Alterar observação, Relacionamento e todas as combinações de Resultado, Transferência e Desbloqueio. A mudança é no acionamento pelo mouse; o botão Pausar das demais rotinas mantém seu comportamento aprovado. Parar continua sendo uma ação distinta.
+
+O sinal de pausa é imediato e observado pelas verificações dos motores. Um comando já enviado ao aplicativo/site pode terminar antes de devolver o controle; a pausa não desfaz ações já despachadas. Ao retomar, continuam valendo as conferências do histórico, especialmente para juntada e protocolo incertos.
+
+Corrige a janela de tempo no início SAJ que poderia apagar uma pausa recém-recebida. No desdobramento, pausa aparece como PAUSADO e entra no contador de pendentes, preservando a linha anterior e os registros da ordem. Se a última linha já foi confirmada e o lote concluiu, não cria uma pendência artificial.
+
+Passaram 60 scripts de regressão, o teste da interface em seis funções SAJ, sete combinações de desdobramento e relacionamento, além do teste dos motores de desdobramento com pausa durante a segunda consulta e retomada só dessa linha. Os testes usam sistemas simulados; validação no cartório pendente. Históricos, três XLSX do relacionamento, Proporção e limite de vinte tentativas preservados.
+
+
 
 ## Relacionamento: pausa imediata, mesma pasta, três relatórios e Proporção — 1.3.99
 
