@@ -1,4 +1,16 @@
-# Robô Sisbajud TJSP — Integrado — Versão 1.3.100
+# Robô Sisbajud TJSP — Integrado — Versão 1.4.0
+
+## Minutar ordem integrado — 1.4.0
+
+Minutar ordem passa a executar o motor Playwright finalizado enviado pelo usuário, origem ROB-STJ2 0.15.0. Reutiliza os seletores e a sequência de preenchimento, classificação, certidão, salvamento, protocolo e recibo. A interface principal recebe a tabela de seis colunas, modelo XLSX, edição na sessão, navegador compartilhado, senha protegida em memória e execução em thread própria, com pausa/retomada e canto do mouse. Mantém a Vara/Juízo 76834 e natureza Execução fiscal do motor recebido.
+
+Selecione Minutar ordem, carregue a planilha, escolha a pasta, confira e selecione a aba de Minutas Pendentes pelo botão Verificar conexão. Use Iniciar lote ou Executar seleção. Senha no aplicativo é opcional quando o próprio site a preenche. Consulte [o guia de Minutar](minutar_sisbajud/README.md) para colunas, resultados e retomada.
+
+Grava RESULTADO_MINUTAR.xlsx, PDFs em Com relacionamento/Sem relacionamento e diário incremental HISTORICO_MINUTAR.jsonl. Mantém sucesso confirmado mesmo se o retorno à lista falhar. Recibo pendente pode ser recuperado sem reenviar protocolo; comando sem confirmação suficiente fica para conferência. Não sobrescreve PDFs nem assume conclusão a partir de documento antigo sem histórico correspondente. A pasta possui trava para impedir execuções simultâneas.
+
+Passaram 62 scripts de regressão, incluindo 19 testes do Minutar, e seis scripts de interface. O fluxo em Chromium usa páginas fictícias; a nova integração aguarda validação no cartório. Bases aprovadas, históricos das demais funções, três relatórios do relacionamento, Proporção, vinte tentativas e pausa pelo mouse preservados.
+
+
 
 ## Pausa pelo mouse em todas as funções do integrado — 1.3.100
 

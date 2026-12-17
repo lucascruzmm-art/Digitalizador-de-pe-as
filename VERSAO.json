@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.3.100",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.0",
   "data": "2026-12-17",
-  "revisao": "pausa_imediata_mouse_todas_funcoes_integrado",
-  "situacao": "aguardando_validacao_pausa_mouse_global",
+  "revisao": "minutar_playwright_integrado_motor_recebido_0_15_0",
+  "situacao": "integracao_minutar_aguardando_validacao_real",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
@@ -1149,5 +1149,22 @@
     "scripts_regressao": 60,
     "cenarios_interface": 14,
     "validacao_usuario_pendente": true
+  },
+  "integracao_minutar_1_4_0": {
+    "origem": "ROB-STJ2 0.15.0 recebido em ZIP",
+    "sha256_zip": "05b47577d86a1e5b1cc83627b4d10fd8d2ff3b9bdd267ab526a1265688d81d64",
+    "thread_playwright_propria": true,
+    "preenchimento_e_rotinas_recebidos_reutilizados": true,
+    "protocola_e_salva_recibo": true,
+    "senha_preenchida_no_site_ou_memoria": true,
+    "pausa_imediata_e_retomada": true,
+    "historico_duravel_incremental": true,
+    "protocolo_incerto_nao_repetido": true,
+    "recibo_pendente_retoma_sem_protocolar": true,
+    "planilha_entrada_preservada": true,
+    "scripts_regressao": 62,
+    "testes_minutar": 19,
+    "scripts_interface": 6,
+    "validacao_real_pendente": true
   }
 }

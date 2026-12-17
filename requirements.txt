@@ -1,4 +1,4 @@
-openpyxl
+openpyxl>=3.1,<4
 PyAutoGUI
 PyScreeze
 Pillow
@@ -7,5 +7,5 @@ opencv-python
 pyperclip
 pywinauto
 pywin32
-playwright>=1.49
-pypdf>=5.0
+playwright>=1.51,<2
+pypdf>=5,<7

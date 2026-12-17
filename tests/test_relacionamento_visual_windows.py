@@ -22,7 +22,7 @@ try:
     assert all(w.cget('image') for w in (a.rel_abrir,a.rel_verificar,a.rel_excluir,a.rel_resultados_botao))
     assert a.rel_combo.cget('style')=='Relacionamento.TCombobox'
     for largura,altura in ((1366,850),(1280,800),(1000,680)):
-        r.geometry(f'{largura}x{altura}');r.update();a.rel_atualizar_visual()
+        r.geometry(f'{largura}x{altura}');r.update();a._exibicao.aplicar();r.update();a.rel_atualizar_visual()
         assert a.rel_summary.winfo_rootx()+a.rel_summary.winfo_width()<=r.winfo_rootx()+r.winfo_width()
         cards=[w.master for w in a.rel_cards]
         assert all(cards[i].winfo_rootx()+cards[i].winfo_width()<=cards[i+1].winfo_rootx() for i in range(3))

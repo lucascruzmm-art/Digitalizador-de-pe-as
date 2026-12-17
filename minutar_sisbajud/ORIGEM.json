@@ -1,0 +1,14 @@
+{
+  "arquivo_recebido": "ROB-STJ2-1abe058cd3bd07d80b38a6c4e87a1991e95b86f9.zip",
+  "sha256_zip": "05b47577d86a1e5b1cc83627b4d10fd8d2ff3b9bdd267ab526a1265688d81d64",
+  "versao_app_recebido": "0.15.0",
+  "arquivos_originais_sha256": {
+    "CHANGELOG.md": "0f1b258e6ef5cb47ff76ae3e8f28cfb481bae592ce256b2f0994068bbc3f48b1",
+    "README.md": "278af614fb5a52d8fd69d03a541e28f9b539fe01322c2338fe54ac17d0790983",
+    "app.py": "17c15de425cb9651a0c1629d36d93c5aab07a28585529e7c07329040b380da31",
+    "grade.py": "f018b884889d224b452e3790fed389880766c0e9efd1ceffb672e8078c382a5e",
+    "planilha.py": "7ca7040aedd94fc88fb7de9d8f01e5eb8b4f01ffc4def45ff34952175981edfe",
+    "relatorio.py": "e3198ce1a4454107f681fe590723078c0a27a44a462f700d063b62362285b622",
+    "rotinas.py": "55a0e77a594158b4d02a0e1ea2b8283b225175cde254deca455b0d4628892472"
+  }
+}

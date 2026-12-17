@@ -136,7 +136,7 @@ def criar_aplicativo(base,api):
                 self.corpo.columnconfigure(0,minsize=290 if pequeno else 328)
                 self.canvas.configure(width=276 if pequeno else 314)
                 a.abas.configure(style='Adaptavel.TNotebook' if pequeno else self.notebook_style)
-                for tree in (a.tabela,a.des_tabela,a.rel_tabela):tree.configure(style='Adaptavel.Treeview' if pequeno else 'Treeview')
+                for tree in (a.tabela,a.des_tabela,a.rel_tabela)+((a.min_tabela,) if hasattr(a,'min_tabela') else ()):tree.configure(style='Adaptavel.Treeview' if pequeno else 'Treeview')
                 from tkinter.font import Font
                 self.styles.configure('Adaptavel.Treeview',rowheight=max(26,Font(root=self.root,font=self.styles.lookup('Treeview','font')).metrics('linespace')+4))
                 for widget,(texto,style) in self.botao_original.items():

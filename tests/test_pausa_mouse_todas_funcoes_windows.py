@@ -8,7 +8,7 @@ r=tk.Tk();erros=[];r.report_callback_exception=lambda *e:erros.append(e);a=m.Apl
 alvos=(('2','1500001-00.2026.8.26.0090'),('3','1500002-00.2026.8.26.0090'),('4','1500003-00.2026.8.26.0090'))
 casos=[('saj',(acao,)) for acao in ('transicao','juntada','peticoes','sigilo','liberacao','observacao')]
 casos += [('desdobramento',tuple(k for k,v in zip(('resultado','transferencia','desbloqueio'),flags) if v)) for flags in itertools.product((False,True),repeat=3) if any(flags)]
-casos += [('relacionamento',())]
+casos += [('relacionamento',()),('minutar',())]
 def ate(f):
  fim=time.monotonic()+4
  while not f() and time.monotonic()<fim:r.update();time.sleep(.01)
@@ -17,7 +17,7 @@ try:
  r.geometry('1366x850');r.update()
  with patch.object(m.controle_execucao,'posicao_mouse',return_value=(300,300)) as posicao:
   for modo,acoes in casos:
-   a._rel_modo=modo=='relacionamento';a._des_modo=modo=='desdobramento'
+   a._min_modo=modo=='minutar';a._rel_modo=modo=='relacionamento';a._des_modo=modo=='desdobramento'
    for k,v in a.acoes_vars.items():v.set(k in acoes if modo=='saj' else False)
    for k,v in a.desdobrar_opcoes_vars.items():v.set(k in acoes)
    a.preparar_controle(alvos);a.definir_executando(True);a.parar.antes_processo(alvos[1][1])
@@ -33,7 +33,7 @@ try:
    assert not a._repetir_explicitos
    a.executando=False;a._controle_pedido=None
  assert not erros,erros
- print('PASSOU: canto do mouse pausa e permite Continuar no processo atual em 6 funções SAJ, 7 combinações do desdobramento e relacionamento; nenhum próximo processo iniciado, sem repetição explícita de concluídos.')
+ print('PASSOU: canto do mouse pausa e permite Continuar no processo atual em 6 funções SAJ, 7 combinações do desdobramento e relacionamento/Minutar; nenhum próximo processo iniciado, sem repetição explícita de concluídos.')
 finally:
  a._controle_sair.set();a.fechar_aviso_controle()
  for t in r.tk.call('after','info'):r.after_cancel(t)

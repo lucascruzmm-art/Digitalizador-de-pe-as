@@ -139,13 +139,16 @@ def criar_aplicativo(base, api):
             if event.widget is self.root:self._controle_sair.set()
 
         def modo_execucao(self):
-            return 'desdobramento' if getattr(self,'_des_modo',False) else 'relacionamento' if getattr(self,'_rel_modo',False) else 'saj'
+            return 'minutar' if getattr(self,'_min_modo',False) else 'desdobramento' if getattr(self,'_des_modo',False) else 'relacionamento' if getattr(self,'_rel_modo',False) else 'saj'
 
         def assinatura_controle(self):
             modo=self.modo_execucao()
             if modo=='saj':
                 opcoes=tuple((k,v.get()) for k,v in self.acoes_vars.items())
                 entrada=tuple((str(i),r.get('processo'),r.get('status'),r.get('observacao'),r.get('codigo'),str(r.get('pdf','')),r.get('erro')) for i,r in self.registros.items())
+            elif modo=='minutar':
+                opcoes=()
+                entrada=tuple((str(r['linha']),tuple(str(v) for v in r['values'])) for r in self.min_dados)
             elif modo=='desdobramento':
                 opcoes=tuple((k,v.get()) for k,v in self.desdobrar_opcoes_vars.items())+(self.des_data_inicial.get(),self.des_data_final.get(),self.des_sem_periodo.get())
                 entrada=tuple((str(r['linha']),r['processo']) for r in self.des_dados)
@@ -176,7 +179,7 @@ def criar_aplicativo(base, api):
                 self.estado.set('Lote pausado. Use Continuar ou Parar antes de conferir outra lista.');return
             modo=self.modo_execucao()
             def dados():
-                return self.rel_dados if modo=='relacionamento' else self.des_dados if modo=='desdobramento' else self.registros
+                return self.min_dados if modo=='minutar' else self.rel_dados if modo=='relacionamento' else self.des_dados if modo=='desdobramento' else self.registros
             antes=dados();retorno=super().conferir()
             if dados() is not antes or modo=='saj' and self.lote_retomavel is None:
                 self.parar=SinalExecucao();self._controle_preparacao=None;self._controle_pedido=None
@@ -192,7 +195,7 @@ def criar_aplicativo(base, api):
         def ajustar_processos_continuacao(self, processos, retomar):
             if self._controle_pedido is not None and retomar is True:
                 processos={i for i,p in self._controle_pedido}
-            dados=self.des_dados if self.modo_execucao()=='desdobramento' else self.rel_dados
+            dados=self.min_dados if self.modo_execucao()=='minutar' else self.des_dados if self.modo_execucao()=='desdobramento' else self.rel_dados
             ordem=list(dict.fromkeys(r['processo'] for r in dados if r['processo'] in processos))
             self.preparar_controle((p,p) for p in ordem)
             return set(ordem)
@@ -225,7 +228,7 @@ def criar_aplicativo(base, api):
             if pronto and ativo and not self.executando:
                 self._controle_saj_motivo=''
                 self._controle_normal=False;self._controle_assinatura=self.assinatura_controle()
-                self.parar.pausa_imediata=self.modo_execucao()=='relacionamento'
+                self.parar.pausa_imediata=self.modo_execucao() in ('relacionamento','minutar')
                 self.parar.iniciar(self._controle_preparacao or ())
                 self._controle_pedido=None
             super().definir_executando(ativo)
