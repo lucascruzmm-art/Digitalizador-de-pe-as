@@ -15,10 +15,43 @@ with tempfile.TemporaryDirectory(prefix='robo-instalacao-') as t:
   for nome,conteudo in sentinelas.items():assert (dados/nome).read_bytes()==conteudo,nome
  instalar()
  assert (dest/'python/python.exe').exists()
+ assert (dest/'RoboSisbajud.exe').exists()
+ assert (dest/'recursos/robo_sisbajud.ico').exists()
  assert (dest/'python/Lib/site-packages/playwright/driver/node.exe').exists()
  # Não precisa de Python no PATH nem consulta processos reais.
- subprocess.run([str(dest/'python/python.exe'),'-I','-B',str(dest/'iniciar_instalado.py'),'--teste-interface'],cwd=str(t),env=env,check=True,timeout=60)
- conferir();instalar();conferir()
+ import time,win32gui
+ from PIL import ImageGrab
+ processo=subprocess.Popen([str(dest/'RoboSisbajud.exe'),'--teste-interface'],cwd=str(t),env=env)
+ limite=time.monotonic()+45;capturado=False
+ while processo.poll() is None and time.monotonic()<limite:
+  janelas=[]
+  win32gui.EnumWindows(lambda h,_:janelas.append(h) if win32gui.IsWindowVisible(h) and win32gui.GetWindowText(h).startswith('Robô Sisbajud TJSP') else None,None)
+  if janelas and not capturado:
+   saida=b/'dist/validacao';saida.mkdir(parents=True,exist_ok=True)
+   ImageGrab.grab(bbox=win32gui.GetWindowRect(janelas[0])).save(saida/'icone_aplicativo_instalado.png');capturado=True
+  time.sleep(.05)
+ assert processo.wait(timeout=15)==0
+ assert capturado,'Janela do aplicativo compilado não foi capturada.'
+
+ conferir()
+ # Reinstalação preserva o destino e os argumentos de um atalho acessível.
+ import win32com.client
+ from win32com.shell import shell,shellcon
+ desktop=Path(shell.SHGetFolderPath(0,shellcon.CSIDL_DESKTOPDIRECTORY,None,0))
+ lnk=desktop/'Robô Sisbajud.lnk';wsh=win32com.client.Dispatch('WScript.Shell');link=wsh.CreateShortcut(str(lnk))
+ link.TargetPath=str(dest/'python/pythonw.exe');link.Arguments='-I -B "'+str(dest/'iniciar_instalado.py')+'"';link.IconLocation='shell32.dll,0';link.Save()
+ antes=(link.TargetPath,link.Arguments)
+ instalar();conferir();link=wsh.CreateShortcut(str(lnk))
+ assert (link.TargetPath,link.Arguments)==antes
+ assert 'robo_sisbajud.ico' in link.IconLocation
+ # O executável compilado contém as sete imagens do ícone.
+ import win32api,win32con,struct
+ h=win32api.LoadLibraryEx(str(dest/'RoboSisbajud.exe'),0,win32con.LOAD_LIBRARY_AS_DATAFILE)
+ try:
+  grupos=win32api.EnumResourceNames(h,14);dados_icone=win32api.LoadResource(h,14,grupos[0]);n=struct.unpack_from('<H',dados_icone,4)[0]
+  tamanhos={dados_icone[6+14*i] or 256 for i in range(n)};assert tamanhos=={16,24,32,48,64,128,256},tamanhos
+ finally:win32api.FreeLibrary(h)
+
  subprocess.run([str(dest/'unins000.exe'),'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'],check=True,timeout=120)
  conferir()
  print('PASSOU: instalação, interface, reinstalação e dados preservados após desinstalação.')

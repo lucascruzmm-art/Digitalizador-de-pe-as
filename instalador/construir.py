@@ -1,7 +1,6 @@
 """Executar em Windows x64 com Python 3.11 e dependências instaladas."""
 from pathlib import Path
-import shutil,sys,os,subprocess,json,ast,base64,io,hashlib
-from PIL import Image
+import shutil,sys,os,subprocess,hashlib
 b=Path(__file__).resolve().parents[1];d=b/'dist'/'RoboSisbajud'
 if sys.platform!='win32':raise SystemExit('A construção final requer Windows.')
 if d.exists():shutil.rmtree(d)
@@ -13,12 +12,11 @@ for p in b.iterdir():
  if p.is_dir():shutil.copytree(p,a/p.name,ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
  else:shutil.copy2(p,a/p.name)
 shutil.copy2(b/'iniciar_instalado.py',d/'iniciar_instalado.py')
-# Ícone Lucide já usado na interface, com a mesma paleta.
-arvore=ast.parse((b/'robosisbajud_integrado_5func_v1.PY').read_text(encoding='utf-8'))
-icones=next(ast.literal_eval(n.value) for n in arvore.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='ICONES_INTERFACE' for t in n.targets))
-mascara=Image.open(io.BytesIO(base64.b64decode(icones['robot']))).convert('RGBA').getchannel('A').resize((180,180))
-logo=Image.new('RGBA',(256,256),'#07376e');branco=Image.new('RGBA',(180,180),'white');logo.paste(branco,(38,38),mascara)
-logo.save(d/'robo.ico',sizes=[(16,16),(32,32),(48,48),(128,128),(256,256)])
+# O PNG original é preservado; o ICO é sempre gerado nas sete resoluções.
+from gerar_icone import gerar
+gerar(b);shutil.copytree(b/'recursos',d/'recursos')
+from compilar_launcher import compilar
+compilar(b,d)
 # Inicializador de runtime com caminhos locais (Tcl/Tk e pywin32).
 (d/'iniciar_portatil.py').write_text('''from pathlib import Path
 import sys,os

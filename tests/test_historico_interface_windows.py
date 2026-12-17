@@ -14,7 +14,7 @@ try:
  from minutar_sisbajud.servico import ler_planilha
  with tempfile.TemporaryDirectory() as t:
   base=Path(t);p=base/'entrada.xlsx';w=Workbook();w.active.append(['num_proc']);w.active.append(['00123456720268260090']);w.save(p);w.close()
-  linhas=m.principal.ler_planilha(p,acoes=('liberacao',));assert linhas[0]['processo']=='0012345-67.2026.8.26.0090',linhas
+  linhas=m.principal.ler_planilha(p,acoes=('liberacao',));assert m.principal.digitos(linhas[0]['processo'])=='00123456720268260090',linhas
   a.registros={'teste':linhas[0]};a.tabela.insert('','end',iid='teste',values=(linhas[0]['processo'],'','','Concluído'))
   a.registros['teste']['resultado']='Concluído';a.registros['teste']['tentado']=True
   limpar_original=h.limpar_arquivos

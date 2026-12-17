@@ -9,3 +9,7 @@
 - Instalador atualizado e publicação estável para o verificador de atualizações.
 
 Testes: documentos com um e dois zeros ausentes, entrada numérica/texto, casos inválidos, preservação do Excel, edição/importação na interface e barra horizontal em três tamanhos de janela. Instalação e interface validadas em Windows. Sem operações judiciais reais nos testes.
+
+## Ícone oficial
+
+PNG original preservado integralmente em recursos/robo_sisbajud.png; ICO transparente nas resoluções 16, 24, 32, 48, 64, 128 e 256. Ícone incorporado ao executável RoboSisbajud.exe, instalador, janela principal e barra de tarefas. Atalhos acessíveis são atualizados somente no ícone, preservando seus destinos e argumentos. Futuras compilações reutilizam automaticamente os recursos oficiais. Capturas de verificação em Windows ficam no artefato Verificacao-icone-oficial-Windows. Nenhum outro elemento da interface foi redesenhado por esta alteração de ícone.

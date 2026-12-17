@@ -4,6 +4,8 @@
 
 A correção de um ou dois zeros iniciais aplica-se a **CPF/CNPJ**, após validar os dígitos verificadores. O número completo aparece na interface, sem modificar a planilha de origem. Não acrescenta zeros ao número do processo, conforme a correção solicitada pelo usuário.
 
+O ícone oficial enviado pelo usuário está preservado em recursos/robo_sisbajud.png e incorporado ao executável, ao instalador, aos atalhos e à janela.
+
 Minutar passa a manter a barra horizontal visível e as colunas com larguras legíveis. A rolagem permite acessar Valor da CDA e Resultado em janelas menores.
 
 # Versão 1.4.5 — Janela de atualização

@@ -8,6 +8,8 @@ import threading
 from pathlib import Path
 import tkinter as tk
 BASE = Path(__file__).resolve().parent
+from icone_aplicativo import preparar_windows
+preparar_windows()
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'

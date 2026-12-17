@@ -134,6 +134,8 @@ def criar_aplicativo(base, api):
             self.root.after(50,self._controle_poll)
             threading.Thread(target=self._monitorar_mouse,daemon=True,name='emergencia-mouse').start()
             self.atualizar_botao_retomar()
+            from icone_aplicativo import aplicar
+            aplicar(self.root)
             from tabelas_integradas import instalar
             instalar(self)
             from historico_controle import instalar as instalar_historico

@@ -34,6 +34,8 @@ jobs:
       - run: python -m unittest discover -s tests -p test_documentos_146.py -v
       - run: python -m unittest discover -s tests -p test_minutar_lote.py -v
       - run: python tests/test_janela_atualizacao_windows.py
+      - run: python -m unittest discover -s tests -p test_icone_oficial.py -v
+      - run: python tests/test_icone_windows.py
       - run: python tests/test_documentos_interface_windows.py
       - run: python tests/test_tabelas_windows.py
       - run: python tests/test_historico_interface_windows.py
@@ -44,6 +46,11 @@ jobs:
         with:
           name: Instalador-Robo-Sisbajud-1.4.6
           path: dist/instalador/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Verificacao-icone-oficial-Windows
+          path: dist/validacao/*.png
           if-no-files-found: error
       - name: Publicar versão estável após testes
         env:
