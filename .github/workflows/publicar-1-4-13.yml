@@ -37,6 +37,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_minutar_recuperacao_148.py -v
       - run: python -m unittest discover -s tests -p test_minutar_dom_148.py -v
       - run: python -m unittest discover -s tests -p test_minutar_data.py -v
+      - run: python -m unittest discover -s relacionamento_bancario/tests -p test_zero_esquerda.py -v
       - run: python tests/test_janela_atualizacao_windows.py
       - run: python -m unittest discover -s tests -p test_icone_oficial.py -v
       - run: python tests/test_icone_windows.py

@@ -102,7 +102,8 @@ class ZeroEsquerda(unittest.TestCase):
         p.revalidar(r); p.revalidar(r)
         self.assertEqual(r['resultado'], 'COM RELACIONAMENTO')
         self.assertEqual(r['documento_recebido'], CPF[1:])
-        self.assertEqual(p.detalhe_registro(r).count('Zero à esquerda restaurado'), 1)
+        self.assertEqual(p.detalhe_registro(r).count(CPF[1:]+' → '+CPF), 1)
+        self.assertNotIn('restaurado', p.detalhe_registro(r))
 
     def test_edicao_corrige_documento_e_preserva_rastro_ao_editar_processo(self):
         r = p.preparar_registro(f.P1, '123', 2); dados = [r]

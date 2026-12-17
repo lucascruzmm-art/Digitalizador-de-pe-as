@@ -62,11 +62,9 @@ def _restaurar_zero(documento):
 
 
 def detalhe_registro(registro):
-    detalhe = str(registro.get('detalhe', ''))
+    detalhe = re.sub(r'(?:Dois zeros à esquerda restaurados|Zero à esquerda restaurado):\s*', '', str(registro.get('detalhe', '')), flags=re.I)
     if registro.get('documento_corrigido_automaticamente'):
-        quantidade=len(registro['documento'])-len(re.sub(r'\D','',registro['documento_recebido']))
-        nota = (('Dois zeros à esquerda restaurados: ' if quantidade==2 else 'Zero à esquerda restaurado: ')
-                + registro['documento_recebido'] + ' → ' + registro['documento'])
+        nota = registro['documento_recebido'] + ' → ' + registro['documento']
         if nota not in detalhe:
             detalhe = detalhe + (' | ' if detalhe else '') + nota
     return detalhe
