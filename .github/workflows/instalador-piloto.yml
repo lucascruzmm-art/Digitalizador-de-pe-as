@@ -21,5 +21,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Instalador-Robo-Sisbajud-piloto
-          path: dist/instalador/*.exe
+          path: dist/instalador/*
           if-no-files-found: error

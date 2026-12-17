@@ -22,3 +22,5 @@ with tempfile.TemporaryDirectory(prefix='robo-instalacao-') as t:
  subprocess.run([str(dest/'unins000.exe'),'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'],check=True,timeout=120)
  conferir()
  print('PASSOU: instalação, interface, reinstalação e dados preservados após desinstalação.')
+
+(b/'dist/instalador/VALIDACAO.txt').write_text('Construído e testado em runner Windows do GitHub Actions.\nPassaram os testes de atualização, instalação silenciosa, abertura da interface com Python incluído, reinstalação e preservação de dados após desinstalar.\nNão foram realizadas operações reais no SAJ/Sisbajud. Falta validar em computador do cartório.\n',encoding='utf-8')

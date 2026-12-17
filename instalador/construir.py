@@ -1,6 +1,6 @@
 """Executar em Windows x64 com Python 3.11 e dependências instaladas."""
 from pathlib import Path
-import shutil,sys,os,subprocess,json,ast,base64,io
+import shutil,sys,os,subprocess,json,ast,base64,io,hashlib
 from PIL import Image
 b=Path(__file__).resolve().parents[1];d=b/'dist'/'RoboSisbajud'
 if sys.platform!='win32':raise SystemExit('A construção final requer Windows.')
@@ -35,3 +35,8 @@ def configurar_runtime():
 subprocess.run([str(d/'python'/'python.exe'),'-I','-c',"import tkinter,playwright.sync_api,pypdf,cv2,pyautogui,win32gui,pywinauto,openpyxl;print('Runtime completo')"],check=True)
 iscc=Path(os.environ.get('ISCC','C:/Program Files (x86)/Inno Setup 6/ISCC.exe'))
 subprocess.run([str(iscc),str(b/'instalador'/'RoboSisbajud.iss')],check=True)
+
+saida=b/'dist'/'instalador'
+exe=next(saida.glob('*.exe'))
+(saida/'SHA256SUMS.txt').write_text(hashlib.sha256(exe.read_bytes()).hexdigest()+'  '+exe.name+'\n',encoding='utf-8')
+(saida/'LEIA-ME.txt').write_text('Robô Sisbajud — Instalador piloto 1.4.1\n\n1. Execute Instalar_Robo_Sisbajud_1.4.1.exe.\n2. Mantenha a opção de criar atalho na Área de Trabalho.\n3. Abra pelo atalho Robô Sisbajud. Não é necessário instalar Python.\n\nRequer Windows x64, Chrome ou Edge e acesso normal ao SAJ/Sisbajud.\nAs configurações desta instalação sobrevivem às atualizações. Calibrações de uma cópia ZIP anterior não são importadas automaticamente.\n\nAo abrir, o robô consulta versões estáveis aprovadas; clique no número da versão para consultar manualmente. Esta construção piloto não é anunciada para outras instalações.\n\nO instalador não possui assinatura digital e pode apresentar aviso de editor desconhecido no Windows.\n',encoding='utf-8')

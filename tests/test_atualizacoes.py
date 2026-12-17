@@ -32,4 +32,28 @@ class Atualizacoes(unittest.TestCase):
   app=App();self.assertFalse(a.ocupado(app))
   for nome in ('executando','rel_operando','des_operando','min_operando'):
    setattr(app,nome,True);self.assertTrue(a.ocupado(app));setattr(app,nome,False)
+ def test_aviso_download_aguarda_fim_do_lote(self):
+  class Root:
+   def __init__(self):self.callbacks=[]
+   def after(self,ms,f):self.callbacks.append(f)
+  class Estado:
+   def set(self,s):pass
+  class App:
+   executando=False
+   _controle_dialogo=None
+   def __init__(self):self.root=Root();self.estado=Estado();self.avisos=[]
+   def mostrar_aviso(self,titulo,texto,botoes):self.avisos.append((titulo,botoes));self._controle_dialogo=True
+   def fechar_aviso_controle(self):self._controle_dialogo=None
+  class Thread:
+   def __init__(self,target,**kw):self.target=target
+   def start(self):self.target()
+  app=App()
+  with patch.object(a.threading,'Thread',Thread),patch.object(a,'consultar',return_value=a.selecionar(self.release,'1.4.1')),patch.object(a,'baixar',return_value=Path('teste.exe')):
+   a.iniciar(app,'1.4.1');app.root.callbacks.pop(0)()
+   self.assertEqual(len(app.avisos),1)
+   app.avisos[0][1][0][1]()
+   app.executando=True;app.root.callbacks.pop(0)()
+   self.assertEqual(len(app.avisos),1)
+   app.executando=False;app.root.callbacks.pop(0)()
+   self.assertEqual(app.avisos[-1][0],'Atualização pronta')
 if __name__=='__main__':unittest.main()

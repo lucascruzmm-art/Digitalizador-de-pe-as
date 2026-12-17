@@ -1,3 +1,7 @@
+# Piloto do instalador — versão 1.4.1
+
+Esta branch prepara o instalador Windows com Python e bibliotecas incluídos e aviso de novas versões estáveis. O pacote piloto fica nos artefatos do workflow **Instalador piloto Windows**. Ainda depende de validação no computador do cartório antes da distribuição geral. Consulte [instruções do instalador](instalador/CONSTRUCAO.md).
+
 # Robô Sisbajud TJSP — Integrado — Versão 1.4.0
 
 ## Minutar ordem integrado — 1.4.0

@@ -61,6 +61,8 @@ def iniciar(app,atual,manual=False):
                 app.estado.set(f'Não foi possível abrir o instalador: {exc}');return
             app.fechar_aviso_controle();app.root.destroy()
         def poll_download():
+            if ocupado(app) or getattr(app,'_controle_dialogo',None) is not None:
+                app.root.after(1000,poll_download);return
             pronto=None
             try:
                 while True:
