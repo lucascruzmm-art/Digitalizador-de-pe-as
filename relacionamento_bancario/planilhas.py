@@ -54,8 +54,8 @@ def _restaurar_zero(documento):
     if documento.startswith(('-', '+')):
         return None
     compacto = re.sub(r'[.\-/\s]', '', documento)
-    if re.fullmatch(r'[0-9]{10}|[0-9]{13}', compacto):
-        candidato = '0' + compacto
+    if re.fullmatch(r'[0-9]{9,10}|[0-9]{12,13}', compacto):
+        candidato = compacto.zfill(11 if len(compacto)<11 else 14)
         if _digitos_verificadores_validos(candidato):
             return candidato
     return None
@@ -64,7 +64,8 @@ def _restaurar_zero(documento):
 def detalhe_registro(registro):
     detalhe = str(registro.get('detalhe', ''))
     if registro.get('documento_corrigido_automaticamente'):
-        nota = ('Zero à esquerda restaurado: '
+        quantidade=len(registro['documento'])-len(re.sub(r'\D','',registro['documento_recebido']))
+        nota = (('Dois zeros à esquerda restaurados: ' if quantidade==2 else 'Zero à esquerda restaurado: ')
                 + registro['documento_recebido'] + ' → ' + registro['documento'])
         if nota not in detalhe:
             detalhe = detalhe + (' | ' if detalhe else '') + nota
@@ -80,10 +81,7 @@ def _preservar_correcao(antes, novo):
 
 def preparar_registro(processo,documento,linha,*,processo_numerico=False):
     numerico=processo_numerico or isinstance(processo,(int,float))
-    from processos import corrigir_processo
-    corrigido_processo=corrigir_processo(processo)
-    if corrigido_processo!=processo:numerico=False
-    proc=texto_celula(corrigido_processo);doc=texto_celula(documento);erros=[]
+    proc=texto_celula(processo);doc=texto_celula(documento);erros=[]
     recebido=doc;corrigido=_restaurar_zero(doc)
     if corrigido:doc=corrigido
     try:proc=core.formatar_cnj(proc)

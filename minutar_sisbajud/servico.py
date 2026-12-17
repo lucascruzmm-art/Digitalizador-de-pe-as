@@ -4,15 +4,13 @@ from pathlib import Path
 from types import SimpleNamespace as NS
 from datetime import datetime
 from urllib.parse import urlsplit
-from .planilha import read_sheet,validate,digits,HEADERS
+from .planilha import read_sheet,validate,digits,HEADERS,normalize_document
 from .controle import Diario,Interrompido,executar_contexto,verificar,trava_execucao,marcar
 from .preenchimento import Preenchimento,official
 from . import rotinas
 from .situacao import situacao,resultado_exibicao,BLOQUEADOS
 SUCESSOS={'MINUTADO','SEM RELACIONAMENTO','NOME DIVERGENTE'}|BLOQUEADOS
 def processo_chave(valor):
-    from processos import corrigir_processo
-    valor=corrigir_processo(valor)
     d=digits(valor)
     return f'{d[:7]}-{d[7:9]}.{d[9:13]}.{d[13]}.{d[14:16]}.{d[16:]}' if len(d)==20 else str(valor or '')
 def ler_planilha(path):
@@ -64,9 +62,9 @@ def preencher_com_retentativas(page,r,diario,report,senha,log,cancelar):
 
 def _executar_com_pagina(page,registros,pasta,*,processos=None,cancelar=lambda:False,evento=lambda *a:None,senha='',retomar=False):
     dados=copy.deepcopy(registros)
-    from processos import corrigir_processo
     for r in dados:
-        r['values'][1]=corrigir_processo(r['values'][1]);r['processo']=processo_chave(r['values'][1])
+        try:r['values'][4]=normalize_document(r['values'][4])
+        except ValueError:pass
     pasta=Path(pasta).resolve();pasta.mkdir(parents=True,exist_ok=True);diario=Diario(pasta)
     selecionados=set(processos) if processos is not None else {r['processo'] for r in dados};motivo='CONCLUIDO'
     def log(t):evento('log',str(t).replace(senha,'[senha protegida]') if senha else str(t));evento('fase',str(t).replace(senha,'[senha protegida]') if senha else str(t))

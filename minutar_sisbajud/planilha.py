@@ -31,7 +31,7 @@ def valid_document(s):
     return True
 
 def normalize_document(value, number_format=""):
-    """Normalize without guessing missing digits or discarding letters."""
+    """Restaura até dois zeros iniciais, aceitando somente CPF/CNPJ com DV válido."""
     if value is None or (isinstance(value, str) and not value.strip()):
         raise ValueError("Documento não informado")
     if isinstance(value, bool):
@@ -41,8 +41,7 @@ def normalize_document(value, number_format=""):
         if not d.is_finite() or d < 0 or d != d.to_integral_value() or d >= 10**14:
             raise ValueError("Documento numérico inválido: informe um inteiro de até 14 dígitos")
         s = str(int(d))
-        # Only restore leading zeros when the Excel mask explicitly specifies
-        # the full document width. Never infer CPF versus CNPJ by checksum.
+        # A máscara explícita continua prevalecendo quando disponível.
         mask = str(number_format).strip()
         if mask in ("00000000000", r"000\.000\.000\-00", "000.000.000-00", '000"."000"."000"-"00'):
             width = 11
@@ -55,12 +54,16 @@ def normalize_document(value, number_format=""):
                 raise ValueError("Documento incompatível com a máscara do Excel")
             s = s.zfill(width)
     elif isinstance(value, str):
+        if value.strip().startswith(("-","+")):raise ValueError("Documento com sinal inválido")
         s = re.sub(r"\s+", "", value)
         if not re.fullmatch(r"[0-9./-]+", s):
             raise ValueError("Documento com caracteres inválidos ou formato não suportado")
         s = re.sub(r"[./-]", "", s)
     else:
         raise ValueError("Documento com formato inválido")
+    if len(s) in (9,10,12,13):
+        candidato=s.zfill(11 if len(s)<11 else 14)
+        if valid_document(candidato):s=candidato
     if len(s) not in (11, 14):
         raise ValueError(f"Documento com {len(s)} dígitos; confira possíveis zeros à esquerda")
     if not valid_document(s):
@@ -123,8 +126,6 @@ def read_sheet(path):
             cells = [row[i] if i<len(row) else None for i in indices]
             values = tuple(c.value if c is not None else None for c in cells)
             values += (None,) * (6-len(values))
-            from processos import corrigir_processo
-            values=values[:1]+(corrigir_processo(values[1]),)+values[2:]
             try:
                 doc = normalize_document(values[4], getattr(cells[4], 'number_format', '') if len(cells)>4 else '')
                 values = values[:4] + (doc,) + values[5:]

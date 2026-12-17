@@ -1,26 +1,9 @@
 import tempfile,unittest
 from pathlib import Path
 from unittest.mock import Mock,patch
-from processos import corrigir_processo
 from historico_controle import limpar_arquivos,solicitar
 from indicadores_consulta import CORES
 class Atualizacao144(unittest.TestCase):
- def test_um_ou_dois_zeros_com_sem_mascara(self):
-  esperado='0012345-67.2026.8.26.0090';d='00123456720268260090'
-  for v in (d[1:],d[2:], '012345-67.2026.8.26.0090','12345-67.2026.8.26.0090',int(d[2:])):self.assertEqual(corrigir_processo(v),esperado)
-  for v in (d,d[3:],'abc'+d[1:],'-'+d[1:],True):
-   self.assertEqual(corrigir_processo(v),v)
- def test_todos_leitores(self):
-  from openpyxl import Workbook
-  from relacionamento_bancario.planilhas import ler_planilha as ler_rel
-  from desdobramento_sem_transferencia.planilhas import ler_planilha as ler_des
-  from minutar_sisbajud.planilha import read_sheet
-  from desdobrar_ordens.regras import numero_processo
-  d='00123456720268260090';esperado='0012345-67.2026.8.26.0090'
-  with tempfile.TemporaryDirectory() as t:
-   p=Path(t)/'entrada.xlsx';w=Workbook();s=w.active;s.append(['num_proc','doc_exec','Nome']);s.append([d[2:],'52998224725','José']);w.save(p);w.close()
-   self.assertEqual(ler_rel(p)[0]['processo'],esperado);self.assertEqual(ler_des(p)[0]['processo'],esperado);self.assertEqual(numero_processo(d[1:]),esperado)
-   w=Workbook();s=w.active;s.append(['Magistrado','num_proc','Exequente','Nome','doc_exec','Valor']);s.append(['Juiz',d[1:],'Município','José','52998224725','10,00']);w.save(p);w.close();self.assertEqual(read_sheet(p)[0][1][1],esperado)
  def test_apagar_somente_historico_preserva_pdfs_e_relatorios(self):
   for modo,nome in [('minutar','HISTORICO_MINUTAR.jsonl'),('desdobramento','HISTORICO_DESDOBRAMENTO.json'),('relacionamento','REGISTRO_RELACIONAMENTO.jsonl')]:
    with tempfile.TemporaryDirectory() as t:

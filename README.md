@@ -1,3 +1,11 @@
+# Versão 1.4.6 — Zeros nos documentos e rolagem do Minutar
+
+[Instalador no GitHub](https://github.com/lucascruzmm-art/Robo-Sisbajud/releases/tag/v1.4.6) · [Alterações](docs/ALTERACOES_1_4_6.md)
+
+A correção de um ou dois zeros iniciais aplica-se a **CPF/CNPJ**, após validar os dígitos verificadores. O número completo aparece na interface, sem modificar a planilha de origem. Não acrescenta zeros ao número do processo, conforme a correção solicitada pelo usuário.
+
+Minutar passa a manter a barra horizontal visível e as colunas com larguras legíveis. A rolagem permite acessar Valor da CDA e Resultado em janelas menores.
+
 # Versão 1.4.5 — Janela de atualização
 
 [Baixar instalador no GitHub](https://github.com/lucascruzmm-art/Robo-Sisbajud/releases/tag/v1.4.5) · [Alterações](docs/ALTERACOES_1_4_5.md)

@@ -13,8 +13,6 @@ def normalizar(texto):
 
 
 def processo_cnj(valor):
-    from processos import corrigir_processo
-    valor=corrigir_processo(valor)
     if not isinstance(valor,str):raise ValueError('Número do processo deve estar como Texto no Excel para preservar os 20 dígitos.')
     valor=valor.strip()
     if not re.fullmatch(r'\d{20}|\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}',valor,flags=re.ASCII):raise ValueError('Número de processo inválido: '+valor)

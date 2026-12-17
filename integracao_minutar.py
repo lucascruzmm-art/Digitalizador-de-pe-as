@@ -30,8 +30,8 @@ def criar_aplicativo(base,api):
             cols=('magistrado','processo','exequente','executado','documento','valor','resultado')
             self.min_tabela=ttk.Treeview(body,columns=cols,show='headings',selectmode='extended')
             for key,title,width in zip(cols,('Magistrado','Processo','Exequente','Executado','Documento','Valor da CDA','Resultado'),(170,205,170,170,150,110,300)):
-                self.min_tabela.heading(key,text=title);self.min_tabela.column(key,width=width,minwidth=80,stretch=True)
-            self.min_tabela.grid(row=0,column=0,sticky='nsew');sy=ttk.Scrollbar(body,orient='vertical',command=self.min_tabela.yview);sy.grid(row=0,column=1,sticky='ns');sx=ttk.Scrollbar(body,orient='horizontal',command=self.min_tabela.xview);sx.grid(row=1,column=0,sticky='ew');self.min_tabela.configure(yscrollcommand=sy.set,xscrollcommand=sx.set)
+                self.min_tabela.heading(key,text=title);self.min_tabela.column(key,width=width,minwidth=80,stretch=False)
+            self.min_tabela.grid(row=0,column=0,sticky='nsew');sy=ttk.Scrollbar(body,orient='vertical',command=self.min_tabela.yview);sy.grid(row=0,column=1,sticky='ns');sx=self.min_scroll_horizontal=ttk.Scrollbar(body,orient='horizontal',command=self.min_tabela.xview);body.rowconfigure(1,minsize=18);sx.grid(row=1,column=0,sticky='ew');self.min_tabela.configure(yscrollcommand=sy.set,xscrollcommand=sx.set)
             self.min_tabela.tag_configure('normal',background='#ffffff',foreground='#193650')
             self.min_tabela.tag_configure('alternada',background='#f6f9ff',foreground='#193650')
             self.min_tabela.tag_configure('erro',foreground='#bc2535');self.min_tabela.tag_configure('sucesso',foreground='#08734f')
@@ -64,7 +64,7 @@ def criar_aplicativo(base,api):
                         self._min_label_anterior=self._rel_pasta_label.cget('text') if self._rel_pasta_label is not None else None
                         if self._rel_pasta_label is not None:self._rel_pasta_label.configure(text='Pasta de minutas e recibos')
                         self._min_modo=True;self.planilha.set(self.min_entrada);self.pasta.set(self.min_destino);self.metricas=self.min_metricas
-                        self.min_frame.grid(row=0,column=0,sticky='nsew');self.estado.set('Minutar: carregue a planilha de seis colunas e selecione a aba de Minutas Pendentes.');self.progresso['value']=0;self.atual.set('Aguardando execução')
+                        self.min_frame.grid(row=0,column=0,rowspan=2,sticky='nsew');self.estado.set('Minutar: carregue a planilha de seis colunas e selecione a aba de Minutas Pendentes.');self.progresso['value']=0;self.atual.set('Aguardando execução')
                     else:
                         self.min_editor.cancelar();self.min_entrada=self.planilha.get();self.min_destino=self.pasta.get();self.min_senha.set('');self._min_modo=False;self.sisbajud_vars['minutar'].set(False)
                         s=self._min_salvo;self.planilha.set(s['planilha']);self.pasta.set(s['pasta']);self.conferencia=s['conferencia'];self.metricas=s['metricas'];self.estado.set(s['estado']);self.atual.set(s['atual']);self.progresso['value']=s['progresso']
@@ -114,8 +114,10 @@ def criar_aplicativo(base,api):
             if coluna=='resultado':
                 r=next(r for r in self.min_dados if str(r['linha'])==str(iid));r['resultado']=valor;self.min_renderizar();return
             if coluna not in keys:raise ValueError('Coluna desconhecida.')
-            from processos import corrigir_processo
-            if coluna=='processo':valor=corrigir_processo(valor)
+            if coluna=='documento':
+                from minutar_sisbajud.planilha import normalize_document
+                try:valor=normalize_document(valor)
+                except ValueError:pass
             r=next(r for r in self.min_dados if str(r['linha'])==str(iid));r['values'][keys.index(coluna)]=valor;r.update(processo=self.min_backend().processo_chave(r['values'][1]),erro='; '.join(validate(r['values'])),resultado='PENDENTE',pdf='');self.min_renderizar()
         def min_renderizar(self,mudancas=None):
             if mudancas is None:self._min_pos={r['linha']:i for i,r in enumerate(self.min_dados)}

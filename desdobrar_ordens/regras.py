@@ -10,8 +10,7 @@ CNJ = re.compile(r'(?<!\d)(\d{7})\s*-\s*(\d{2})\s*\.\s*(\d{4})\s*\.\s*(\d)\s*\.\
 DINHEIRO = re.compile(r'(?<![\d.,])(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}(?!\d)')
 
 def numero_processo(valor):
-    from processos import corrigir_processo
-    texto = str(corrigir_processo(valor)).strip()
+    texto = str(valor).strip()
     digitos = re.sub(r'\D', '', texto)
     if not re.fullmatch(r'\d{20}', digitos):
         raise ValueError('Número de processo deve conter exatamente 20 dígitos: '+texto)
@@ -50,8 +49,7 @@ def carregar_excel(caminho):
             if not valores: continue
             if len(valores)!=1:
                 raise ValueError(f'Linha {indice}: a planilha inicial deve ter somente uma coluna preenchida.')
-            from processos import corrigir_processo
-            v=corrigir_processo(valores[0])
+            v=valores[0]
             if not saida and isinstance(v,str) and v.strip().casefold() in ('processo','número do processo','numero do processo','processos','num_proc'):
                 continue
             if not isinstance(v,str):

@@ -518,8 +518,7 @@ def registrar(writer, arquivo, processo, status, qtd='', detalhe=''):
 
 def formatar_cnj(valor):
     if not isinstance(valor, str): raise ValueError('CNJ deve ser texto.')
-    from processos import corrigir_processo
-    valor = corrigir_processo(valor).strip()
+    valor = valor.strip()
     if not re.fullmatch(r'[0-9]{20}|[0-9]{7}-[0-9]{2}\.[0-9]{4}\.[0-9]\.[0-9]{2}\.[0-9]{4}', valor):
         raise ValueError('Formato CNJ inválido: '+valor)
     d = re.sub(r'\D', '', valor)

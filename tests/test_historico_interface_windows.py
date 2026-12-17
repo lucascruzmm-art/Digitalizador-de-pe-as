@@ -13,7 +13,7 @@ try:
  from relacionamento_bancario.planilhas import preparar_registro
  from minutar_sisbajud.servico import ler_planilha
  with tempfile.TemporaryDirectory() as t:
-  base=Path(t);p=base/'entrada.xlsx';w=Workbook();w.active.append(['num_proc']);w.active.append(['123456720268260090']);w.save(p);w.close()
+  base=Path(t);p=base/'entrada.xlsx';w=Workbook();w.active.append(['num_proc']);w.active.append(['00123456720268260090']);w.save(p);w.close()
   linhas=m.principal.ler_planilha(p,acoes=('liberacao',));assert linhas[0]['processo']=='0012345-67.2026.8.26.0090',linhas
   a.registros={'teste':linhas[0]};a.tabela.insert('','end',iid='teste',values=(linhas[0]['processo'],'','','Concluído'))
   a.registros['teste']['resultado']='Concluído';a.registros['teste']['tentado']=True
@@ -57,7 +57,7 @@ try:
   for dim in ('1366x850','1000x680'):
    r.geometry(dim);r.update();a._exibicao.aplicar();r.update();assert a.btn_apagar_historico.winfo_ismapped()
  assert not erros,erros
- print('PASSOU: zeros no SAJ, botão comum, confirmação, histórico limpo nos quatro modos, PDFs preservados, lista liberada e divergência sem colorir a linha nem repetir nos detalhes.')
+ print('PASSOU: botão comum, confirmação, histórico limpo nos quatro modos, PDFs preservados, lista liberada e divergência sem colorir a linha nem repetir nos detalhes.')
 finally:
  a._controle_sair.set();a.fechar_aviso_controle()
  for timer in r.tk.call('after','info'):r.after_cancel(timer)
