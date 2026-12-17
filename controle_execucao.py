@@ -134,6 +134,9 @@ def criar_aplicativo(base, api):
             self.root.after(50,self._controle_poll)
             threading.Thread(target=self._monitorar_mouse,daemon=True,name='emergencia-mouse').start()
             self.atualizar_botao_retomar()
+            from atualizacoes import iniciar
+            self.root.after_idle(lambda:iniciar(self,'1.4.1'))
+            self.root.bind('<Control-Shift-U>',lambda event:iniciar(self,'1.4.1',manual=True),add='+')
 
         def _controle_destruir(self,event):
             if event.widget is self.root:self._controle_sair.set()

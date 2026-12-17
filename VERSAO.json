@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.0",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.1",
   "data": "2026-12-17",
-  "revisao": "minutar_playwright_integrado_motor_recebido_0_15_0",
-  "situacao": "integracao_minutar_aguardando_validacao_real",
+  "revisao": "instalador_e_atualizacoes_piloto",
+  "situacao": "piloto_instalador_aguardando_validacao",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,
