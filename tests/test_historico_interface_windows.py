@@ -47,7 +47,7 @@ try:
    h.efetivar(a,modo);r.update()
    assert not (pasta/nome).exists(),modo
    assert (pasta/'existente.pdf').read_bytes()==b'preservar',modo
-   assert Path(a.pasta.get()).parent==pasta and Path(a.pasta.get()).name.startswith('Nova_execucao_'),modo
+   assert Path(a.pasta.get()).resolve().parent==pasta.resolve() and Path(a.pasta.get()).name.startswith('Nova_execucao_'),(modo,a.pasta.get(),str(pasta))
    assert row['resultado'] in ('PENDENTE','Pronto para consultar'),(modo,row)
    assert getattr(a,prefixo+'_plano')==[]
   for dim in ('1366x850','1000x680'):
