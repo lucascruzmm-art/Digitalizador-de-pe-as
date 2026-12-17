@@ -120,7 +120,6 @@ def criar_aplicativo(base, api):
             tree.configure(xscrollcommand=horizontal.set)
             tree.tag_configure('alternada',background='#f6f9ff',foreground='#193650')
             tree.tag_configure('normal',background='#ffffff',foreground='#193650')
-            tree.tag_configure('divergente',foreground='#9a6000',background='#fff8e7')
             tree.tag_configure('erro', foreground='#c13246', background='#fff5f5')
             tree.bind('<Button-1>', self.rel_clique)
             tree.bind('<Control-a>', lambda e:self.rel_marcar_todos())
@@ -381,11 +380,12 @@ def criar_aplicativo(base, api):
             quantidade=r.get('quantidade','')
             texto=('Concluído: certidão salva' if status=='SEM RELACIONAMENTO' else f'Concluído: {quantidade} '+('relacionamento' if str(quantidade)=='1' else 'relacionamentos') if sucesso else detalhe_registro(r) or 'Pronto para consultar')
             if status in ('NOME VALIDADO','NOME DIVERGENTE'):texto='Conferência concluída'
-            if r.get('consulta_nome'):texto=(r.get('resultado_nome','Conferência pendente')+' | Planilha: '+r.get('nome_esperado','')+' | Sisbajud: '+r.get('nome_encontrado',''))+' | '+texto
+            if r.get('consulta_nome') and not r.get('consulta_relacionamento',True):texto=r.get('detalhe','')
+            if r.get('erro_nome'):texto=(texto+' | ' if texto else '')+'Nome: '+r['erro_nome']
             relacionamento=status if r.get('consulta_relacionamento',True) else '—'
             nome=r.get('resultado_nome','PENDENTE') if r.get('consulta_nome') else '—'
             values=(r['processo'],r.get('documento_original',r['documento']),r.get('nome_esperado',''),relacionamento,nome,texto,r.get('nome_encontrado',''))
-            opts=dict(text='',image=self.icone('box_checked' if iid in selecionados else 'box','#0876dc' if iid in selecionados else '#a1afc2',17),values=values,tags=('divergente' if r.get('resultado_nome')=='NOME DIVERGENTE' else 'erro' if r.get('resultado_nome')=='CONFERÊNCIA NÃO REALIZADA' or not sucesso and status not in ('PENDENTE','PAUSADO') else 'alternada' if int(r['linha'])%2 else 'normal',))
+            opts=dict(text='',image=self.icone('box_checked' if iid in selecionados else 'box','#0876dc' if iid in selecionados else '#a1afc2',17),values=values,tags=('erro' if r.get('resultado_nome')=='CONFERÊNCIA NÃO REALIZADA' or not sucesso and status not in ('PENDENTE','PAUSADO','INTERROMPIDO') else 'alternada' if int(r['linha'])%2 else 'normal',))
             if (iid in existentes if existentes is not None else self.rel_tabela.exists(iid)):self.rel_tabela.item(iid,**opts)
             else:self.rel_tabela.insert('','end',iid=iid,**opts)
 
@@ -439,36 +439,36 @@ def criar_aplicativo(base, api):
                     self._rel_caixas_desenhadas[iid]=marcado
             self._rel_selecao_anterior=selecionados
             visiveis={tree.identify_row(y) for y in range(25,max(25,tree.winfo_height()),12)}-{''}
-            for iid in tuple(self.rel_badges):
-                if iid not in visiveis or not tree.exists(iid):self.rel_badges.pop(iid).destroy()
+            from indicadores_consulta import CORES
+            for chave in tuple(self.rel_badges):
+                if chave[0] not in visiveis or not tree.exists(chave[0]):self.rel_badges.pop(chave).destroy()
             for iid in visiveis:
-                status=tree.set(iid,'relacionamento')
-                if status not in SUCESSOS:
-                    if iid in self.rel_badges:self.rel_badges.pop(iid).destroy()
-                    continue
-                caixa=tree.bbox(iid,'relacionamento')
-                if not caixa:continue
-                x,y,w,h=caixa
-                # Hide when horizontally outside its column viewport.
-                if x<32 or x+w>tree.winfo_width():
-                    if iid in self.rel_badges:self.rel_badges[iid].place_forget()
-                    continue
-                if iid not in self.rel_badges:
-                    badge=tk.Canvas(tree,bd=0,highlightthickness=0,cursor='hand2')
-                    badge.bind('<Button-1>',lambda e,i=iid:self.rel_selecionar_badge(e,i))
-                    badge.bind('<Double-1>',lambda e,i=iid:__import__('tabelas_integradas').editar_badge(self,self.rel_tabela,i,'relacionamento'))
-                    self.rel_badges[iid]=badge
-                badge=self.rel_badges[iid]
-                cor,fundo=('#215aa7','#e2edff') if status=='COM RELACIONAMENTO' else ('#237d42','#e0f3e5')
-                bg='#dcecff' if iid in selecionados else '#f6f9ff' if 'alternada' in tree.item(iid,'tags') else '#ffffff'
-                bw,bh=min(180,w-8),24
-                aparencia=(status,bg,bw,bh)
-                if getattr(badge,'_aparencia',None)!=aparencia:
-                    badge.configure(width=bw,height=bh,bg=bg);badge.delete('all')
-                    badge.create_polygon(0,8,8,0,bw-8,0,bw,8,bw,bh-8,bw-8,bh,8,bh,0,bh-8,smooth=True,fill=fundo,outline='')
-                    badge.create_text(bw//2,bh//2,text=status,font=('Segoe UI',8,'bold'),fill=cor)
-                    badge._aparencia=aparencia
-                badge.place(x=x+(w-bw)//2,y=y+(h-bh)//2);badge.tk.call('raise',badge._w)
+                for coluna in ('relacionamento','nome'):
+                    chave=(iid,coluna);status=tree.set(iid,coluna)
+                    if status not in CORES:
+                        if chave in self.rel_badges:self.rel_badges.pop(chave).destroy()
+                        continue
+                    caixa=tree.bbox(iid,coluna)
+                    if not caixa:continue
+                    x,y,w,h=caixa
+                    if x<32 or x+w>tree.winfo_width():
+                        if chave in self.rel_badges:self.rel_badges[chave].place_forget()
+                        continue
+                    if chave not in self.rel_badges:
+                        badge=tk.Canvas(tree,bd=0,highlightthickness=0,cursor='hand2')
+                        badge.bind('<Button-1>',lambda e,i=iid:self.rel_selecionar_badge(e,i))
+                        badge.bind('<Double-1>',lambda e,i=iid,c=coluna:__import__('tabelas_integradas').editar_badge(self,tree,i,c))
+                        self.rel_badges[chave]=badge
+                    badge=self.rel_badges[chave];cor,fundo=CORES[status]
+                    tags=tree.item(iid,'tags')
+                    bg='#dcecff' if iid in selecionados else '#fff5f5' if 'erro' in tags else '#f6f9ff' if 'alternada' in tags else '#ffffff'
+                    bw,bh=min(180,w-8),24;aparencia=(status,bg,bw,bh)
+                    if getattr(badge,'_aparencia',None)!=aparencia:
+                        badge.configure(width=bw,height=bh,bg=bg);badge.delete('all')
+                        badge.create_polygon(0,8,8,0,bw-8,0,bw,8,bw,bh-8,bw-8,bh,8,bh,0,bh-8,smooth=True,fill=fundo,outline='')
+                        badge.create_text(bw//2,bh//2,text=status,font=('Segoe UI',8,'bold'),fill=cor)
+                        badge._aparencia=aparencia
+                    badge.place(x=x+(w-bw)//2,y=y+(h-bh)//2);badge.tk.call('raise',badge._w)
 
         def rel_selecionar_badge(self,event,iid):
             if self.executando:return 'break'

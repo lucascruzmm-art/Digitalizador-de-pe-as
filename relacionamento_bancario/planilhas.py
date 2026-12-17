@@ -3,6 +3,9 @@ import csv
 import os
 import re
 from pathlib import Path
+if not __package__:
+    import sys
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill, Alignment
 if __package__:
@@ -77,7 +80,10 @@ def _preservar_correcao(antes, novo):
 
 def preparar_registro(processo,documento,linha,*,processo_numerico=False):
     numerico=processo_numerico or isinstance(processo,(int,float))
-    proc=texto_celula(processo);doc=texto_celula(documento);erros=[]
+    from processos import corrigir_processo
+    corrigido_processo=corrigir_processo(processo)
+    if corrigido_processo!=processo:numerico=False
+    proc=texto_celula(corrigido_processo);doc=texto_celula(documento);erros=[]
     recebido=doc;corrigido=_restaurar_zero(doc)
     if corrigido:doc=corrigido
     try:proc=core.formatar_cnj(proc)

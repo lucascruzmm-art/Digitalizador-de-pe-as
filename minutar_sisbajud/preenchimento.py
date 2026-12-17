@@ -297,12 +297,25 @@ class Preenchimento:
                             page.wait_for_timeout(500)
                             if not search.evaluate('(e)=>e.isConnected && document.activeElement===e') or search.input_value(timeout=2500) != '':
                                 raise ValueError('Pesquisa não ficou vazia e focada.')
-                            search.fill(value,timeout=5000)
-                            search.press('Tab',timeout=2500)
-                            page.wait_for_timeout(350)
-                            current=page.evaluate_handle(search_js,search_path).as_element()
-                            matched=current is not None
-                            if matched:search=current
+                            prefix = ''
+                            matched = True
+                            for digit in value:
+                                self.verificar()
+                                guard()
+                                if not search.evaluate('(e)=>e.isConnected && document.activeElement===e'):
+                                    matched = False
+                                    break
+                                page.keyboard.type(digit)
+                                prefix += digit
+                                page.wait_for_timeout(350)
+                                current = page.evaluate_handle(search_js, search_path).as_element()
+                                if current is None:
+                                    matched = False
+                                    break
+                                search = current
+                                if search.input_value(timeout=2500) != prefix:
+                                    matched = False
+                                    break
                             if matched and search.input_value(timeout=2500) == value:
                                 page.wait_for_timeout(600)
                                 current = page.evaluate_handle(search_js, search_path).as_element()

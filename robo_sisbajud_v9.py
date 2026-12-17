@@ -653,6 +653,8 @@ def ler_planilha(caminho, pasta='', acoes=ACOES):
                 continue
 
             original = linha[coluna] if coluna < len(linha) else None
+            from processos import corrigir_processo
+            original = corrigir_processo(original)
             processo = str(original or '').strip()
             chave = digitos(processo)
 

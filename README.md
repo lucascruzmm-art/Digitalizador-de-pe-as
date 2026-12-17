@@ -1,3 +1,11 @@
+# Versão 1.4.4
+
+[Baixar o instalador Windows](https://github.com/lucascruzmm-art/Robo-Sisbajud/releases/tag/v1.4.4) · [Relatório das alterações](docs/ALTERACOES_1_4_4.md)
+
+Vara/Juízo: volta a digitar o código fixo 76834, preservando o preenchimento rápido dos dados da planilha. Botão **Apagar histórico**, com confirmação, disponível em todas as funções. Processos de 19 ou 18 dígitos recebem um ou dois zeros iniciais.
+
+Em Consultas, Nome validado tem indicador azul e Nome divergente tem indicador laranja. A divergência não colore a linha inteira; somente erros usam linha vermelha. O resultado do Nome não se repete em Detalhes.
+
 # Versão 1.4.3 — Consultas, Minutar e tabelas padronizadas
 
 [Baixar instalador Windows e conferir as alterações](https://github.com/lucascruzmm-art/Robo-Sisbajud/releases/tag/v1.4.3).

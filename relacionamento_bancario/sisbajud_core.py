@@ -4,6 +4,9 @@ Não abre/fecha o navegador, não acessa SAJ. Use apenas em sessão autorizada.
 """
 import re, csv, time, base64, os, shutil
 from pathlib import Path
+if not __package__:
+    import sys
+    sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from datetime import datetime
 from collections import defaultdict
 URL = 'https://sisbajud.cnj.jus.br/'
@@ -515,7 +518,8 @@ def registrar(writer, arquivo, processo, status, qtd='', detalhe=''):
 
 def formatar_cnj(valor):
     if not isinstance(valor, str): raise ValueError('CNJ deve ser texto.')
-    valor = valor.strip()
+    from processos import corrigir_processo
+    valor = corrigir_processo(valor).strip()
     if not re.fullmatch(r'[0-9]{20}|[0-9]{7}-[0-9]{2}\.[0-9]{4}\.[0-9]\.[0-9]{2}\.[0-9]{4}', valor):
         raise ValueError('Formato CNJ inválido: '+valor)
     d = re.sub(r'\D', '', valor)

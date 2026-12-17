@@ -123,6 +123,8 @@ def read_sheet(path):
             cells = [row[i] if i<len(row) else None for i in indices]
             values = tuple(c.value if c is not None else None for c in cells)
             values += (None,) * (6-len(values))
+            from processos import corrigir_processo
+            values=values[:1]+(corrigir_processo(values[1]),)+values[2:]
             try:
                 doc = normalize_document(values[4], getattr(cells[4], 'number_format', '') if len(cells)>4 else '')
                 values = values[:4] + (doc,) + values[5:]

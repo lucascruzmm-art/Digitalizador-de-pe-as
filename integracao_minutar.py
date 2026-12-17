@@ -114,6 +114,8 @@ def criar_aplicativo(base,api):
             if coluna=='resultado':
                 r=next(r for r in self.min_dados if str(r['linha'])==str(iid));r['resultado']=valor;self.min_renderizar();return
             if coluna not in keys:raise ValueError('Coluna desconhecida.')
+            from processos import corrigir_processo
+            if coluna=='processo':valor=corrigir_processo(valor)
             r=next(r for r in self.min_dados if str(r['linha'])==str(iid));r['values'][keys.index(coluna)]=valor;r.update(processo=self.min_backend().processo_chave(r['values'][1]),erro='; '.join(validate(r['values'])),resultado='PENDENTE',pdf='');self.min_renderizar()
         def min_renderizar(self,mudancas=None):
             if mudancas is None:self._min_pos={r['linha']:i for i,r in enumerate(self.min_dados)}

@@ -1,6 +1,6 @@
 # Construção e publicação Windows
 
-A versão 1.4.3 é construída no workflow publicar-1-4-3.yml, em Windows x64 com Python 3.11 e Inno Setup. A publicação em Releases só acontece depois dos testes de regras, interface, instalação, reinstalação e preservação dos dados. O executável inclui Python e bibliotecas; Chrome/Edge e acesso normal ao SAJ/Sisbajud continuam necessários.
+A versão 1.4.4 é construída no workflow publicar-1-4-4.yml, em Windows x64 com Python 3.11 e Inno Setup. A publicação em Releases só acontece depois dos testes de regras, interface, instalação, reinstalação e preservação dos dados. O executável inclui Python e bibliotecas; Chrome/Edge e acesso normal ao SAJ/Sisbajud continuam necessários.
 
 O instalador é por usuário, sem administrador, com atalhos no menu Iniciar e Área de Trabalho. Código e runtime ficam em %LOCALAPPDATA%\Programs\RoboSisbajud. Dados e calibrações ficam em %LOCALAPPDATA%\RoboSisbajud\Dados\Aplicativo, preservados durante atualizações e desinstalação. Cópias ZIP antigas não são importadas automaticamente.
 

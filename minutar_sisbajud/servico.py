@@ -11,6 +11,8 @@ from . import rotinas
 from .situacao import situacao,resultado_exibicao,BLOQUEADOS
 SUCESSOS={'MINUTADO','SEM RELACIONAMENTO','NOME DIVERGENTE'}|BLOQUEADOS
 def processo_chave(valor):
+    from processos import corrigir_processo
+    valor=corrigir_processo(valor)
     d=digits(valor)
     return f'{d[:7]}-{d[7:9]}.{d[9:13]}.{d[13]}.{d[14:16]}.{d[16:]}' if len(d)==20 else str(valor or '')
 def ler_planilha(path):
@@ -61,7 +63,11 @@ def preencher_com_retentativas(page,r,diario,report,senha,log,cancelar):
     raise ValueError('Erro Sisbajud após 3 tentativas: '+str(ultimo))
 
 def _executar_com_pagina(page,registros,pasta,*,processos=None,cancelar=lambda:False,evento=lambda *a:None,senha='',retomar=False):
-    dados=copy.deepcopy(registros);pasta=Path(pasta).resolve();pasta.mkdir(parents=True,exist_ok=True);diario=Diario(pasta)
+    dados=copy.deepcopy(registros)
+    from processos import corrigir_processo
+    for r in dados:
+        r['values'][1]=corrigir_processo(r['values'][1]);r['processo']=processo_chave(r['values'][1])
+    pasta=Path(pasta).resolve();pasta.mkdir(parents=True,exist_ok=True);diario=Diario(pasta)
     selecionados=set(processos) if processos is not None else {r['processo'] for r in dados};motivo='CONCLUIDO'
     def log(t):evento('log',str(t).replace(senha,'[senha protegida]') if senha else str(t));evento('fase',str(t).replace(senha,'[senha protegida]') if senha else str(t))
     checkpoint=dict(ultima=0.,alteracoes=0,erro='')

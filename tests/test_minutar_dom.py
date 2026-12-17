@@ -11,7 +11,7 @@ const cfg=CONFIG;window.counters={save:0,confirm:0,cert:0,recibo:0};
 function lista(){history.pushState({},'', '/minuta');app.innerHTML='<button onclick="novo()">Nova</button>';}
 function novo(){history.pushState({},'', '/minuta/cadastrar');app.innerHTML=`<input placeholder="Juiz solicitante" id=juiz type=text oninput="juizes()"><ul role=listbox id=opjuiz></ul><button role=combobox id=vara onclick="abrirvara()">Vara</button><div role=listbox id=popvara hidden><input type=text id=filtro><div role=option onclick="escolher('vara',this)">76834 - TESTE</div></div><input aria-label="Número do processo" id=processo type=text><button role=combobox id=natureza onclick="document.querySelector('#popnatureza').hidden=false">Natureza</button><div role=listbox id=popnatureza hidden><div role=option onclick="escolher('natureza',this)">Execução fiscal</div></div><input aria-label="Nome do exequente" id=exeq type=text><input aria-label="CPF/CNPJ" id=doc type=text><button onclick="incluir()">Incluir</button><div><input aria-label="Valor da CDA" id=valor type=text><button id=aplicar onclick="aplicar()">Aplicar</button></div><button onclick="salvar()">Salvar</button><button onclick="lista()">Minutas pendentes</button><div id=grade></div>`;}
 function juizes(){opjuiz.innerHTML='<li role=option></li>';let e=opjuiz.firstChild;e.textContent=juiz.value;e.onclick=()=>{opjuiz.hidden=true};opjuiz.hidden=false;}
-function abrirvara(){popvara.hidden=false;filtro.focus();}
+function abrirvara(){popvara.hidden=false;popvara.querySelector('[role=option]').hidden=true;filtro.onkeyup=e=>{if(/^[0-9]$/.test(e.key))sessionStorage.setItem('digitos_vara',(sessionStorage.getItem('digitos_vara')||'')+e.key);popvara.querySelector('[role=option]').hidden=filtro.value!=='76834';};filtro.focus();}
 function escolher(k,e){document.querySelector('#'+k).textContent=e.textContent;e.parentElement.hidden=true;}
 function incluir(){window.valores={doc:doc.value,processo:processo.value};sessionStorage.setItem('doc_incluido',doc.value);}
 function aplicar(){grade.innerHTML='<table><tr><th>Nome</th><th>Relacionamentos</th><th>Atingidas</th><th>Ações</th></tr><tr><td>'+cfg.nome+' CPF '+doc.value+'</td><td>'+cfg.qtd+'</td><td>'+cfg.qtd+'</td><td><button onclick="abriracoes()">Ações</button><button id=cert hidden onclick="certidao()">Gerar certidão de impossibilidade de protocolo</button></td></tr></table>';}
@@ -56,6 +56,7 @@ class DOM(unittest.TestCase):
     w=load_workbook(ret['resultado_excel']);resultado=w.active['G2'].value;w.close()
     esperado='NÃO MINUTADO — FALECIDO' if 'FALECIDO' in nome else 'MINUTADO | RECUPERAÇÃO JUDICIAL' if 'JUDICIAL' in nome else 'NOME DIVERGENTE' if nome!='EXECUTADO TESTE' else 'MINUTADO' if qtd else 'SEM RELACIONAMENTO'
     self.assertEqual(resultado,esperado,'\n'.join(logs));arquivos=list(Path(tmp).rglob('*.pdf'));self.assertEqual(len(arquivos),int(esperado not in ('NOME DIVERGENTE','NÃO MINUTADO — FALECIDO')))
+    self.assertEqual(p.evaluate("sessionStorage.getItem('digitos_vara')"),'76834')
     if cnpj:self.assertEqual(p.evaluate("sessionStorage.getItem('doc_incluido')"),'11222333')
     from minutar_sisbajud.controle import Diario
     self.assertEqual(next(iter(Diario(tmp).dados.values()))['estado'],'CONCLUIDO')
