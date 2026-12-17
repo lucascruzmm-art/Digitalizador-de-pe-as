@@ -373,6 +373,7 @@ def criar_aplicativo(base, api):
             iid=str(r['linha']);status=r['resultado'];sucesso=status in SUCESSOS
             quantidade=r.get('quantidade','')
             texto=('Concluído: certidão salva' if status=='SEM RELACIONAMENTO' else f'Concluído: {quantidade} '+('relacionamento' if str(quantidade)=='1' else 'relacionamentos') if sucesso else detalhe_registro(r) or 'Pronto para consultar')
+            if status in ('NOME VALIDADO','NOME DIVERGENTE'):texto='Conferência concluída'
             if r.get('consulta_nome'):texto=(r.get('resultado_nome','Conferência pendente')+' | Planilha: '+r.get('nome_esperado','')+' | Sisbajud: '+r.get('nome_encontrado',''))+' | '+texto
             values=(r['processo'],r.get('documento_original',r['documento']),status,texto)
             opts=dict(text='',image=self.icone('box_checked' if iid in selecionados else 'box','#0876dc' if iid in selecionados else '#a1afc2',17),values=values,tags=('erro' if not sucesso and status not in ('PENDENTE','PAUSADO') else 'alternada' if int(r['linha'])%2 else 'normal',))

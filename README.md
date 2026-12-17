@@ -4,6 +4,8 @@ A função **Consultas** reúne **Relacionamento** e **Conferir nome**. Relacion
 
 Para Relacionamento, use Processo e Documento. Para Conferir nome, acrescente **Nome do executado** (também aceita Nome ou Executado). A consulta de nome usa CPF/CNPJ completo. Ignora diferenças de maiúsculas, acentos, espaços e pontuação. Outras diferenças geram NOME DIVERGENTE; correspondência gera NOME VALIDADO. O relatório XLSX preserva nome esperado, nome encontrado e resultado da conferência. Leitura inconclusiva não é divergência; registra conferência não realizada e tenta seguir a lista. Pausa e retomada preservam os resultados e a pasta. Mudança de nome esperado ou modo de consulta impede reutilizar execução incompatível.
 
+Validação: cinco cenários com páginas simuladas em Chromium (CPF, CNPJ completo, divergência, modo combinado com certidão e ausência de nome com avanço da lista); 17 testes de persistência, 15 de retentativas e oito de entrada passaram. Um teste adicional de pausa/retomada confirmou nomes recuperados, mesma pasta e somente o próximo documento consultado. Nenhum protocolo real foi enviado.
+
 O instalador de teste está nos artefatos do workflow na branch consultas-piloto. Não publicado como Release estável; ainda requer validação no cartório.
 
 # Piloto do instalador — versão 1.4.1
