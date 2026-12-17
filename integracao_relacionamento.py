@@ -8,7 +8,7 @@ import threading
 import time
 from pathlib import Path
 
-SUCESSOS = {'COM RELACIONAMENTO', 'SEM RELACIONAMENTO'}
+SUCESSOS = {'COM RELACIONAMENTO', 'SEM RELACIONAMENTO', 'NOME VALIDADO', 'NOME DIVERGENTE'}
 
 
 def criar_aplicativo(base, api):
@@ -21,6 +21,12 @@ def criar_aplicativo(base, api):
             self._rel_modo = False
             self._rel_mudando = False
             super().__init__(*args, **kwargs)
+            self.consulta_relacionamento=tk.BooleanVar(master=self.root,value=True)
+            self.consulta_nome=tk.BooleanVar(master=self.root,value=False)
+            for titulo,var in (('Relacionamento',self.consulta_relacionamento),('Conferir nome',self.consulta_nome)):
+                w=ttk.Checkbutton(self.linhas_funcoes['relacionamento'],text=titulo,variable=var,command=self.consulta_alterada)
+                w.grid(row=1 if titulo=='Relacionamento' else 2,column=1,columnspan=2,sticky='w')
+                self.controles.append(w)
             self.rel_dados = []
             self.rel_fila = queue.SimpleQueue()
             self.rel_abas = []
@@ -66,7 +72,7 @@ def criar_aplicativo(base, api):
             self.rel_combo.grid(row=0, column=0, sticky='ew')
             summary = self.rel_summary = ttk.Frame(frame,style='Sidebar.TFrame',padding=(8,5))
             summary.grid(row=2,column=0,sticky='ew',pady=(8,0))
-            self.rel_cards=[]
+            self.rel_cards=[];self.rel_legendas=[]
             for i,(icone,cor,subtitulo) in enumerate((('layers','#1675cb','Total da lista'),('check','#269852','Prontos para execução'),('relationship','#1675cb','Consulta concluída'),('file','#269852','Certidões salvas'))):
                 summary.columnconfigure(i,weight=2 if i>1 else 1)
                 card=tk.Frame(summary,bg='#ffffff',highlightbackground='#dbe5f3',highlightthickness=1)
@@ -81,7 +87,7 @@ def criar_aplicativo(base, api):
                     largura=max(70,evento.width-54)
                     t.configure(wraplength=largura);u.configure(wraplength=largura)
                 card.bind('<Configure>',ajustar)
-                self.rel_cards.append(title)
+                self.rel_cards.append(title);self.rel_legendas.append(sub)
             actions=ttk.Frame(frame,style='Sidebar.TFrame',padding=(8,4,8,8))
             actions.grid(row=3,column=0,sticky='ew')
             self.rel_proporcao=ttk.Label(actions,text='Proporção: 0,00%',style='Relacionamento.White.TLabel',font=('Segoe UI',10,'bold'),foreground='#1675cb')
@@ -96,7 +102,7 @@ def criar_aplicativo(base, api):
             tree = self.rel_tabela = ttk.Treeview(body, columns=('processo','documento','relacionamento','resultado'), selectmode='extended', show='tree headings')
             tree.heading('#0', text='',image=self.icone('box','#7189a4',17),command=self.rel_marcar_todos)
             tree.column('#0', width=32, stretch=False)
-            for key,title,width,minimum in [('processo','Processo',205,185),('documento','Documento do executado',190,185),('relacionamento','Relacionamento',190,180),('resultado','Resultado',260,220)]:
+            for key,title,width,minimum in [('processo','Processo',205,185),('documento','Documento do executado',190,185),('relacionamento','Consulta',190,180),('resultado','Resultado',260,220)]:
                 tree.heading(key,text=title)
                 tree.column(key,width=width,minwidth=minimum,anchor='center' if key!='resultado' else 'w')
             tree.grid(row=0, column=0, sticky='nsew')
@@ -139,6 +145,14 @@ def criar_aplicativo(base, api):
             self._rel_pronto = True
             self.rel_renderizar()
             self.root.after(100, self.rel_poll)
+
+        def consulta_alterada(self):
+            if not self.executando:
+                self.sisbajud_vars['relacionamento'].set(self.consulta_nome.get() or self.consulta_relacionamento.get())
+                self.atualizar_opcoes()
+                self.rel_dados=[];self.rel_plano=[];self.rel_historicos=[]
+                self.estado.set('Opções alteradas. Confira a planilha novamente.')
+                self.rel_renderizar()
 
         def rel_backend(self):
             caminho = str(api['BASE'])
@@ -206,6 +220,8 @@ def criar_aplicativo(base, api):
                 finally: self._rel_mudando=False
                 return
             if self._rel_modo:
+                for r in self.rel_dados:r.update(consulta_nome=self.consulta_nome.get(),consulta_relacionamento=self.consulta_relacionamento.get())
+                if self.consulta_nome.get() and any(not r.get('nome_esperado','').strip() for r in self.rel_dados):raise ValueError('Inclua a coluna Nome do executado, preenchida em todas as linhas.')
                 self.rel_entrada=self.planilha.get(); self.rel_destino=self.pasta.get()
                 self.rel_dados=[]; self.rel_plano=[]; self.rel_historicos=[]; self.rel_falhas.clear()
                 self.rel_renderizar(); self.definir_executando(False)
@@ -214,6 +230,7 @@ def criar_aplicativo(base, api):
 
         def validar_acoes_disponiveis(self):
             if self._rel_pronto and self._rel_modo:
+                if not (self.consulta_nome.get() or self.consulta_relacionamento.get()):raise ValueError('Selecione Relacionamento e/ou Conferir nome.')
                 if any(self.sisbajud_vars[k].get() for k in ('minutar','desdobrar')):
                     raise ValueError('Selecione somente Verificar relacionamento. As demais rotinas Sisbajud permanecem em preparação.')
                 return
@@ -255,6 +272,8 @@ def criar_aplicativo(base, api):
                 _,planilhas,_=self.rel_backend()
                 self.rel_editor.cancelar()
                 self.rel_dados=planilhas.ler_planilha(self.planilha.get())
+                for r in self.rel_dados:r.update(consulta_nome=self.consulta_nome.get(),consulta_relacionamento=self.consulta_relacionamento.get())
+                if self.consulta_nome.get() and any(not r.get('nome_esperado','').strip() for r in self.rel_dados):raise ValueError('Inclua a coluna Nome do executado, preenchida em todas as linhas.')
                 self.rel_entrada=self.planilha.get(); self.rel_destino=self.pasta.get()
                 self.rel_plano=[];self.rel_falhas.clear();self.rel_historicos=[]
                 self.rel_metricas=api['MetricasExecucao']();self.metricas=self.rel_metricas
@@ -324,12 +343,13 @@ def criar_aplicativo(base, api):
                 retomar_pasta=self.rel_pasta_atual if retomar is True and self.rel_pasta_atual else None
             except Exception as exc:messages.showerror('Preparação',str(exc),parent=self.root);return
             self.parar.clear();self.retomando=bool(retomar);self.definir_executando(True);self.retomando=False
-            self.estado.set('Consultando relacionamento no Sisbajud...')
+            modo_nome=self.consulta_nome.get();modo_relacionamento=self.consulta_relacionamento.get()
+            self.estado.set('Consultando documentos no Sisbajud...')
             def trabalho():
                 retorno=None
                 try:
                     retorno=servico.executar_sessao(f'http://127.0.0.1:{self.rel_porta}',identificador,dados,pasta,processos=selecionados,historicos=historicos,cancelar=self.parar.is_set,evento=lambda t,d:self.rel_fila.put((t,d)),
-                                                  ignorar_historico_processos=tuple(getattr(self,'_repetir_explicitos',())),retomar_pasta=retomar_pasta)
+                                                  ignorar_historico_processos=tuple(getattr(self,'_repetir_explicitos',())),retomar_pasta=retomar_pasta,consulta_nome=modo_nome,consulta_relacionamento=modo_relacionamento)
                 except Exception as exc:self.rel_fila.put(('mensagem','Erro de execução: '+str(exc)))
                 finally:self.rel_fila.put(('fim',(retorno,time.monotonic())))
             threading.Thread(target=trabalho,daemon=True).start()
@@ -353,6 +373,7 @@ def criar_aplicativo(base, api):
             iid=str(r['linha']);status=r['resultado'];sucesso=status in SUCESSOS
             quantidade=r.get('quantidade','')
             texto=('Concluído: certidão salva' if status=='SEM RELACIONAMENTO' else f'Concluído: {quantidade} '+('relacionamento' if str(quantidade)=='1' else 'relacionamentos') if sucesso else detalhe_registro(r) or 'Pronto para consultar')
+            if r.get('consulta_nome'):texto=(r.get('resultado_nome','Conferência pendente')+' | Planilha: '+r.get('nome_esperado','')+' | Sisbajud: '+r.get('nome_encontrado',''))+' | '+texto
             values=(r['processo'],r.get('documento_original',r['documento']),status,texto)
             opts=dict(text='',image=self.icone('box_checked' if iid in selecionados else 'box','#0876dc' if iid in selecionados else '#a1afc2',17),values=values,tags=('erro' if not sucesso and status not in ('PENDENTE','PAUSADO') else 'alternada' if int(r['linha'])%2 else 'normal',))
             if (iid in existentes if existentes is not None else self.rel_tabela.exists(iid)):self.rel_tabela.item(iid,**opts)
@@ -363,6 +384,12 @@ def criar_aplicativo(base, api):
             validos=len(indice.validos);total=len(indice.processos)
             self.rel_resumo.set(f'{total} processos   |   {validos} válidos   |   {com} com   |   {sem} sem relacionamento')
             for widget,texto in zip(self.rel_cards,(f'{total} processos',f'{validos} válidos',f'{com} com relacionamento',f'{sem} sem relacionamento')):widget.configure(text=texto)
+            if self.consulta_nome.get() and not self.consulta_relacionamento.get():
+                self.rel_legendas[3].configure(text='Conferência concluída')
+                validados=indice.contagens['NOME VALIDADO'];divergentes=indice.contagens['NOME DIVERGENTE']
+                self.rel_cards[2].configure(text=f'{validados} nomes validados');self.rel_cards[3].configure(text=f'{divergentes} nomes divergentes')
+                self.rel_resumo.set(f'{total} processos | {validados} nomes validados | {divergentes} nomes divergentes')
+            if self.consulta_relacionamento.get():self.rel_legendas[3].configure(text='Certidões salvas')
             self.rel_proporcao.configure(text=f'Proporção: {100*sem/total if total else 0:.2f}%'.replace('.',','))
             if recalcular or getattr(self,'_rel_plano_obj',None) is not self.rel_plano:
                 self._rel_plano_obj=self.rel_plano;self._rel_plano_set=set(self.rel_plano)

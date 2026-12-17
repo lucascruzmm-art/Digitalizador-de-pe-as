@@ -21,7 +21,7 @@ INTERVALO_SEGUNDOS = 60
 
 
 def assinatura(registros):
-    entrada = [[r['linha'], r['processo'], r['documento'], r.get('apto_consulta', True)] for r in registros]
+    entrada = [[r['linha'], r['processo'], r['documento'], r.get('apto_consulta', True)]+([r.get('nome_esperado',''),True,r.get('consulta_relacionamento',True)] if r.get('consulta_nome') else []) for r in registros]
     return hashlib.sha256(json.dumps(entrada, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
 
 
@@ -47,7 +47,7 @@ def ler_registro(caminho):
             processo = core.formatar_cnj(evento['processo'])
             if not isinstance(evento['documento'], str):
                 raise ValueError('Documento inválido no registro de relacionamento.')
-            resultados[processo] = dict(processo=processo, documento=evento['documento'], valores=valores)
+            resultados[processo] = dict(processo=processo, documento=evento['documento'], valores=valores,nomes=evento.get('nomes',[]))
             seq += 1
     return cabecalho, resultados
 
@@ -80,6 +80,9 @@ def recuperar_execucao(pasta_base, registros):
                     raise ValueError('Documento do histórico difere da planilha.')
                 status, qtd, detalhe, data = salvo['valores']
                 r.update(resultado=status, quantidade=qtd, detalhe=detalhe, data_hora=data)
+                for nome in salvo.get('nomes',[]):
+                    if nome.get('linha')==r['linha']:
+                        r.update({k:nome[k] for k in ('nome_encontrado','resultado_nome') if k in nome})
         return dict(pasta=str(caminho.parent.resolve()), registro=str(registro.resolve()),
                     processos=meta['processos'], resultados=len(resultados))
     return None
@@ -106,7 +109,7 @@ class Armazenamento:
         selecionados={r['processo'] for r in entrada}
         desconsiderados={core.formatar_cnj(p) for p in desconsiderar_anteriores}
         self.anteriores={r['processo']:dict(processo=r['processo'],documento=r['documento'],
-                        valores=[r['resultado'],r.get('quantidade',''),r.get('detalhe',''),r.get('data_hora','')])
+                        valores=[r['resultado'],r.get('quantidade',''),r.get('detalhe',''),r.get('data_hora','')],nomes=[{k:r.get(k,'') for k in ('linha','nome_esperado','nome_encontrado','resultado_nome')}])
                         for r in dados if (r['processo'] not in selecionados or preservar_resultados_anteriores)
                         and r.get('apto_consulta',True) and r['resultado']!='PENDENTE' and r['processo'] not in desconsiderados}
         self.preservar_anteriores=preservar_resultados_anteriores
@@ -170,7 +173,7 @@ class Armazenamento:
 
     def registrar(self, processo, valores):
         with self.lock:
-            evento = dict(seq=self.seq+1, processo=processo, documento=self.docs.get(processo, ''), valores=list(valores))
+            evento = dict(seq=self.seq+1, processo=processo, documento=self.docs.get(processo, ''), valores=list(valores),nomes=[{k:r.get(k,'') for k in ('linha','nome_esperado','nome_encontrado','resultado_nome')} for r in self.indice.get(processo,[])])
             try:
                 self.arquivo.write((json.dumps(evento, ensure_ascii=False)+'\n').encode())
                 self.arquivo.flush(); os.fsync(self.arquivo.fileno())

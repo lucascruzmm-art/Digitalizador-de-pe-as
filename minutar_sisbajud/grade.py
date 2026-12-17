@@ -24,7 +24,7 @@ def nome_da_celula(label,documento):
     m=matches[0]
     before=str(label)[:m.start()]
     after=str(label)[m.end():]
-    before=re.sub(r"\b(?:CPF|CNPJ)\s*[:\-]?\s*$","",before,flags=re.I)
+    before=re.sub(r"\b(?:CPF(?:\s*/\s*CNPJ)?|CNPJ)\s*[:\-]?\s*$","",before,flags=re.I)
     before=re.sub(r"^\s*(?:Identificação|Nome(?: do executado)?)\s*:\s*","",before,flags=re.I)
     name=before.strip(" \t\r\n:;-|")
     if digits(after) or re.search(r"[A-Za-zÀ-ÿ]",after):
@@ -73,12 +73,12 @@ def classify(tables,documento,nome):
         return None,"nome vinculado ao documento não identificado"
     score=similaridade_nome(nome,identities[0])
     if score<=.75:
-        return {"score":score,"outcome":"NOME DIVERGENTE"},""
+        return {"score":score,"observado":identities[0],"outcome":"NOME DIVERGENTE"},""
     values=[row[i]["text"].strip() for i in (rel,hit)]
     if not all(re.fullmatch(r"[0-9]+",x) for x in values):
         return None,"indicadores não identificados"
     r,a=map(int,values)
-    return {"score":score,"relacionamentos":r,"atingidas":a,"table_index":table_index,"row_index":row_index,"actions_index":actions,"outcome":"SEM RELACIONAMENTO" if (r,a)==(0,0) else "COM RELACIONAMENTO"},""
+    return {"score":score,"observado":identities[0],"relacionamentos":r,"atingidas":a,"table_index":table_index,"row_index":row_index,"actions_index":actions,"outcome":"SEM RELACIONAMENTO" if (r,a)==(0,0) else "COM RELACIONAMENTO"},""
 
 def read_tables(page):
     return page.evaluate(r"""

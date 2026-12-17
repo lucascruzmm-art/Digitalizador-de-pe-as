@@ -10,7 +10,7 @@ if __package__:
 else:
     import sisbajud_core as core
 
-SUCESSOS={'COM RELACIONAMENTO','SEM RELACIONAMENTO'}
+SUCESSOS={'COM RELACIONAMENTO','SEM RELACIONAMENTO','NOME VALIDADO','NOME DIVERGENTE'}
 
 def _colunas(cabecalhos):
     nomes=[core.normalizar_cabecalho(str(v or '')) for v in cabecalhos]
@@ -110,10 +110,11 @@ def editar_registro(registros,linha,coluna,valor):
     novo=preparar_registro(proc,doc,registro['linha'],processo_numerico=coluna!='processo' and registro.get('processo_numerico_excel',False))
     _preservar_correcao(registro,novo)
     if all(registro.get(k)==novo.get(k) for k in ('processo','documento_original','processo_numerico_excel')):return registro
+    novo.update({k:registro[k] for k in ('nome_esperado','consulta_nome','consulta_relacionamento') if k in registro})
     afetados={antes,novo['processo']};registro.clear();registro.update(novo)
     for r in registros:
         if r is not registro and r['processo'] in afetados:
-            outro=preparar_registro(r['processo'],r.get('documento_original',r['documento']),r['linha'],processo_numerico=r.get('processo_numerico_excel',False));_preservar_correcao(r,outro);r.clear();r.update(outro)
+            outro=preparar_registro(r['processo'],r.get('documento_original',r['documento']),r['linha'],processo_numerico=r.get('processo_numerico_excel',False));_preservar_correcao(r,outro);outro.update({k:r[k] for k in ('nome_esperado','consulta_nome','consulta_relacionamento') if k in r});r.clear();r.update(outro)
     return registro
 
 
@@ -132,10 +133,16 @@ def ler_planilha(caminho):
     else:raise ValueError('Selecione uma planilha .xlsx ou .csv.')
     if not linhas:raise ValueError('Planilha vazia.')
     pc,dc=_colunas(linhas[0]);registros=[]
+    nomes=[core.normalizar_cabecalho(str(v or '')) for v in linhas[0]]
+    candidatos=[i for i,n in enumerate(nomes) if n in {core.normalizar_cabecalho(x) for x in ('Nome','Nome do executado','Executado','Nome do réu/executado')}]
+    if len(candidatos)>1:raise ValueError('Use apenas uma coluna Nome do executado.')
+    nc=candidatos[0] if candidatos else None
     for numero,linha in enumerate(linhas[1:],2):
         if not any(v is not None and str(v).strip() for v in linha):continue
         processo=linha[pc] if pc<len(linha) else None;doc=linha[dc] if dc<len(linha) else None
-        registros.append(preparar_registro(processo,doc,numero))
+        r=preparar_registro(processo,doc,numero)
+        r['nome_esperado']=texto_celula(linha[nc]) if nc is not None and nc<len(linha) else ''
+        registros.append(r)
     if not registros:raise ValueError('Nenhum processo encontrado na planilha.')
     return registros
 
@@ -171,6 +178,14 @@ def exportar_excel(caminho,registros):
         for c in folha[1]:c.font=Font(bold=True,color='FFFFFF');c.fill=PatternFill('solid',fgColor='0B3B70')
     for c,w in [('A',31),('B',25),('C',30)]:ws.column_dimensions[c].width=w
     for c,w in [('A',17),('B',31),('C',25),('D',30),('E',20),('F',90),('G',23)]:detalhe.column_dimensions[c].width=w
+    if any(r.get('consulta_nome') for r in registros):
+        for folha in (ws,detalhe):
+            inicio=folha.max_column+1
+            for j,titulo in enumerate(('Nome da planilha','Nome no Sisbajud','Conferência do nome'),inicio):
+                _texto(folha,1,j,titulo);folha.column_dimensions[folha.cell(1,j).column_letter].width=38
+            for n,r in enumerate(registros,2):
+                for j,campo in enumerate(('nome_esperado','nome_encontrado','resultado_nome'),inicio):_texto(folha,n,j,r.get(campo,''))
+            folha.auto_filter.ref=folha.dimensions
     tmp=caminho.with_name(caminho.stem+'.tmp.xlsx')
     try:
         wb.save(tmp);wb.close();os.replace(tmp,caminho)

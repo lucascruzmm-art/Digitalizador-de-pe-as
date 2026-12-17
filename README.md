@@ -1,3 +1,11 @@
+# Consultas — versão 1.4.2 para teste
+
+A função **Consultas** reúne **Relacionamento** e **Conferir nome**. Relacionamento continua marcado como padrão. Marque somente Conferir nome para consultar documentos sem gerar minuta, protocolo ou certidão. Com ambas marcadas, a mesma consulta confere o nome e verifica os relacionamentos; divergência não bloqueia relacionamento.
+
+Para Relacionamento, use Processo e Documento. Para Conferir nome, acrescente **Nome do executado** (também aceita Nome ou Executado). A consulta de nome usa CPF/CNPJ completo. Ignora diferenças de maiúsculas, acentos, espaços e pontuação. Outras diferenças geram NOME DIVERGENTE; correspondência gera NOME VALIDADO. O relatório XLSX preserva nome esperado, nome encontrado e resultado da conferência. Leitura inconclusiva não é divergência; registra conferência não realizada e tenta seguir a lista. Pausa e retomada preservam os resultados e a pasta. Mudança de nome esperado ou modo de consulta impede reutilizar execução incompatível.
+
+O instalador de teste está nos artefatos do workflow na branch consultas-piloto. Não publicado como Release estável; ainda requer validação no cartório.
+
 # Piloto do instalador — versão 1.4.1
 
 Esta branch prepara o instalador Windows com Python e bibliotecas incluídos e aviso de novas versões estáveis. O pacote piloto fica nos artefatos do workflow **Instalador piloto Windows**. Ainda depende de validação no computador do cartório antes da distribuição geral. Consulte [instruções do instalador](instalador/CONSTRUCAO.md).

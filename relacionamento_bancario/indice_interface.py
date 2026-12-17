@@ -1,7 +1,7 @@
 """Índices e contadores para atualizar apenas as linhas recebidas."""
 from collections import Counter, defaultdict
 
-SUCESSOS = {'COM RELACIONAMENTO', 'SEM RELACIONAMENTO'}
+SUCESSOS = {'COM RELACIONAMENTO', 'SEM RELACIONAMENTO', 'NOME VALIDADO', 'NOME DIVERGENTE'}
 
 
 class IndiceLinhas:

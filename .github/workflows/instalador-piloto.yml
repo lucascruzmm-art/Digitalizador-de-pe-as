@@ -1,7 +1,7 @@
 name: Instalador piloto Windows
 on:
   push:
-    branches: [instalador-piloto]
+    branches: [instalador-piloto, consultas-piloto]
   workflow_dispatch:
 permissions:
   contents: read

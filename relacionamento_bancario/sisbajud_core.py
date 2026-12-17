@@ -271,11 +271,11 @@ def _esperar_nova_tentativa(page,segundos,cancelar,log=print):
     if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
 
 
-def consultar(page, documento, log=print, cancelar=lambda: False, url_minutas=None):
+def consultar(page, documento, log=print, cancelar=lambda: False, url_minutas=None, documento_completo=False):
     """Até 20 tentativas por processo; erros cadastrais não são repetidos."""
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
     from urllib.parse import urlsplit
-    documento=documento_consulta(documento)
+    documento=re.sub(r'\D','',documento) if documento_completo else documento_consulta(documento)
     retorno=url_minutas or URL+'minuta'
     tentativa=0;avisos_nativos=[];reconstruir=False
     def dialogo(d):
@@ -297,7 +297,7 @@ def consultar(page, documento, log=print, cancelar=lambda: False, url_minutas=No
                         if cancelar():raise RuntimeError('Execução interrompida pelo operador.') from falha
                         raise ConsultaSemResposta('Pesquisa ainda indisponível: '+str(falha)) from falha
                     avisos_nativos.clear()
-                return _consultar_uma_vez(page,documento,log,cancelar,avisos_nativos)
+                return _consultar_uma_vez(page,documento,log,cancelar,avisos_nativos,documento_completo=True) if documento_completo else _consultar_uma_vez(page,documento,log,cancelar,avisos_nativos)
             except (ErroCadastroRFB,DocumentoInvalido) as exc:
                 if cancelar():raise RuntimeError('Execução interrompida pelo operador.') from exc
                 log(f'Consulta não repetida: {exc}. Registrar ocorrência e seguir ao próximo processo.')
@@ -375,8 +375,8 @@ def abrir_certidao_cancelavel(page, opc, cancelar):
     finally:page.context.remove_listener('page',aberta)
 
 
-def _consultar_uma_vez(page, documento, log=print, cancelar=lambda: False, avisos_nativos=None):
-    documento = documento_consulta(documento)
+def _consultar_uma_vez(page, documento, log=print, cancelar=lambda: False, avisos_nativos=None, documento_completo=False):
+    documento = re.sub(r'\D','',documento) if documento_completo else documento_consulta(documento)
     campo = page.get_by_placeholder('CPF/CNPJ do réu/executado', exact=True)
     aguardar_cancelavel(lambda t:campo.wait_for(state='visible',timeout=t),cancelar,15000)
     # Campos com mascara podem truncar CNPJ quando preenchidos de uma vez.
@@ -601,7 +601,7 @@ def ler_relatorio(path):
 
 def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                        cancelar=lambda: False, progresso=lambda dados: None, ao_salvar=lambda pasta, resultados: None,
-                       armazenamento=None, pasta_execucao=None):
+                       armazenamento=None, pasta_execucao=None, conferir_nome=None, somente_nome=False):
     """Executa lote sequencial. Retorna caminhos, contadores e motivo de parada.
     historicos: relatórios RESULTADO_GERAL.xlsx deste core ou relatorio_execucao.csv
     da v5.0.27, provenientes do mesmo lote e conferidos pelo operador.
@@ -624,7 +624,7 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
         ao_salvar(pasta, {c:list(r) for c,r in resultados.items()})
     def contadores():
         a=status_contagens['SEM RELACIONAMENTO']; b=status_contagens['COM RELACIONAMENTO']
-        return dict(total=len(resultados), pesquisados=a+b, sem_relacionamento=a, com_relacionamento=b)
+        return dict(total=len(resultados), pesquisados=a+b+status_contagens['NOME VALIDADO']+status_contagens['NOME DIVERGENTE'], sem_relacionamento=a, com_relacionamento=b)
     def registrar_resultado(c, status, qtd='', detalhe=''):
         anterior=resultados[c]
         status_contagens[resultados[c][0]] -= 1
@@ -649,15 +649,15 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                 if cancelar():motivo='INTERROMPIDO';break
                 r={k.lower():v for k,v in linha.items()}; c=formatar_cnj(r['processo'])
                 status={'CERTIDAO_SALVA':'SEM RELACIONAMENTO','COM_RELACIONAMENTOS':'COM RELACIONAMENTO'}.get(r['status'],r['status'])
-                if c not in todos or status not in ('SEM RELACIONAMENTO','COM RELACIONAMENTO'): continue
+                if c not in todos or status not in ('SEM RELACIONAMENTO','COM RELACIONAMENTO','NOME VALIDADO','NOME DIVERGENTE'): continue
                 if r.get('documento') and re.sub(r'\D','',r['documento']) != todos[c]:
                     raise ValueError('Documento do histórico difere da planilha: '+c)
                 q=int(r['relacionamentos'])
-                if q<0 or (q==0)!=(status=='SEM RELACIONAMENTO'): raise ValueError('Histórico inconsistente: '+c)
+                if q<0 or (status in ('SEM RELACIONAMENTO','COM RELACIONAMENTO') and (q==0)!=(status=='SEM RELACIONAMENTO')): raise ValueError('Histórico inconsistente: '+c)
                 anterior=resultados[c]
                 if anterior[0]!='PENDENTE' and (anterior[0]!=status or anterior[1]!=q): raise ValueError('Históricos conflitantes: '+c)
                 detalhe=''
-                if q==0:
+                if q==0 and status=='SEM RELACIONAMENTO':
                     pdf=Path(r['detalhe']); validar_certidao(pdf,todos[c])
                     if not nome_historico_certidao_compativel(pdf,c): raise ValueError('Nome histórico incompatível: '+c)
                     final=caminho_certidao(pasta,c)
@@ -679,9 +679,15 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                     linhas=page.locator('table, mat-table, [role="table"]').first.locator('tr.mat-row, mat-row')
                     if linhas.count() or campo.input_value().strip(): raise RecuperacaoInsegura('Minuta não está vazia.')
                     log('Consultando '+c)
-                    qtd,linha=consultar(page,doc,lambda texto:log(c+' | '+texto),cancelar,url_minutas)
+                    qtd,linha=consultar(page,doc,lambda texto:log(c+' | '+texto),cancelar,url_minutas,**({'documento_completo':True} if conferir_nome else {}))
                     if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
-                    if qtd==0:
+                    if conferir_nome:conferir_nome(c,doc)
+                    if somente_nome:
+                        status=armazenamento.indice[c][0]['resultado_nome']
+                        excluir(page,linha,cancelar)
+                        if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
+                        registrar_resultado(c,status,qtd)
+                    elif qtd==0:
                         menu=linha.locator('td.mat-column-acoes button')
                         if menu.count()!=1: raise RuntimeError('Menu Ações ambíguo.')
                         menu.click(timeout=1000)
