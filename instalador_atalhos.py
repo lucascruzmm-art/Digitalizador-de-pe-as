@@ -29,7 +29,9 @@ def atualizar(base,pastas=None):
                     legado='robo' in nome and 'sisbajud' in nome and ('iniciar_instalado.py' in args.lower() or 'robosisbajud' in args.lower() or 'robosisbajud' in Path(alvo).stem.lower())
                     proprio=os.path.normcase(alvo) in alvos and (Path(alvo).name.lower()=='robosisbajud.exe' or 'iniciar_instalado.py' in args.lower())
                     if not (proprio or legado):continue
-                    link.IconLocation=str(icone)+',0';link.Save()
+                    fixado='taskbar' in {parte.lower() for parte in p.parts}
+                    recurso=base/'recursos'/'robo_sisbajud_barras.ico' if fixado else icone
+                    link.IconLocation=str(recurso)+',0';link.Save()
                     conferido=wsh.CreateShortcut(str(p))
                     if conferido.TargetPath!=alvo or conferido.Arguments!=args:raise RuntimeError('Destino alterado inesperadamente.')
                     alterados.append(str(p))

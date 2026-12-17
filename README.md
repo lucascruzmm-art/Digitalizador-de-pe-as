@@ -1356,3 +1356,6 @@ Regressão simulada: decisão com duas páginas, recuos de 4 a 52 pixels, expans
 Nos autos previamente confirmados, valida a página pelo HWND, processo e raiz da janela ativa, e confirma que o ponto da tela pertence a essa página. Não exige que um controle filho/decorativo seja a própria janela em primeiro plano. Legendas desabilitadas não invalidam a página; árvore, botões e campos desabilitados continuam bloqueados. Outra janela sobre o ponto, outro programa, página desabilitada e SAJ travado bloqueiam ações. A disponibilidade inicial da lista pode aguardar até 3 segundos, sem alterar o limite de 2 segundos para procurar Pendências e Prazos.
 
 Regressão simulada com a rotina real da decisão: só Decisão e páginas no grupo → Cadastro dispensado → seleção azul confirmada → cadeado → Remover sigilo → menu encerrado. Sete testes passaram. Imagens e calibrações preservadas; validação no SAJ pendente.
+
+
+Versão 1.4.7: carinha nas barras de título e de tarefas; ícone completo com balança preservado no desktop.

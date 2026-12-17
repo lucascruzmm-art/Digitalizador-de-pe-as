@@ -11,4 +11,10 @@ class Icone(unittest.TestCase):
   with Image.open(p) as im:
    self.assertEqual(im.ico.sizes(),{(n,n) for n in (16,24,32,48,64,128,256)})
    for size in im.ico.sizes():self.assertEqual(im.ico.getimage(size).convert('RGBA').getchannel('A').getextrema(),(0,255))
+ def test_barras_separadas_do_desktop(self):
+  b=Path(__file__).resolve().parents[1]/'recursos'
+  self.assertNotEqual((b/'robo_sisbajud.ico').read_bytes(),(b/'robo_sisbajud_barras.ico').read_bytes())
+  with Image.open(b/'robo_sisbajud_barras.ico') as im:
+   self.assertEqual(im.ico.sizes(),{(n,n) for n in (16,24,32,48,64,128,256)})
+   for size in im.ico.sizes():self.assertEqual(im.ico.getimage(size).convert('RGBA').getchannel('A').getextrema(),(0,255))
 if __name__=='__main__':unittest.main()

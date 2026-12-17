@@ -7,7 +7,7 @@ def preparar_windows():
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
 def aplicar(root):
-    p=Path(__file__).resolve().parent/'recursos'/'robo_sisbajud.ico'
+    p=Path(__file__).resolve().parent/'recursos'/'robo_sisbajud_barras.ico'
     if sys.platform=='win32':
         root.iconbitmap(str(p));root.iconbitmap(default=str(p))
     else:

@@ -4,7 +4,7 @@ import os,subprocess,tempfile
 b=Path(__file__).resolve().parents[1]
 exe=next((b/'dist'/'instalador').glob('*.exe'))
 with tempfile.TemporaryDirectory(prefix='robo-instalacao-') as t:
- t=Path(t);dest=t/'Programa';local=t/'Perfil';env=dict(os.environ,LOCALAPPDATA=str(local))
+ t=Path(t);dest=t/'Programa';local=t/'Perfil';env=dict(os.environ,LOCALAPPDATA=str(local),ROBO_TESTE_PRONTO=str(t/'pronto.txt'))
  dados=local/'RoboSisbajud'/'Dados'/'Aplicativo';dados.mkdir(parents=True)
  sentinelas={'calibracao_usuario.json':b'{"preservar":true}','historico_usuario.csv':b'nao apagar','imagens_saj/teste_usuario.png':b'calibracao personalizada'}
  for nome,conteudo in sentinelas.items():
@@ -26,7 +26,8 @@ with tempfile.TemporaryDirectory(prefix='robo-instalacao-') as t:
  while processo.poll() is None and time.monotonic()<limite:
   janelas=[]
   win32gui.EnumWindows(lambda h,_:janelas.append(h) if win32gui.IsWindowVisible(h) and win32gui.GetWindowText(h).startswith('Robô Sisbajud TJSP') else None,None)
-  if janelas and not capturado:
+  if janelas and not capturado and (t/'pronto.txt').exists():
+   time.sleep(.25)
    saida=b/'dist/validacao';saida.mkdir(parents=True,exist_ok=True)
    ImageGrab.grab(bbox=win32gui.GetWindowRect(janelas[0])).save(saida/'icone_aplicativo_instalado.png');capturado=True
   time.sleep(.05)
