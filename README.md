@@ -1362,3 +1362,6 @@ Versão 1.4.7: carinha nas barras de título e de tarefas; ícone completo com b
 
 
 Versão 1.4.8: recuperação do Minutar por linha, seleção normalizada de magistrado, Vara/Juízo mais rápida e diagnóstico detalhado no XLSX.
+
+
+Versão 1.4.9: seleção do juiz restrita à lista do campo, com suporte a formatos antigos de autocomplete e diagnóstico limitado por tempo.

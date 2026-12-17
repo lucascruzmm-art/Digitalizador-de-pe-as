@@ -105,40 +105,45 @@ class Preenchimento:
             etapa = 'opções'
             fr = page.frames[frame_index]
             from .magistrados import escolher,normalizar
-            selector='[role="option"],[role="menuitem"],li,mat-option,ng-option,nb-option,.ng-option,.p-autocomplete-item,.p-dropdown-item,.ui-autocomplete-list-item,.ui-autocomplete-item,.mat-option,.mat-mdc-option,.select2-results__option'
-            options=fr.locator(selector)
+            from .opcoes_juiz import listar,textos
             option=None;selecionado=''
             for consulta in dict.fromkeys((name,normalizar(name).split()[0])):
-                if judge.input_value()!=consulta:judge.fill(consulta,timeout=5000)
+                if judge.input_value()!=consulta:judge.fill(consulta,timeout=1500)
+                self.log('Juiz: procurando correspondência na lista aberta.')
                 for _ in range(20):
                     self.verificar()
                     if not official(page.url) or not official(fr.url):raise ValueError('Página oficial não confirmada.')
-                    visible=[o for o in options.all() if o.is_visible() and o.is_enabled() and not o.locator(selector).count()]
-                    nomes=[o.inner_text().strip() for o in visible]
+                    nomes=textos(fr,judge)
                     indice=escolher(name,nomes)
                     if indice is not None:
-                        option=visible[indice].element_handle(timeout=3000);selecionado=nomes[indice];break
+                        nomes,itens=listar(fr,judge)
+                        indice=escolher(name,nomes)
+                        for i,item in enumerate(itens):
+                            if i!=indice:item.dispose()
+                    if indice is not None:
+                        option=itens[indice];selecionado=nomes[indice];break
                     page.wait_for_timeout(100)
                 if option is not None:break
-            if option is None:raise ValueError('Juiz sem correspondência única e confiável: '+name)
-            evidence = option.evaluate('\n            e => {\n                const target=e.closest(\'[role="option"],[role="menuitem"],li,mat-option,ng-option,nb-option,ui-select-choice, .ng-option,.p-autocomplete-item,.p-dropdown-item,.ui-autocomplete-list-item,.ui-autocomplete-item,.mat-option,.mat-mdc-option,.select2-results__option\');\n                if (!target || target.closest(\'[aria-disabled="true"],[disabled]\')) return false;\n                if(target.matches(\'li\') && !target.closest(\'[role="listbox"],[role="menu"],[role="list"],.ui-autocomplete-panel,.p-autocomplete-panel,.dropdown-menu,.ng-dropdown-panel,.autocomplete,.mat-autocomplete-panel,.mat-mdc-autocomplete-panel\')) return false;\n                return true;\n            }\n            ')
+            if option is None:raise ValueError('Juiz sem correspondência única e confiável na lista aberta: '+name+'; opções lidas: '+' | '.join(nomes[:6]))
+            evidence=option is not None and option.evaluate('(e)=>e.isConnected && !e.closest("[disabled],[aria-disabled=true]")')
             self.log('Juiz: estrutura de opção selecionável confirmada = ' + ('sim' if evidence else 'não') + '.')
             if not evidence:
                 raise ValueError('Texto encontrado, mas estrutura de opção não confirmada. Não houve clique.')
             etapa = 'seleção'
-            option.click(timeout=5000, trial=True)
-            if not official(page.url) or not official(fr.url) or (not option.evaluate("(e, name) => e.isConnected && (e.textContent || '').replace(/\\s+/g,' ').trim() === name.replace(/\\s+/g,' ').trim()", selecionado)):
+            option.click(timeout=1500, trial=True)
+            if not official(page.url) or not official(fr.url) or (not option.evaluate("(e, name) => e.isConnected && (e.innerText || e.textContent || '').replace(/\\s+/g,' ').trim() === name.replace(/\\s+/g,' ').trim()", selecionado)):
                 raise ValueError('Opção alterada antes do clique.')
             if not judge.evaluate('(e) => e.isConnected') or judge.input_value() != consulta:
                 raise ValueError('Pesquisa do magistrado alterada antes da seleção.')
-            option.click(timeout=5000)
+            option.click(timeout=1500)
             self.log('Juiz: selecionado '+selecionado+'; planilha: '+name)
             etapa = 'conferência'
             for _ in range(30):
                 self.verificar()
                 if not official(page.url):raise ValueError('Página alterada após seleção.')
                 retained=judge.evaluate('(e)=>e.isConnected') and normalizar(judge.input_value())==normalizar(selecionado)
-                remaining=any(o.is_visible() and normalizar(o.inner_text())==normalizar(selecionado) for o in options.all())
+                nomes=textos(fr,judge)
+                remaining=any(normalizar(n)==normalizar(selecionado) for n in nomes)
                 if retained and not remaining:break
                 page.wait_for_timeout(100)
             else:raise ValueError('Seleção do magistrado não confirmada pelo DOM.')

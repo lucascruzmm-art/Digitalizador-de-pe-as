@@ -51,4 +51,18 @@ class Dom(unittest.TestCase):
     self.assertTrue(rec.confirmar_envio(self.page,r,'SALVAMENTO_ENVIADO'))
     self.page.locator('p').evaluate("e=>e.textContent='1500002-00.2026.8.26.0090'")
     self.assertFalse(rec.confirmar_envio(self.page,r,'SALVAMENTO_ENVIADO'))
+ def test_lista_com_cinco_juizes_e_menu_lateral_fora_do_campo(self):
+  nomes=['MARIANA FALAVIGNA BRANDAO','LUCAS GIACOMINI PRIULE','FERNANDA CHUEIRI WEINGRILL','TAIANA JOSVIAK D AVILA','MARCO ANTONIO CHAZAINE PEREIRA']
+  itens=''.join('<li><span>'+n+'</span></li>' for n in nomes)
+  self.abrir('<nav style="position:absolute;left:800px;top:20px"><ul><li>MARIANA FALAVIGNA BRANDAO</li></ul></nav><label>Juiz solicitante<input type=text></label><button>Salvar</button><div class="md-autocomplete-suggestions-container" hidden><ul class="md-autocomplete-suggestions">'+itens+'</ul></div><script>let i=document.querySelector("input"),p=document.querySelector(".md-autocomplete-suggestions-container");i.oninput=()=>p.hidden=false;p.onclick=e=>{i.value=e.target.closest("li").textContent;p.hidden=true};</script>')
+  v=row()['values'];v[0]=nomes[0];m=Preenchimento(self.page,v,lambda x:None,lambda:False)
+  self.assertIs(m.test_juiz(),self.page,m.status.get());self.assertEqual(self.page.locator('input').input_value(),nomes[0])
+ def test_lista_div_sem_role(self):
+  self.abrir('<label>Juiz solicitante<input type=text></label><button>Salvar</button><div class="autocomplete" hidden><div><span>LUCAS GIACOMINI PRIULE</span></div></div><script>let i=document.querySelector("input"),p=document.querySelector(".autocomplete");i.oninput=()=>p.hidden=false;p.onclick=e=>{i.value=e.target.textContent;p.hidden=true};</script>')
+  v=row()['values'];v[0]='Lucas Giacomini Priule';m=Preenchimento(self.page,v,lambda x:None,lambda:False)
+  self.assertIs(m.test_juiz(),self.page,m.status.get())
+ def test_lista_aria_controls_prioritaria(self):
+  self.abrir('<label>Juiz solicitante<input type=text aria-controls="juizes"></label><button>Salvar</button><div role=listbox><div role=option>MARIANA FALAVIGNA BRANDAO</div></div><div role=listbox id=juizes hidden style="position:absolute;left:900px;top:300px"><div role=option>MARIANA FALAVIGNA BRANDAO</div></div><script>let i=document.querySelector("input"),p=document.querySelector("#juizes");i.oninput=()=>p.hidden=false;p.onclick=e=>{i.value=e.target.textContent;p.hidden=true};</script>')
+  v=row()['values'];v[0]='Mariana Falavigna Brandao';m=Preenchimento(self.page,v,lambda x:None,lambda:False)
+  self.assertIs(m.test_juiz(),self.page,m.status.get())
 if __name__=='__main__':unittest.main()
