@@ -456,7 +456,7 @@ def criar_aplicativo(base, api):
                 if iid not in self.rel_badges:
                     badge=tk.Canvas(tree,bd=0,highlightthickness=0,cursor='hand2')
                     badge.bind('<Button-1>',lambda e,i=iid:self.rel_selecionar_badge(e,i))
-                    badge.bind('<Double-1>',self.rel_detalhe)
+                    badge.bind('<Double-1>',lambda e,i=iid:__import__('tabelas_integradas').editar_badge(self,self.rel_tabela,i,'relacionamento'))
                     self.rel_badges[iid]=badge
                 badge=self.rel_badges[iid]
                 cor,fundo=('#215aa7','#e2edff') if status=='COM RELACIONAMENTO' else ('#237d42','#e0f3e5')

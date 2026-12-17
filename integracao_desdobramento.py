@@ -491,7 +491,7 @@ def criar_aplicativo(base, api):
                 if iid not in self.des_badges:
                     badge=tk.Canvas(tree,bd=0,highlightthickness=0,cursor='hand2')
                     badge.bind('<Button-1>',lambda e,i=iid:self.des_selecionar_badge(e,i))
-                    badge.bind('<Double-1>',self.des_detalhe)
+                    badge.bind('<Double-1>',lambda e,i=iid:__import__('tabelas_integradas').editar_badge(self,self.des_tabela,i,'observacao'))
                     self.des_badges[iid]=badge
                 badge=self.des_badges[iid]
                 from desdobramento_sem_transferencia.apresentacao import cor_classificacao

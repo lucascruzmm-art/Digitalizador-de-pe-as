@@ -33,6 +33,8 @@ try:
  row=preparar_registro('1500001-00.2026.8.26.0090','52998224725',2);row.update(nome_esperado='EXECUTADO',consulta_nome=True,consulta_relacionamento=True)
  a.rel_dados=[row];a.rel_renderizar();r.update()
  for coluna,valor in [('nome_esperado','NOVO NOME'),('nome_encontrado','NOME ENCONTRADO'),('relacionamento','SEM RELACIONAMENTO'),('nome','NOME VALIDADO'),('resultado','Observação manual')]:a.rel_salvar_edicao('2',coluna,valor)
+ from tabelas_integradas import editar_badge
+ editar_badge(a,a.rel_tabela,'2','relacionamento');r.update();assert a.rel_editor.entrada is not None;a.rel_editor.cancelar()
  assert row['resultado_nome']=='NOME VALIDADO' and row['detalhe']=='Observação manual'
  a.sisbajud_vars['relacionamento'].set(False);a.atualizar_opcoes();a.sisbajud_vars['desdobrar'].set(True);a.atualizar_opcoes();r.update()
  a.des_dados=[dict(linha=2,processo='1500001-00.2026.8.26.0090',observacao='',resultado='Pronto para consultar',estado='PENDENTE',ordens=[],pdf='',data_hora='')];a.des_renderizar();r.update()

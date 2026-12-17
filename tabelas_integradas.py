@@ -75,3 +75,12 @@ def instalar(app):
         SelecaoTabela(app,app.rel_tabela,editor=app.rel_editor),
         SelecaoTabela(app,app.des_tabela,editor=des_editor),
         SelecaoTabela(app,app.min_tabela,editor=app.min_editor)]
+
+def editar_badge(app,tree,iid,coluna):
+    if app.executando:return 'break'
+    tree.focus(iid)
+    for controle in getattr(app,'_selecoes_integradas',[]):
+        if controle.tree is tree and controle.editor:
+            controle.editor.coluna='#'+str(tuple(tree['columns']).index(coluna)+1)
+            controle.editor.abrir();break
+    return 'break'
