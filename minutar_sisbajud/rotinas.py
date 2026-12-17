@@ -23,8 +23,9 @@ def check_pdf(data, values, receipt=False):
         if ('recibo de protocolamento de bloqueio de valores' if receipt else 'certidao de impossibilidade de protocolo') not in norm(text):
             return False
         doc = digits(values[4])
-        pat = '(?<![0-9])' + '[.\\-/\\s]*'.join(map(re.escape, doc)) + '(?![0-9])'
-        return len(doc) in (11, 14) and re.search(pat, text) is not None and (not receipt or re.search('(?<![0-9])' + '[.\\-/\\s]*'.join(map(re.escape, digits(values[1]))) + '(?![0-9])', text) is not None)
+        from relacionamento_bancario.sisbajud_core import certidao_corresponde
+        confere=certidao_corresponde(('impossibilidade de protocolo ' if receipt else '')+text,doc)
+        return len(doc) in (11,14) and confere and (not receipt or re.search('(?<![0-9])' + '[.\\-/\\s]*'.join(map(re.escape, digits(values[1]))) + '(?![0-9])', text) is not None)
     except Interrompido:
         raise
     except Exception:
@@ -58,7 +59,7 @@ def official_guard(page, official):
 def confirm_classification(page, values, expected, official):
     verificar()
     official_guard(page, official)
-    result, reason = classify(read_tables(page), values[4], values[3])
+    result, reason = classify(read_tables(page), values[4], values[3],raiz_cnpj=True)
     if result is None or result != expected:
         raise ValueError('Classificação alterada antes da ação.')
     return result
@@ -173,6 +174,13 @@ def return_to_list(page, official, log, outcome=None):
 def execute(page, values, result, official, log, report, password=None):
     verificar()
     confirm_classification(page, values, result, official)
+    from .situacao import situacao
+    impedimento,aviso=situacao(result.get('observado',''))
+    if aviso:contexto().registro['avisos']=aviso
+    if impedimento:
+        report.registrar(values[1],'falecido' if 'FALECIDO' in impedimento else 'massa_falida')
+        log(impedimento+'; nenhuma minuta ou protocolo enviado.')
+        return impedimento
     outcome = result['outcome']
     if outcome == 'NOME DIVERGENTE':
         report.registrar(values[1], 'nome_divergente')

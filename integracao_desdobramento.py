@@ -509,13 +509,9 @@ def criar_aplicativo(base, api):
         def des_selecionar_badge(self,event,iid):
             if self.executando:return 'break'
             tree=self.des_tabela;ids=list(tree.get_children())
-            if event.state&4:
-                if iid in tree.selection():tree.selection_remove(iid)
-                else:tree.selection_add(iid)
-            elif event.state&1 and tree.focus() in ids:
-                a,b=sorted((ids.index(tree.focus()),ids.index(iid)));tree.selection_set(ids[a:b+1])
-            else:tree.selection_set(iid)
-            tree.focus(iid);self.des_atualizar_visual()
+            from tabelas_integradas import selecionar
+            selecionar(tree,iid,event.state)
+            self.des_atualizar_visual()
             return 'break'
 
         def des_clique(self,event):

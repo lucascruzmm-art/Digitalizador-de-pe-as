@@ -9,8 +9,8 @@ from collections import defaultdict
 URL = 'https://sisbajud.cnj.jus.br/'
 INTERVALO_TENTATIVAS_SEGUNDOS = 3
 LIMITE_TENTATIVAS = 20
-COL_PROCESSO = ('processo', 'numero_processo', 'numero do processo', 'número do processo')
-COL_DOC = ('cpf_cnpj', 'cpf/cnpj', 'cpf', 'cnpj', 'documento', 'cpf/cnpj do executado', 'documento do executado', 'documento_executado')
+COL_PROCESSO = ('num_proc', 'processo', 'numero_processo', 'numero do processo', 'número do processo')
+COL_DOC = ('doc_exec', 'cpf_cnpj', 'cpf/cnpj', 'cpf', 'cnpj', 'documento', 'cpf/cnpj do executado', 'documento do executado', 'documento_executado')
 def normalizar_cabecalho(s):
     import unicodedata
     return ''.join(c for c in unicodedata.normalize('NFKD', s.strip().lower()) if not unicodedata.combining(c)).replace(' ', '_')
@@ -638,6 +638,21 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                 status_contagens[status]-=1;status_contagens[anterior[0]]+=1
                 raise
         progresso(contadores())
+    def nome_apos_relacionamento(c,doc,url_minutas):
+        try:
+            if cancelar():raise RuntimeError('Consulta pausada pelo operador.')
+            _,linha_nome=consultar(page,doc,lambda t:log(c+' | Nome | '+t),cancelar,url_minutas,documento_completo=True)
+            conferir_nome(c,doc)
+            excluir(page,linha_nome,cancelar)
+            if cancelar():raise RuntimeError('Consulta pausada pelo operador.')
+        except Exception as exc:
+            if cancelar():raise
+            for r in armazenamento.indice.get(c,[]):
+                r.update(resultado_nome='CONFERÊNCIA NÃO REALIZADA',erro_nome=str(exc))
+            log(c+' | Nome: conferência não realizada | '+str(exc))
+            # Mesmas regras de recuperação da consulta de relacionamento.
+            _reiniciar_pesquisa(page,url_minutas,log,cancelar)
+        armazenamento.registrar(c,resultados[c])
     def pausado():return getattr(getattr(cancelar,'__self__',None),'motivo','')=='PAUSA'
     motivo='CONCLUIDO'
     if armazenamento is None:salvar()
@@ -665,7 +680,7 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                     if not final.exists(): shutil.copyfile(pdf,final)
                     detalhe=str(final.resolve())
                 registrar_resultado(c,status,q,detalhe)
-        pendentes=[(c,d) for c,d in todos.items() if resultados[c][0]=='PENDENTE']
+        pendentes=[(c,d) for c,d in todos.items() if resultados[c][0]=='PENDENTE' or conferir_nome and not somente_nome and any(r.get('resultado_nome') not in ('NOME VALIDADO','NOME DIVERGENTE') for r in armazenamento.indice.get(c,[]))]
         if pendentes and not cancelar():
             url_minutas=_abrir_nova_minuta(page,log,timeout=180000,cancelar=cancelar)
             aguardar_cancelavel(lambda t:page.wait_for_url('**/minuta/cadastrar**',timeout=t),cancelar,15000)
@@ -675,13 +690,15 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                 if cancelar(): motivo='PAUSADO' if pausado() else 'INTERROMPIDO'; break
                 qtd=''; aba=None; tmp=None
                 try:
+                    if conferir_nome and not somente_nome and resultados[c][0] in ('COM RELACIONAMENTO','SEM RELACIONAMENTO'):
+                        nome_apos_relacionamento(c,doc,url_minutas);continue
                     campo=page.get_by_placeholder('CPF/CNPJ do réu/executado',exact=True)
                     linhas=page.locator('table, mat-table, [role="table"]').first.locator('tr.mat-row, mat-row')
                     if linhas.count() or campo.input_value().strip(): raise RecuperacaoInsegura('Minuta não está vazia.')
                     log('Consultando '+c)
-                    qtd,linha=consultar(page,doc,lambda texto:log(c+' | '+texto),cancelar,url_minutas,**({'documento_completo':True} if conferir_nome else {}))
+                    qtd,linha=consultar(page,doc,lambda texto:log(c+' | '+texto),cancelar,url_minutas,**({'documento_completo':True} if somente_nome else {}))
                     if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
-                    if conferir_nome:conferir_nome(c,doc)
+                    if somente_nome and conferir_nome:conferir_nome(c,doc)
                     if somente_nome:
                         status=armazenamento.indice[c][0]['resultado_nome']
                         excluir(page,linha,cancelar)
@@ -707,12 +724,18 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                         excluir(page,linha,cancelar)
                         if cancelar():raise RuntimeError('Execução interrompida pelo operador.')
                         registrar_resultado(c,'COM RELACIONAMENTO',qtd)
+                    if conferir_nome and not somente_nome:
+                        nome_apos_relacionamento(c,doc,url_minutas)
                 except Exception as e:
                     if isinstance(e,FalhaRegistro):raise
                     if aba is not None:
                         try: aba.close()
                         except Exception: pass
                     if tmp is not None: tmp.unlink(missing_ok=True)
+                    if conferir_nome and not somente_nome and resultados[c][0] in ('COM RELACIONAMENTO','SEM RELACIONAMENTO'):
+                        armazenamento.registrar(c,resultados[c])
+                        motivo=('PAUSADO' if pausado() else 'INTERROMPIDO') if cancelar() else 'RECUPERAÇÃO DA CONSULTA DE NOME PENDENTE: '+str(e)
+                        break
                     status='ERRO_CADASTRO_RFB' if isinstance(e,ErroCadastroRFB) else 'ERRO NA CONSULTA'
                     if isinstance(e,DocumentoInexistente): status='CPF/CNPJ INEXISTENTE'
                     if isinstance(e,DocumentoInvalido): status='CPF/CNPJ INVÁLIDO'
@@ -722,7 +745,9 @@ def executar_consultas(page, origem, pasta_base, *, historicos=(), log=print,
                     registrar_resultado(c,status,qtd,'Consulta pausada; retomar este processo.' if status=='PAUSADO' else str(e)); log(('PAUSA — ' if status=='PAUSADO' else 'ERRO — ')+c+' | '+str(e))
                     if isinstance(e,(LimiteConsultas,RecuperacaoInsegura)) or cancelar():
                         motivo='INTERROMPIDO: '+str(e); break
-                    try: _reiniciar_pesquisa(page,url_minutas,log,cancelar)
+                    try:
+                        _reiniciar_pesquisa(page,url_minutas,log,cancelar)
+                        if conferir_nome and not somente_nome:nome_apos_relacionamento(c,doc,url_minutas)
                     except Exception as rec:
                         motivo='RECUPERACAO INSEGURA: '+str(rec); break
         if cancelar(): motivo='PAUSADO' if pausado() else 'INTERROMPIDO'

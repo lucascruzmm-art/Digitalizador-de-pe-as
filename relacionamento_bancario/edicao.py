@@ -10,7 +10,7 @@ class EditorTabela:
         tabela.bind('<Button-1>',self.lembrar,add='+')
     def lembrar(self,event):
         coluna=self.tabela.identify_column(event.x)
-        if coluna in ('#1','#2'):self.coluna=coluna
+        if coluna.startswith('#') and coluna!='#0':self.coluna=coluna
     def abrir(self,event=None):
         if not self.permitido():return 'break'
         if self.entrada is not None:self.salvar()
@@ -19,7 +19,7 @@ class EditorTabela:
         iid=tree.focus() if teclado else tree.identify_row(event.y)
         if not iid and tree.selection():iid=tree.selection()[0]
         col=self.coluna if teclado else tree.identify_column(event.x)
-        if not iid or col not in ('#1','#2'):
+        if not iid or col=='#0':
             if self.detalhar:self.detalhar(event)
             return 'break'
         tree.see(iid);tree.selection_set(iid);tree.focus(iid)
@@ -27,13 +27,19 @@ class EditorTabela:
         if not caixa:return 'break'
         self.coluna=col
         chave=tree['columns'][int(col[1:])-1];self.celula=(iid,chave)
-        self.entrada=ttk.Entry(tree);self.entrada.insert(0,tree.set(iid,chave));self.entrada.place(x=caixa[0],y=caixa[1],width=caixa[2],height=caixa[3]);self.entrada.focus_set();self.entrada.selection_range(0,'end')
+        self.entrada=ttk.Entry(tree);self.entrada.insert(0,tree.set(iid,chave));self.original=self.entrada.get();self.entrada.place(x=caixa[0],y=caixa[1],width=caixa[2],height=caixa[3]);self.entrada.focus_set();self.entrada.selection_range(0,'end')
+        self.entrada.bind('<FocusOut>',self.salvar)
         self.entrada.bind('<Return>',self.salvar);self.entrada.bind('<Tab>',self.salvar);self.entrada.bind('<Escape>',self.cancelar)
         return 'break'
     def salvar(self,event=None):
         if self.entrada is None:return 'break'
         if not self.permitido():return self.cancelar()
-        celula,valor=self.celula,self.entrada.get();self.cancelar();self.confirmar(*celula,valor)
+        celula,valor=self.celula,self.entrada.get();igual=valor==self.original;self.cancelar()
+        if igual:return 'break'
+        try:self.confirmar(*celula,valor)
+        except ValueError as exc:
+            from tkinter import messagebox
+            messagebox.showerror('Editar campo',str(exc),parent=self.tabela.winfo_toplevel())
         return 'break'
     def cancelar(self,event=None):
         if self.entrada is not None:

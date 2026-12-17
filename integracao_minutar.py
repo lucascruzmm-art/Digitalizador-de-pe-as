@@ -1,7 +1,8 @@
 """Minutar no integrado; formulário e worker próprios, controles comuns de execução."""
 import copy,json,queue,threading,time
 from pathlib import Path
-SUCESSOS={'MINUTADO','SEM RELACIONAMENTO','NOME DIVERGENTE'}
+from minutar_sisbajud.servico import SUCESSOS
+from minutar_sisbajud.situacao import resultado_exibicao
 def criar_aplicativo(base,api):
     tk,ttk=api['tk'],api['principal'].ttk;dialogs=api['principal'].filedialog;messages=api['principal'].messagebox
     class AplicativoComMinutar(base):
@@ -15,27 +16,29 @@ def criar_aplicativo(base,api):
             try:
                 cfg=json.loads((self.min_config_dir/'preferencias.json').read_text(encoding='utf-8'));self.min_destino=cfg.get('pasta','')
             except (OSError,ValueError):pass
-            self.min_metricas=api['MetricasExecucao']();tab=self.abas.nametowidget(self.abas.tabs()[0]);f=self.min_frame=ttk.Frame(tab,padding=6)
+            self.min_metricas=api['MetricasExecucao']();tab=self.abas.nametowidget(self.abas.tabs()[0]);f=self.min_frame=ttk.Frame(tab,padding=8,style='Sidebar.TFrame')
             f.columnconfigure(0,weight=1);f.rowconfigure(3,weight=1)
-            barra=ttk.Frame(f);barra.grid(row=0,column=0,sticky='ew')
-            self.min_abrir=ttk.Button(barra,text='Abrir navegador',command=lambda:self.min_navegador(True));self.min_abrir.pack(side='left')
-            self.min_verificar=ttk.Button(barra,text='Verificar conexão',command=self.min_navegador);self.min_verificar.pack(side='left',padx=5)
-            ttk.Button(barra,text='Modelo de planilha',command=self.min_modelo).pack(side='left');ttk.Label(barra,textvariable=self.min_conexao).pack(side='right')
-            self.min_combo=ttk.Combobox(f,textvariable=self.min_aba,state='readonly');self.min_combo.grid(row=1,column=0,sticky='ew',pady=5)
-            cred=ttk.Frame(f);cred.grid(row=2,column=0,sticky='ew',pady=(0,6))
-            ttk.Label(cred,text='Senha para protocolar:').pack(side='left');self.min_campo_senha=ttk.Entry(cred,textvariable=self.min_senha,show='•',width=18);self.min_campo_senha.pack(side='left',padx=5)
-            ttk.Label(cred,text='Opcional se preenchida no site. Somente em memória.',wraplength=180).pack(side='left')
+            barra=ttk.Frame(f,style='Sidebar.TFrame',padding=(6,6));barra.grid(row=0,column=0,sticky='ew')
+            self.min_abrir=ttk.Button(barra,text='Abrir navegador',image=self.icone('globe',tamanho=17),compound='left',command=lambda:self.min_navegador(True));self.min_abrir.pack(side='left')
+            self.min_verificar=ttk.Button(barra,text='Verificar conexão',image=self.icone('retry',tamanho=17),compound='left',command=self.min_navegador);self.min_verificar.pack(side='left',padx=5)
+            ttk.Button(barra,text='Modelo de planilha',image=self.icone('report',tamanho=17),compound='left',command=self.min_modelo).pack(side='left');ttk.Label(barra,textvariable=self.min_conexao).pack(side='right')
+            self.min_combo=ttk.Combobox(f,textvariable=self.min_aba,state='readonly',style='Relacionamento.TCombobox',font=('Segoe UI',9));self.min_combo.grid(row=1,column=0,sticky='ew',pady=5)
+            cred=ttk.Frame(f,style='Sidebar.TFrame',padding=(6,5));cred.grid(row=2,column=0,sticky='ew',pady=(0,6))
+            ttk.Label(cred,text='Senha para protocolar:',style='Relacionamento.White.TLabel').pack(side='left');self.min_campo_senha=ttk.Entry(cred,textvariable=self.min_senha,show='•',width=18);self.min_campo_senha.pack(side='left',padx=5)
+            ttk.Label(cred,text='Opcional se preenchida no site. Somente em memória.',style='Relacionamento.White.TLabel',wraplength=180).pack(side='left')
             body=ttk.Frame(f);body.grid(row=3,column=0,sticky='nsew');body.rowconfigure(0,weight=1);body.columnconfigure(0,weight=1)
             cols=('magistrado','processo','exequente','executado','documento','valor','resultado')
             self.min_tabela=ttk.Treeview(body,columns=cols,show='headings',selectmode='extended')
             for key,title,width in zip(cols,('Magistrado','Processo','Exequente','Executado','Documento','Valor da CDA','Resultado'),(170,205,170,170,150,110,300)):
                 self.min_tabela.heading(key,text=title);self.min_tabela.column(key,width=width,minwidth=80,stretch=True)
             self.min_tabela.grid(row=0,column=0,sticky='nsew');sy=ttk.Scrollbar(body,orient='vertical',command=self.min_tabela.yview);sy.grid(row=0,column=1,sticky='ns');sx=ttk.Scrollbar(body,orient='horizontal',command=self.min_tabela.xview);sx.grid(row=1,column=0,sticky='ew');self.min_tabela.configure(yscrollcommand=sy.set,xscrollcommand=sx.set)
+            self.min_tabela.tag_configure('normal',background='#ffffff',foreground='#193650')
+            self.min_tabela.tag_configure('alternada',background='#f6f9ff',foreground='#193650')
             self.min_tabela.tag_configure('erro',foreground='#bc2535');self.min_tabela.tag_configure('sucesso',foreground='#08734f')
             from relacionamento_bancario.edicao import EditorTabela
             self.min_editor=EditorTabela(self.min_tabela,self.min_editar,lambda:not self.executando and not self.min_operando)
             self.min_tabela.bind('<Control-a>',lambda e:(self.min_tabela.selection_set(self.min_tabela.get_children()),'break')[-1])
-            fim=ttk.Frame(f);fim.grid(row=4,column=0,sticky='ew',pady=5);ttk.Button(fim,text='Remover selecionados',command=self.excluir_selecionados).pack(side='left');ttk.Label(fim,textvariable=self.min_resumo).pack(side='left',padx=8);ttk.Button(fim,text='Abrir resultados',command=self.min_abrir_resultados).pack(side='right')
+            fim=ttk.Frame(f);fim.grid(row=4,column=0,sticky='ew',pady=5);ttk.Button(fim,text='Remover selecionados',image=self.icone('trash',tamanho=17),compound='left',command=self.excluir_selecionados).pack(side='left');ttk.Label(fim,textvariable=self.min_resumo).pack(side='left',padx=8);ttk.Button(fim,text='Abrir resultados',image=self.icone('folder',tamanho=17),compound='left',command=self.min_abrir_resultados).pack(side='right')
             self._min_pronto=True;self.root.after(100,self.min_poll)
         def min_backend(self):
             from minutar_sisbajud import servico
@@ -108,17 +111,21 @@ def criar_aplicativo(base,api):
         def min_editar(self,iid,coluna,valor):
             from minutar_sisbajud.planilha import validate
             keys=('magistrado','processo','exequente','executado','documento','valor')
-            if coluna not in keys:raise ValueError('Resultado é preenchido pelo robô.')
+            if coluna=='resultado':
+                r=next(r for r in self.min_dados if str(r['linha'])==str(iid));r['resultado']=valor;self.min_renderizar();return
+            if coluna not in keys:raise ValueError('Coluna desconhecida.')
             r=next(r for r in self.min_dados if str(r['linha'])==str(iid));r['values'][keys.index(coluna)]=valor;r.update(processo=self.min_backend().processo_chave(r['values'][1]),erro='; '.join(validate(r['values'])),resultado='PENDENTE',pdf='');self.min_renderizar()
         def min_renderizar(self,mudancas=None):
             if mudancas is None:self._min_pos={r['linha']:i for i,r in enumerate(self.min_dados)}
             ids=set(self.min_tabela.get_children()) if mudancas is None else None;novos=set()
             for r in (self.min_dados if mudancas is None else mudancas):
-                iid=str(r['linha']);novos.add(iid);opts=dict(values=(*r['values'],r['resultado']),tags=('sucesso' if r['resultado'] in SUCESSOS else 'erro' if r.get('erro') or r['resultado'].startswith('Pendente |') else 'normal',))
+                iid=str(r['linha']);novos.add(iid);opts=dict(values=(*r['values'],resultado_exibicao(r)),tags=('sucesso' if r['resultado'] in SUCESSOS else 'erro' if r.get('erro') or r['resultado'].startswith('Pendente |') else 'alternada' if int(r['linha'])%2 else 'normal',))
                 if (iid in ids if ids is not None else self.min_tabela.exists(iid)):self.min_tabela.item(iid,**opts)
                 else:self.min_tabela.insert('','end',iid=iid,**opts)
             if ids is not None:
                 for iid in ids-novos:self.min_tabela.delete(iid)
+            for controle in getattr(self,'_selecoes_integradas',[]):
+                if controle.tree is self.min_tabela:controle.desenhar()
             feitos=sum(r['resultado'] in SUCESSOS for r in self.min_dados);self.min_resumo.set(f'{len(self.min_dados)} processos | {feitos} concluídos')
             if self.min_plano:self.progresso['value']=100*len({r['processo'] for r in self.min_dados if r['processo'] in self.min_plano and (r['resultado'] in SUCESSOS or r['resultado'].startswith('Pendente |'))})/len(self.min_plano)
         def definir_executando(self,ativo):

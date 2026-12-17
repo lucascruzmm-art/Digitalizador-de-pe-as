@@ -8,7 +8,8 @@ from .planilha import read_sheet,validate,digits,HEADERS
 from .controle import Diario,Interrompido,executar_contexto,verificar,trava_execucao,marcar
 from .preenchimento import Preenchimento,official
 from . import rotinas
-SUCESSOS={'MINUTADO','SEM RELACIONAMENTO','NOME DIVERGENTE'}
+from .situacao import situacao,resultado_exibicao,BLOQUEADOS
+SUCESSOS={'MINUTADO','SEM RELACIONAMENTO','NOME DIVERGENTE'}|BLOQUEADOS
 def processo_chave(valor):
     d=digits(valor)
     return f'{d[:7]}-{d[7:9]}.{d[9:13]}.{d[13]}.{d[14:16]}.{d[16:]}' if len(d)==20 else str(valor or '')
@@ -20,7 +21,7 @@ def exportar(path,dados):
     import os
     p=Path(path).with_suffix('.xlsx');w=Workbook();s=w.active;s.title='Resultados';s.append([*HEADERS,'Resultado','PDF','Data e hora'])
     for r in dados:
-        for col,v in enumerate([*r['values'],r['resultado'],r.get('pdf',''),r.get('data_hora','')],1):
+        for col,v in enumerate([*r['values'],resultado_exibicao(r),r.get('pdf',''),r.get('data_hora','')],1):
             c=s.cell(s.max_row+1 if col==1 else s.max_row,col,str(v if v is not None else ''));c.data_type='s';c.number_format='@'
     s.freeze_panes='A2';s.auto_filter.ref=s.dimensions
     for c in s[1]:
@@ -34,11 +35,30 @@ class RelatorioAdaptado:
     def __init__(self,c,atualizar):self.c=c;self.atualizar=atualizar
     def registrar(self,processo,outcome,data=None):
         if digits(processo)!=digits(self.c.registro['values'][1]):raise ValueError('Processo do relatório divergente.')
-        status={'nome_divergente':'NOME DIVERGENTE','certidao':'SEM RELACIONAMENTO','confirmacao_enviada':'MINUTADO'}[outcome]
+        status={'nome_divergente':'NOME DIVERGENTE','certidao':'SEM RELACIONAMENTO','confirmacao_enviada':'MINUTADO','falecido':'NÃO MINUTADO — FALECIDO','massa_falida':'NÃO MINUTADO — MASSA FALIDA'}[outcome]
         r=self.c.registro;r.update(resultado=status,data_hora=datetime.now().isoformat(timespec='seconds'))
-        if outcome!='nome_divergente':r['pdf']=str(rotinas.destino(r['values'],'Sem relacionamento' if outcome=='certidao' else 'Com relacionamento').resolve())
-        self.c.diario.gravar(r,'CONCLUIDO',resultado=status,pdf=r.get('pdf',''))
+        if outcome in ('certidao','confirmacao_enviada'):r['pdf']=str(rotinas.destino(r['values'],'Sem relacionamento' if outcome=='certidao' else 'Com relacionamento').resolve())
+        self.c.diario.gravar(r,'CONCLUIDO',resultado=status,pdf=r.get('pdf',''),avisos=r.get('avisos',''))
         self.atualizar(r);return status
+
+def preencher_com_retentativas(page,r,diario,report,senha,log,cancelar):
+    from .avisos import ErroSisbajud
+    ultimo=None
+    for tentativa in range(1,4):
+        verificar()
+        motor=Preenchimento(page,r['values'],log,cancelar)
+        try:
+            if motor.test_all(True,report,senha):return
+            if getattr(motor,'erro_sisbajud',None) is None:raise ValueError(motor.status.get() or 'Preenchimento não confirmado.')
+            raise motor.erro_sisbajud
+        except ErroSisbajud as exc:
+            ultimo=exc
+            if diario.obter(r).get('estado') in ('SALVAMENTO_ENVIADO','MINUTA_SALVA','PROTOCOLO_ENVIADO','PROTOCOLO_CONFIRMADO','CONCLUIDO'):
+                raise ValueError('Comando enviado; não repetir automaticamente. '+str(exc)) from exc
+            log(f'Erro Sisbajud — tentativa {tentativa}/3: {exc}')
+            if not official(page.url):raise ValueError('A aba saiu do Sisbajud; confira o acesso.')
+            verificar();page.goto('https://sisbajud.cnj.jus.br/minuta',wait_until='domcontentloaded',timeout=15000);verificar()
+    raise ValueError('Erro Sisbajud após 3 tentativas: '+str(ultimo))
 
 def _executar_com_pagina(page,registros,pasta,*,processos=None,cancelar=lambda:False,evento=lambda *a:None,senha='',retomar=False):
     dados=copy.deepcopy(registros);pasta=Path(pasta).resolve();pasta.mkdir(parents=True,exist_ok=True);diario=Diario(pasta)
@@ -72,7 +92,8 @@ def _executar_com_pagina(page,registros,pasta,*,processos=None,cancelar=lambda:F
             vistos.add(k);anterior=diario.obter(r)
             if anterior.get('estado')=='CONCLUIDO':
                 status=anterior['resultado']
-                if status=='NOME DIVERGENTE':r.update(resultado=status,pdf='');salvar(r);continue
+                r['avisos']=anterior.get('avisos','')
+                if status=='NOME DIVERGENTE' or status in BLOQUEADOS:r.update(resultado=status,pdf='');salvar(r);continue
                 folder='Com relacionamento' if status=='MINUTADO' else 'Sem relacionamento'
                 d=digits(r['values'][1]);nome=f'{d[:7]}-{d[7:9]}.{d[9:13]}.{d[13]}.{d[14:16]}.{d[16:]}.pdf';arq=pasta/folder/nome
                 if arq.exists():
@@ -121,8 +142,11 @@ def _executar_com_pagina(page,registros,pasta,*,processos=None,cancelar=lambda:F
                 if not official(page.url):raise ValueError('A aba não está no Sisbajud.')
                 if urlsplit(page.url).path.rstrip('/')!='/minuta':page.goto('https://sisbajud.cnj.jus.br/minuta',wait_until='domcontentloaded',timeout=15000)
                 r['resultado']='EM EXECUÇÃO';evento('linha',copy.deepcopy(r))
-                motor=Preenchimento(page,r['values'],log,cancelar)
-                if not motor.test_all(True,report,senha):raise ValueError(motor.status.get() or 'Preenchimento não confirmado; confira o registro.')
+                impedimento,aviso=situacao(r['values'][3])
+                if impedimento:
+                    report.registrar(r['values'][1],'falecido' if 'FALECIDO' in impedimento else 'massa_falida');continue
+                r['avisos']=aviso
+                preencher_com_retentativas(page,r,diario,report,senha,log,cancelar)
         except Interrompido:
             if r['resultado'] not in SUCESSOS:r['resultado']='PAUSADO' if getattr(getattr(cancelar,'__self__',None),'motivo','')=='PAUSA' else 'INTERROMPIDO'
             motivo=r['resultado'] if r['resultado'] not in SUCESSOS else 'PAUSADO';salvar(r);break

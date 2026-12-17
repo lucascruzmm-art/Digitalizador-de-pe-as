@@ -1,3 +1,13 @@
+# Versão 1.4.3 — Consultas, Minutar e tabelas padronizadas
+
+[Baixar instalador Windows e conferir as alterações](https://github.com/lucascruzmm-art/Robo-Sisbajud/releases/tag/v1.4.3).
+
+[Relatório completo da versão](docs/ALTERACOES_1_4_3.md).
+
+No **Minutar**, o CNPJ é sempre consultado pela **raiz**. Em **Consultas**, Relacionamento usa a raiz e Conferir nome usa o CNPJ completo; ambas marcadas fazem duas pesquisas independentes. As colunas Relacionamento e Nome mostram cada resultado.
+
+Todas as tabelas oferecem caixas de seleção, intervalos com Ctrl/Shift e edição de campos. Minutar aceita as seis colunas em qualquer ordem, e os cabeçalhos num_proc/doc_exec passam a ser reconhecidos. Falecido e massa falida impedem protocolo; recuperação judicial permite seguir com anotação. Erros do site antes do envio têm três tentativas, sem repetir comandos já enviados sem confirmação.
+
 # Consultas — versão 1.4.2 para teste
 
 A função **Consultas** reúne **Relacionamento** e **Conferir nome**. Relacionamento continua marcado como padrão. Marque somente Conferir nome para consultar documentos sem gerar minuta, protocolo ou certidão. Com ambas marcadas, a mesma consulta confere o nome e verifica os relacionamentos; divergência não bloqueia relacionamento.

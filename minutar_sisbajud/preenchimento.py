@@ -1,5 +1,5 @@
 """Preenchimento extraído do app 0.15.0 recebido; seletores e ordem preservados."""
-from .planilha import digits,parse_money
+from .planilha import digits,parse_money,documento_minutar
 from .controle import Interrompido,Valor
 from urllib.parse import urlsplit
 
@@ -10,9 +10,12 @@ def official(url):
 class Preenchimento:
     def __init__(self,page,values,log,cancelar):
         self.page=page;self.rows=[(1,values)];self.chosen=Valor('1');self.status=Valor('');self.stage=Valor('')
-        self.log=log;self.cancelar=cancelar;self.attempted=set()
+        self.log=log;self.cancelar=cancelar;self.attempted=set();self.erro_sisbajud=None
     def verificar(self):
         if self.cancelar():raise Interrompido('Pausa ou parada solicitada.')
+        from .avisos import conferir,ErroSisbajud
+        try:conferir(self.page)
+        except ErroSisbajud as exc:self.erro_sisbajud=exc;raise
     def select_page(self):
         self.verificar()
         if not official(self.page.url):raise ValueError('A aba saiu do Sisbajud.')
@@ -95,7 +98,7 @@ class Preenchimento:
             if not official(page.url) or not judge.evaluate('(e) => e.isConnected && document.activeElement === e'):
                 raise ValueError('Cadastro alterado antes da digitação.')
             judge.fill('', timeout=5000)
-            judge.type(name, delay=70, timeout=30000)
+            judge.fill(name, timeout=5000)
             if judge.input_value() != name:
                 raise ValueError('Texto de pesquisa não conferido após digitação.')
             self.log('Juiz: texto de pesquisa digitado e conferido.')
@@ -171,6 +174,7 @@ class Preenchimento:
             if nova.count() != 1 or not nova.is_visible() or (not nova.is_enabled()):
                 raise ValueError('Inicie na lista de minutas para abrir um cadastro novo.')
             nova.click(timeout=5000)
+            self.verificar()
             self.stage.set('Cadastro de minuta')
             etapa = 'Juiz solicitante'
             page = self.test_juiz()
@@ -219,7 +223,7 @@ class Preenchimento:
                 if not h.evaluate('(e) => e.isConnected && document.activeElement===e'):
                     raise ValueError('Foco não confirmado.')
                 h.fill('', timeout=5000)
-                h.type(value, delay=35, timeout=30000)
+                h.fill(value, timeout=5000)
                 actual = h.input_value()
                 if mode == 'digits':
                     ok = digits(actual) == digits(value)
@@ -293,25 +297,12 @@ class Preenchimento:
                             page.wait_for_timeout(500)
                             if not search.evaluate('(e)=>e.isConnected && document.activeElement===e') or search.input_value(timeout=2500) != '':
                                 raise ValueError('Pesquisa não ficou vazia e focada.')
-                            prefix = ''
-                            matched = True
-                            for digit in value:
-                                self.verificar()
-                                guard()
-                                if not search.evaluate('(e)=>e.isConnected && document.activeElement===e'):
-                                    matched = False
-                                    break
-                                page.keyboard.type(digit)
-                                prefix += digit
-                                page.wait_for_timeout(350)
-                                current = page.evaluate_handle(search_js, search_path).as_element()
-                                if current is None:
-                                    matched = False
-                                    break
-                                search = current
-                                if search.input_value(timeout=2500) != prefix:
-                                    matched = False
-                                    break
+                            search.fill(value,timeout=5000)
+                            search.press('Tab',timeout=2500)
+                            page.wait_for_timeout(350)
+                            current=page.evaluate_handle(search_js,search_path).as_element()
+                            matched=current is not None
+                            if matched:search=current
                             if matched and search.input_value(timeout=2500) == value:
                                 page.wait_for_timeout(600)
                                 current = page.evaluate_handle(search_js, search_path).as_element()
@@ -365,7 +356,7 @@ class Preenchimento:
             run('Número do processo', lambda: fill(['Número do processo'], digits(v[1]), 'digits'))
             run('Natureza da ação', lambda: choose(['Natureza da ação', 'Natureza'], 'Execução fiscal'))
             run('Nome do exequente', lambda: fill(['Nome do exequente', 'Exequente', 'Nome do autor/exequente da ação', 'Nome do autor/exequente', 'Nome do exequente da ação', 'Nome do autor da ação'], v[2].strip()))
-            run('CPF/CNPJ', lambda: fill(['CPF/CNPJ', 'CPF ou CNPJ', 'Documento do executado', 'CPF/CNPJ do réu/executado', 'CPF/CNPJ do executado', 'CPF/CNPJ do réu', 'CPF ou CNPJ do réu/executado'], digits(v[4]), 'digits'))
+            run('CPF/CNPJ', lambda: fill(['CPF/CNPJ', 'CPF ou CNPJ', 'Documento do executado', 'CPF/CNPJ do réu/executado', 'CPF/CNPJ do executado', 'CPF/CNPJ do réu', 'CPF ou CNPJ do réu/executado'], documento_minutar(v[4]), 'digits'))
 
             def close_known_notice(phrase):
                 import re
@@ -399,7 +390,7 @@ class Preenchimento:
                     h = ref.element_handle(timeout=3000)
                     cpf_path = path.rsplit(' > div:nth-child(2) > button:nth-child(1)', 1)[0] + ' > div:nth-child(1) > *:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > input:nth-child(1)'
                     cpf = page.locator(cpf_path)
-                    if cpf.count() != 1 or not cpf.is_visible() or digits(cpf.input_value()) != digits(v[4]):
+                    if cpf.count() != 1 or not cpf.is_visible() or digits(cpf.input_value()) != documento_minutar(v[4]):
                         raise ValueError('CPF/CNPJ adjacente ao botão Incluir não conferido.')
                     anchor = cpf.element_handle(timeout=3000)
                     if h is None or not h.evaluate("(e,a)=>{const x=e.getBoundingClientRect(),y=a.getBoundingClientRect();return e.isConnected&&a.isConnected&&e.matches('button')&&x.left>=y.right-20&&Math.abs((x.top+x.bottom-y.top-y.bottom)/2)<Math.max(40,y.height)&&!e.closest('[disabled],[aria-disabled=true]');}", anchor):
@@ -449,7 +440,7 @@ class Preenchimento:
                 guard()
                 from .grade import read_tables
                 tables = read_tables(page)
-                result, reason = classify(tables, v[4], v[3])
+                result, reason = classify(tables, v[4], v[3],raiz_cnpj=True)
                 if result is not None:
                     break
                 page.wait_for_timeout(300)

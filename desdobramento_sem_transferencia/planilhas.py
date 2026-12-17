@@ -27,7 +27,7 @@ def ler_planilha(caminho):
             linhas=list(csv.reader(f,delimiter=delimiter))
     else:raise ValueError('Selecione uma planilha .xlsx ou .csv.')
     if not linhas:raise ValueError('Planilha vazia.')
-    colunas=[i for i,v in enumerate(linhas[0]) if normalizar(v) in ('PROCESSO','NUMERODOPROCESSO','NUMEROPROCESSO')]
+    colunas=[i for i,v in enumerate(linhas[0]) if normalizar(v) in ('PROCESSO','NUMERODOPROCESSO','NUMEROPROCESSO','NUMPROC')]
     if len(colunas)!=1:raise ValueError('Use uma coluna Processo ou Número do Processo.')
     indice=colunas[0];registros=[]
     for numero,linha in enumerate(linhas[1:],2):

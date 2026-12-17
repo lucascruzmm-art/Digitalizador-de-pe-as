@@ -110,18 +110,18 @@ def read_sheet(path):
         rows = ws.iter_rows(values_only=False)
         first = next(rows, ())
         headers = [normalize(c.value) for c in first]
-        if len(headers)>1 and headers[1] in ("processo", "nº do processo", "numero processo"):
-            headers[1] = normalize(HEADERS[1])
-        while headers and not headers[-1]:
-            headers.pop()
-        if headers != [normalize(h) for h in HEADERS]:
-            raise ValueError("A primeira aba deve conter os seis cabeçalhos na ordem indicada.")
+        aliases=(('magistrado','juiz'),('numero do processo','processo','nº do processo','numero processo','num_proc'),('nome do exequente','exequente'),('nome do executado','executado','nome'),('documento do executado','documento','cpf/cnpj','cpf','cnpj','doc_exec'),('valor da cda','valor','valor do bloqueio'))
+        indices=[]
+        for titulo,opcoes in zip(HEADERS,aliases):
+            candidatos=[i for i,h in enumerate(headers) if h in {normalize(x) for x in opcoes}]
+            if len(candidatos)!=1:raise ValueError('Informe uma única coluna '+titulo+'. A ordem das colunas é livre.')
+            indices.append(candidatos[0])
         result = []
         for n, row in enumerate(rows, 2):
             if all(c.value is None for c in row):
                 continue
-            cells = list(row[:6])
-            values = tuple(c.value for c in cells)
+            cells = [row[i] if i<len(row) else None for i in indices]
+            values = tuple(c.value if c is not None else None for c in cells)
             values += (None,) * (6-len(values))
             try:
                 doc = normalize_document(values[4], getattr(cells[4], 'number_format', '') if len(cells)>4 else '')
@@ -136,12 +136,15 @@ def read_sheet(path):
                 except ValueError as exc:
                     errors.remove(str(exc))
                 errors.append(document_error)
-            if any(c.data_type in ("f", "e") for c in row):
+            if any(c is not None and c.data_type in ("f", "e") for c in cells):
                 errors.append("Fórmula ou erro Excel: use valores fixos")
-            if any(c.value is not None for c in row[6:]):
-                errors.append("Dados em colunas extras")
             result.append((n, values, errors))
         return result
     finally:
         wb.close()
 
+
+
+def documento_minutar(value):
+    d=digits(value)
+    return d[:8] if len(d)==14 else d

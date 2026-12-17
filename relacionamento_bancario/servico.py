@@ -53,7 +53,7 @@ def executar_com_pagina(page,registros,pasta_base,*,processos=None,historicos=()
         try:
             encontrado,status=conferir(page,documento,linhas[0]['nome_esperado'])
         except Exception as exc:
-            for r in linhas:r.update(resultado_nome='CONFERÊNCIA NÃO REALIZADA',nome_encontrado='')
+            for r in linhas:r.update(resultado_nome='CONFERÊNCIA NÃO REALIZADA',nome_encontrado='',erro_nome=str(exc))
             if not consulta_relacionamento:raise ValueError('CONFERÊNCIA NÃO REALIZADA | '+str(exc)) from exc
             registrar_log(processo+' | Conferência não realizada: '+str(exc));return
         for r in linhas:

@@ -1,8 +1,8 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.2",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.3",
   "data": "2026-12-17",
-  "revisao": "consultas_relacionamento_e_conferir_nome",
-  "situacao": "consultas_aguardando_validacao",
+  "revisao": "consultas_duplas_minutar_raiz_e_tabelas_padronizadas",
+  "situacao": "atualizacao_solicitada_pelo_usuario",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,
   "peticoes_avulso_integrado": true,

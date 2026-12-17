@@ -15,9 +15,11 @@ def similaridade_nome(esperado,observado):
     return SequenceMatcher(None,a,b,autojunk=False).ratio() if a and b else 0.0
 
 def nome_da_celula(label,documento):
-    if len(documento) not in (11,14):
+    if len(documento) not in (8,11,14):
         return None
     pattern=r"(?<![0-9])"+r"[.\-/\s]*".join(re.escape(d) for d in documento)+r"(?![0-9])"
+    if len(documento)==8:
+        pattern=pattern.replace(r'(?![0-9])',r'(?:[.\-/\s]*[0-9]){6}(?![0-9])')+'|'+pattern
     matches=list(re.finditer(pattern,str(label)))
     if len(matches)!=1:
         return None
@@ -33,9 +35,13 @@ def nome_da_celula(label,documento):
         return None
     return name
 
-def classify(tables,documento,nome):
+def classify(tables,documento,nome,*,raiz_cnpj=False,contexto_minutar=False):
+    contexto_minutar=contexto_minutar or raiz_cnpj
     expected=digits(documento)
-    if len(expected) not in (11,14) or not nome_normalizado(nome):
+    if raiz_cnpj and len(expected)==14:
+        resultado,motivo=classify(tables,expected,nome,contexto_minutar=True)
+        return (resultado,motivo) if resultado is not None else classify(tables,expected[:8],nome,contexto_minutar=True)
+    if len(expected) not in (8,11,14) or not nome_normalizado(nome):
         return None,"dados de referência inválidos"
     matches=[]
     for table_index,table in enumerate(tables):
@@ -59,7 +65,7 @@ def classify(tables,documento,nome):
                     observed=nome_da_celula(text,expected)
                     if observed:
                         identities.append(observed)
-                    elif digits(text)==expected and re.fullmatch(r"[\d.\-/\s]+",text):
+                    elif (digits(text)==expected or len(expected)==8 and len(digits(text))==14 and digits(text).startswith(expected)) and re.fullmatch(r"[\d.\-/\s]+",text):
                         # A separate name cell is accepted only if explicitly
                         # identified by its corresponding header.
                         names=[other["text"] for j,other in enumerate(row[:rel]) if j!=col and labels[j] in ("nome","nome do executado","nome do reu/executado","reu/executado","executado") and nome_normalizado(other["text"]) and not digits(other["text"])]
@@ -71,7 +77,11 @@ def classify(tables,documento,nome):
     identities,row,rel,hit,table_index,row_index,actions=matches[0]
     if len(identities)!=1 or not identities[0]:
         return None,"nome vinculado ao documento não identificado"
-    score=similaridade_nome(nome,identities[0])
+    comparado=identities[0]
+    if contexto_minutar:
+        def sem_recuperacao(v):return re.sub(r'\b(?:em\s+)?(?:recuperacao|rec)\s+judicial\b','',nome_normalizado(v)).strip()
+        score=similaridade_nome(sem_recuperacao(nome),sem_recuperacao(comparado))
+    else:score=similaridade_nome(nome,comparado)
     if score<=.75:
         return {"score":score,"observado":identities[0],"outcome":"NOME DIVERGENTE"},""
     values=[row[i]["text"].strip() for i in (rel,hit)]

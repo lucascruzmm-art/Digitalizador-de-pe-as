@@ -13,7 +13,7 @@ function novo(){history.pushState({},'', '/minuta/cadastrar');app.innerHTML=`<in
 function juizes(){opjuiz.innerHTML='<li role=option></li>';let e=opjuiz.firstChild;e.textContent=juiz.value;e.onclick=()=>{opjuiz.hidden=true};opjuiz.hidden=false;}
 function abrirvara(){popvara.hidden=false;filtro.focus();}
 function escolher(k,e){document.querySelector('#'+k).textContent=e.textContent;e.parentElement.hidden=true;}
-function incluir(){window.valores={doc:doc.value,processo:processo.value};}
+function incluir(){window.valores={doc:doc.value,processo:processo.value};sessionStorage.setItem('doc_incluido',doc.value);}
 function aplicar(){grade.innerHTML='<table><tr><th>Nome</th><th>Relacionamentos</th><th>Atingidas</th><th>Ações</th></tr><tr><td>'+cfg.nome+' CPF '+doc.value+'</td><td>'+cfg.qtd+'</td><td>'+cfg.qtd+'</td><td><button onclick="abriracoes()">Ações</button><button id=cert hidden onclick="certidao()">Gerar certidão de impossibilidade de protocolo</button></td></tr></table>';}
 function abriracoes(){cert.hidden=false;}
 function baixar(qual){fetch('/fixture-'+qual+'.pdf').then(r=>r.arrayBuffer());}
@@ -37,8 +37,10 @@ class DOM(unittest.TestCase):
  def setUpClass(cls):cls.p=sync_playwright().start();cls.browser=cls.p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
  @classmethod
  def tearDownClass(cls):cls.browser.close();cls.p.stop()
- def run_case(self,qtd,nome='EXECUTADO TESTE',preenchida=False):
-  r=row();ctx=self.browser.new_context(accept_downloads=True);p=ctx.new_page();logs=[]
+ def run_case(self,qtd,nome='EXECUTADO TESTE',preenchida=False,cnpj=False):
+  r=row()
+  if cnpj:r['values'][4]='11222333000181'
+  ctx=self.browser.new_context(accept_downloads=True);p=ctx.new_page();logs=[]
   cfg=dict(qtd=qtd,nome=nome,preenchida=preenchida);html=HTML.replace('CONFIG',json.dumps(cfg))
   def route(rt):
    if not rt.request.url.startswith('https://sisbajud.cnj.jus.br/'):rt.abort();return
@@ -52,13 +54,17 @@ class DOM(unittest.TestCase):
      ret=servico.executar_com_pagina(p,[r],tmp,senha='' if preenchida else 'senha-teste',evento=lambda k,v:logs.append(str(v)) if k=='log' else None)
     from openpyxl import load_workbook
     w=load_workbook(ret['resultado_excel']);resultado=w.active['G2'].value;w.close()
-    esperado='NOME DIVERGENTE' if nome!='EXECUTADO TESTE' else 'MINUTADO' if qtd else 'SEM RELACIONAMENTO'
-    self.assertEqual(resultado,esperado,'\n'.join(logs));arquivos=list(Path(tmp).rglob('*.pdf'));self.assertEqual(len(arquivos),int(esperado!='NOME DIVERGENTE'))
+    esperado='NÃO MINUTADO — FALECIDO' if 'FALECIDO' in nome else 'MINUTADO | RECUPERAÇÃO JUDICIAL' if 'JUDICIAL' in nome else 'NOME DIVERGENTE' if nome!='EXECUTADO TESTE' else 'MINUTADO' if qtd else 'SEM RELACIONAMENTO'
+    self.assertEqual(resultado,esperado,'\n'.join(logs));arquivos=list(Path(tmp).rglob('*.pdf'));self.assertEqual(len(arquivos),int(esperado not in ('NOME DIVERGENTE','NÃO MINUTADO — FALECIDO')))
+    if cnpj:self.assertEqual(p.evaluate("sessionStorage.getItem('doc_incluido')"),'11222333')
     from minutar_sisbajud.controle import Diario
     self.assertEqual(next(iter(Diario(tmp).dados.values()))['estado'],'CONCLUIDO')
   finally:ctx.close()
  def test_com_relacionamento_protocolo_e_recibo(self):self.run_case(2)
  def test_senha_ja_preenchida_no_site(self):self.run_case(1,preenchida=True)
  def test_sem_relacionamento_certidao(self):self.run_case(0)
+ def test_cnpj_somente_raiz(self):self.run_case(1,cnpj=True)
+ def test_recuperacao_judicial_prossegue_anotada(self):self.run_case(1,nome='EXECUTADO TESTE EM REC. JUDICIAL')
+ def test_falecido_no_site_impede_protocolo(self):self.run_case(1,nome='EXECUTADO TESTE FALECIDO')
  def test_nome_divergente(self):self.run_case(0,nome='OUTRA PESSOA DIFERENTE')
 if __name__=='__main__':unittest.main(verbosity=2)

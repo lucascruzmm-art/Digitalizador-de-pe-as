@@ -1,0 +1,33 @@
+name: Publicar Robô Sisbajud 1.4.3
+on:
+  push:
+    branches: [atualizacao-1-4-3]
+permissions:
+  contents: write
+jobs:
+  construir-testar-publicar:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p test_atualizacoes.py -v
+      - run: python -m unittest discover -s tests -p test_atualizacao_143.py -v
+      - run: python -m unittest discover -s tests -p test_minutar_lote.py -v
+      - run: python tests/test_tabelas_windows.py
+      - run: python -c "import runpy; runpy.run_path('tests/test_minutar_interface_windows.py',run_name='__main__')"
+      - run: python instalador/construir.py
+      - run: python instalador/testar_instalacao.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Instalador-Robo-Sisbajud-1.4.3
+          path: dist/instalador/*
+          if-no-files-found: error
+      - name: Publicar versão estável após testes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create v1.4.3 dist/instalador/* --target $env:GITHUB_SHA --title "Robô Sisbajud 1.4.3" --notes-file docs/ALTERACOES_1_4_3.md --latest

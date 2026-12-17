@@ -181,10 +181,10 @@ def exportar_excel(caminho,registros):
     if any(r.get('consulta_nome') for r in registros):
         for folha in (ws,detalhe):
             inicio=folha.max_column+1
-            for j,titulo in enumerate(('Nome da planilha','Nome no Sisbajud','Conferência do nome'),inicio):
+            for j,titulo in enumerate(('Nome da planilha','Nome no Sisbajud','Conferência do nome','Detalhe do nome'),inicio):
                 _texto(folha,1,j,titulo);folha.column_dimensions[folha.cell(1,j).column_letter].width=38
             for n,r in enumerate(registros,2):
-                for j,campo in enumerate(('nome_esperado','nome_encontrado','resultado_nome'),inicio):_texto(folha,n,j,r.get(campo,''))
+                for j,campo in enumerate(('nome_esperado','nome_encontrado','resultado_nome','erro_nome'),inicio):_texto(folha,n,j,r.get(campo,''))
             folha.auto_filter.ref=folha.dimensions
     tmp=caminho.with_name(caminho.stem+'.tmp.xlsx')
     try:
@@ -198,3 +198,7 @@ def aplicar_snapshot(registros,resultados):
         if r.get('apto_consulta',True) and r['processo'] in resultados:
             status,qtd,detalhe,data=resultados[r['processo']]
             r.update(resultado=status,quantidade=qtd,detalhe=detalhe,data_hora=data)
+
+
+def concluido(registro):
+    return registro['resultado'] in SUCESSOS and (not registro.get('consulta_nome') or registro.get('resultado_nome') in ('NOME VALIDADO','NOME DIVERGENTE'))

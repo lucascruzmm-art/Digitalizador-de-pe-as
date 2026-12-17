@@ -134,16 +134,18 @@ def criar_aplicativo(base, api):
             self.root.after(50,self._controle_poll)
             threading.Thread(target=self._monitorar_mouse,daemon=True,name='emergencia-mouse').start()
             self.atualizar_botao_retomar()
+            from tabelas_integradas import instalar
+            instalar(self)
             from atualizacoes import iniciar
-            self.root.after_idle(lambda:iniciar(self,'1.4.2'))
-            self.root.bind('<Control-Shift-U>',lambda event:iniciar(self,'1.4.2',manual=True),add='+')
+            self.root.after_idle(lambda:iniciar(self,'1.4.3'))
+            self.root.bind('<Control-Shift-U>',lambda event:iniciar(self,'1.4.3',manual=True),add='+')
 
         def _controle_destruir(self,event):
             if event.widget is self.root:self._controle_sair.set()
 
         def verificar_atualizacoes(self):
             from atualizacoes import iniciar
-            iniciar(self,'1.4.2',manual=True)
+            iniciar(self,'1.4.3',manual=True)
 
         def modo_execucao(self):
             return 'minutar' if getattr(self,'_min_modo',False) else 'desdobramento' if getattr(self,'_des_modo',False) else 'relacionamento' if getattr(self,'_rel_modo',False) else 'saj'

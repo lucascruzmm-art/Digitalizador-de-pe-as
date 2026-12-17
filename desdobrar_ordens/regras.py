@@ -47,7 +47,7 @@ def carregar_excel(caminho):
             if len(valores)!=1:
                 raise ValueError(f'Linha {indice}: a planilha inicial deve ter somente uma coluna preenchida.')
             v=valores[0]
-            if not saida and isinstance(v,str) and v.strip().casefold() in ('processo','número do processo','numero do processo','processos'):
+            if not saida and isinstance(v,str) and v.strip().casefold() in ('processo','número do processo','numero do processo','processos','num_proc'):
                 continue
             if not isinstance(v,str):
                 raise ValueError(f'Linha {indice}: salve o número do processo como TEXTO no Excel para preservar os 20 dígitos.')

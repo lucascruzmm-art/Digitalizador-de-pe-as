@@ -624,6 +624,7 @@ def ler_planilha(caminho, pasta='', acoes=ACOES):
                 'PROCESSO',
                 'NUMERO DO PROCESSO',
                 'NUMERO PROCESSO',
+                'NUM_PROC',
             )
         ), None)
 
