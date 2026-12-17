@@ -141,15 +141,15 @@ def criar_aplicativo(base, api):
             from historico_controle import instalar as instalar_historico
             instalar_historico(self,ttk)
             from atualizacoes import iniciar
-            self.root.after_idle(lambda:iniciar(self,'1.4.10'))
-            self.root.bind('<Control-Shift-U>',lambda event:iniciar(self,'1.4.10',manual=True),add='+')
+            self.root.after_idle(lambda:iniciar(self,'1.4.11'))
+            self.root.bind('<Control-Shift-U>',lambda event:iniciar(self,'1.4.11',manual=True),add='+')
 
         def _controle_destruir(self,event):
             if event.widget is self.root:self._controle_sair.set()
 
         def verificar_atualizacoes(self):
             from atualizacoes import iniciar
-            iniciar(self,'1.4.10',manual=True)
+            iniciar(self,'1.4.11',manual=True)
 
         def modo_execucao(self):
             return 'minutar' if getattr(self,'_min_modo',False) else 'desdobramento' if getattr(self,'_des_modo',False) else 'relacionamento' if getattr(self,'_rel_modo',False) else 'saj'
@@ -181,6 +181,8 @@ def criar_aplicativo(base, api):
                     self._controle_fila.get_nowait()
                     if self.executando:self.estado.set('Pausa imediata solicitada pelo mouse...' if self.parar.motivo=='PAUSA' else 'Parada de emergência solicitada pelo mouse. Aguardando encerramento...')
             except queue.Empty:pass
+            from acompanhamento_execucao import acompanhar
+            acompanhar(self)
             if not self._controle_sair.is_set():self.root.after(50,self._controle_poll)
 
         def preparar_controle(self, alvos):

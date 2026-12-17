@@ -1368,3 +1368,6 @@ Versão 1.4.9: seleção do juiz restrita à lista do campo, com suporte a forma
 
 
 Versão 1.4.10: resultado MINUTADO com dia/mês na interface e no XLSX.
+
+
+Versão 1.4.11: acompanhamento visual da linha atual em todas as funções, incluindo MINUTADO DD/MM.

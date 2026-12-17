@@ -203,7 +203,7 @@ def criar_aplicativo(base,api):
                             pos=getattr(self,'_min_pos',{}).get(dados['linha'])
                             if pos is not None:self.min_dados[pos]=dados
                             if dados['resultado']=='EM EXECUÇÃO':
-                                self.atual.set('Minutar • '+dados['processo']);self.min_tabela.selection_set(str(dados['linha']));self.min_tabela.see(str(dados['linha']))
+                                self.atual.set('Minutar • '+dados['processo'])
                             if dados['resultado'] in SUCESSOS:self.min_falhas.discard(dados['processo']);self.metricas.registrar('linha',(dados['processo'],'Concluído'),time.monotonic())
                             elif dados['resultado'].startswith('Pendente |'):self.min_falhas.add(dados['processo']);self.metricas.registrar('linha',(dados['processo'],'Erro'),time.monotonic())
                         self.min_renderizar(None if tipo=='linhas' else [dados])
