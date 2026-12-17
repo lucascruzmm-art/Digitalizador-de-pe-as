@@ -1,3 +1,9 @@
+# Versão 1.4.5 — Janela de atualização
+
+[Baixar instalador no GitHub](https://github.com/lucascruzmm-art/Robo-Sisbajud/releases/tag/v1.4.5) · [Alterações](docs/ALTERACOES_1_4_5.md)
+
+O download aparece em uma janela compacta sobre o robô, com porcentagem e barra de progresso. Fechar a janela ou clicar em Em segundo plano mantém o download. Cancelar interrompe e descarta o arquivo parcial. Ao concluir e verificar o arquivo, oferece Instalar agora ou Instalar depois. Clicar no número da versão reabre a janela. O aviso de conclusão aguarda o término do lote.
+
 # Versão 1.4.4
 
 [Baixar o instalador Windows](https://github.com/lucascruzmm-art/Robo-Sisbajud/releases/tag/v1.4.4) · [Relatório das alterações](docs/ALTERACOES_1_4_4.md)

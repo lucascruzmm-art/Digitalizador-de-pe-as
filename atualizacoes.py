@@ -3,6 +3,8 @@ import urllib.error
 import json,threading,urllib.request,re,queue,hashlib,os,subprocess
 from pathlib import Path
 from urllib.parse import urlsplit
+from janela_atualizacao import JanelaDownload
+class DownloadCancelado(Exception):pass
 URL='https://api.github.com/repos/lucascruzmm-art/Robo-Sisbajud/releases/latest'
 PREFIXO='https://github.com/lucascruzmm-art/Robo-Sisbajud/releases/download/'
 def versao(s):
@@ -23,61 +25,77 @@ def consultar(atual):
     except urllib.error.HTTPError as exc:
         if exc.code==404:return None
         raise
-def baixar(info,pasta,progresso=lambda n,t:None):
+def baixar(info,pasta,progresso=lambda n,t:None,cancelar=lambda:False):
     if not versao(info['versao']) or not info['url'].startswith(PREFIXO):raise ValueError('Origem do instalador inválida.')
     pasta=Path(pasta);pasta.mkdir(parents=True,exist_ok=True);destino=pasta/('Instalar_Robo_Sisbajud_'+info['versao'].lstrip('v')+'.exe');tmp=destino.with_suffix('.parcial')
     try:
+        if cancelar():raise DownloadCancelado('Download cancelado.')
+        if destino.exists() and destino.stat().st_size==info['size'] and hashlib.sha256(destino.read_bytes()).hexdigest()==info['sha256']:
+            if cancelar():raise DownloadCancelado('Download cancelado.')
+            progresso(info['size'],info['size']);return destino
         h=hashlib.sha256();n=0
         with urllib.request.urlopen(info['url'],timeout=20) as r,tmp.open('wb') as f:
             host=urlsplit(r.geturl()).hostname or ''
             if host not in ('github.com','release-assets.githubusercontent.com','objects.githubusercontent.com'):raise ValueError('Servidor de download não reconhecido.')
             while True:
+                if cancelar():raise DownloadCancelado('Download cancelado.')
                 bloco=r.read(256*1024)
+                if cancelar():raise DownloadCancelado('Download cancelado.')
                 if not bloco:break
                 n+=len(bloco)
                 if n>info['size']:raise ValueError('Tamanho do instalador inesperado.')
                 f.write(bloco);h.update(bloco);progresso(n,info['size'])
             f.flush();os.fsync(f.fileno())
         if n!=info['size'] or h.hexdigest()!=info['sha256']:raise ValueError('Integridade do instalador não confirmada.')
+        if cancelar():raise DownloadCancelado('Download cancelado.')
         os.replace(tmp,destino);return destino
     finally:tmp.unlink(missing_ok=True)
 def ocupado(app):
     return app.executando or any(getattr(app,n,False) for n in ('rel_operando','des_operando','min_operando'))
 def iniciar(app,atual,manual=False):
+    janela=getattr(app,'_atualizacao_janela',None)
+    if janela is not None and not ocupado(app) and (getattr(app,'_atualizacao_baixando',False) or janela.pronto):
+        janela.mostrar();return
     if getattr(app,'_atualizacao_consultando',False) or getattr(app,'_atualizacao_baixando',False):return
     app._atualizacao_consultando=True;fila=queue.SimpleQueue()
     def download(info):
         app._atualizacao_baixando=True
-        app.fechar_aviso_controle();app.estado.set('Baixando atualização...');q=queue.SimpleQueue()
-        def worker():
-            try:
-                p=baixar(info,Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'RoboSisbajud'/'Atualizacoes',lambda n,t:q.put(('progresso',int(n*100/t))))
-                q.put(('pronto',p))
-            except Exception as exc:q.put(('erro',str(exc)))
+        app.fechar_aviso_controle();q=queue.SimpleQueue();cancelamento=threading.Event()
         def instalar(p):
-            if ocupado(app):app.estado.set('Encerre o lote antes de instalar a atualização.');return
+            if ocupado(app):return
             try:subprocess.Popen([str(p)],cwd=str(p.parent))
             except OSError as exc:
-                app.estado.set(f'Não foi possível abrir o instalador: {exc}');return
-            app.fechar_aviso_controle();app.root.destroy()
+                janela.detalhe.configure(text=f'Não foi possível abrir o instalador: {exc}');return
+            app.root.destroy()
+        janela=JanelaDownload(app,info,cancelamento.set,instalar);app._atualizacao_janela=janela
+        def worker_download():
+            try:
+                p=baixar(info,Path(os.environ.get('LOCALAPPDATA',str(Path.home())))/'RoboSisbajud'/'Atualizacoes',lambda n,t:q.put(('progresso',(n,t))),cancelar=cancelamento.is_set)
+                q.put(('pronto',p))
+            except DownloadCancelado:q.put(('cancelado',None))
+            except Exception as exc:q.put(('erro',str(exc)))
         def poll_download():
             if ocupado(app) or getattr(app,'_controle_dialogo',None) is not None:
-                app.root.after(1000,poll_download);return
-            pronto=None
+                janela.ocultar();app.root.after(1000,poll_download);return
+            pronto=None;progresso=None
             try:
                 while True:
                     tipo,v=q.get_nowait()
-                    if tipo=='progresso':app.estado.set(f'Baixando atualização: {v}%')
+                    if tipo=='progresso':progresso=v
                     elif tipo=='pronto':pronto=v
                     else:
-                        app._atualizacao_baixando=False
-                        app.mostrar_aviso('Atualização não baixada',v,[('Fechar',app.fechar_aviso_controle)]);return
+                        app._atualizacao_baixando=False;janela.fechar();app._atualizacao_janela=None
+                        if tipo=='erro':app.mostrar_aviso('Atualização não baixada',v,[('Fechar',app.fechar_aviso_controle)])
+                        return
             except queue.Empty:pass
+            if progresso:janela.atualizar(*progresso)
             if pronto:
                 app._atualizacao_baixando=False
-                app.mostrar_aviso('Atualização pronta','Download e integridade conferidos. Encerre o lote antes de instalar.',[('Instalar atualização',lambda:instalar(pronto)),('Instalar depois',app.fechar_aviso_controle)]);return
+                if cancelamento.is_set():janela.fechar();app._atualizacao_janela=None
+                else:janela.concluido(pronto)
+                return
             app.root.after(150,poll_download)
-        threading.Thread(target=worker,daemon=True).start();app.root.after(150,poll_download)
+        threading.Thread(target=worker_download,daemon=True).start();app.root.after(150,poll_download)
     def worker():
         try:fila.put(('ok',consultar(atual)))
         except Exception:fila.put(('erro',None))
