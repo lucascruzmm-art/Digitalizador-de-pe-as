@@ -36,7 +36,9 @@ if(location.pathname==='/minuta')document.querySelector('#app').innerHTML='<butt
 class Fluxo(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
-  cls.p=sync_playwright().start();cls.browser=cls.p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
+  cls.p=sync_playwright().start()
+  opts={'channel':'chrome'} if sys.platform=='win32' else {'executable_path':'/usr/bin/chromium','args':['--no-sandbox','--disable-dev-shm-usage']}
+  cls.browser=cls.p.chromium.launch(headless=True,**opts)
  @classmethod
  def tearDownClass(cls):cls.browser.close();cls.p.stop()
  def setUp(self):self.ctx=self.browser.new_context();self.pag=self.ctx.new_page()
