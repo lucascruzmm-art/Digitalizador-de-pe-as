@@ -33,6 +33,7 @@ def executar(acoes):
     x.fechar_digitalizacao=Mock(side_effect=lambda:tela('fechar_digital','principal'))
     x.carregar_processo=Mock(side_effect=lambda r:gravar('digitar_proximo' if x.tela_atual=='autos' else 'digitar_pdf'))
     x.juntar_pdf=Mock(side_effect=lambda r:gravar('pdf') or 'PDF juntado')
+    x.reconhecer_pagina_autos_aberta=Mock(return_value=(3,Box(5,135,60,12))) # Reconhecimento nativo exercitado em test_pagina_autos_1421.
     x.retirar_sigilo_peticoes=Mock(side_effect=lambda r:gravar('peticoes') or 'Petições conferidas')
     x.tratar_sigilo=Mock(side_effect=lambda:gravar('decisao') or True)
     x.liberar_pecas=Mock(side_effect=lambda:gravar('liberar') or 'Peças liberadas')

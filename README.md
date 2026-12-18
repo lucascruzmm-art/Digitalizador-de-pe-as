@@ -1398,3 +1398,6 @@ Consulta de atualização com duas fontes, maior prazo e diagnóstico de falhas.
 
 ### Versão 1.4.20
 Abertura por F12 sem depender da caixinha e retorno do foco da janela do próprio robô.
+
+### Versão 1.4.21
+Abertura dos autos sem exigir leitura numérica após F12; prossegue para a busca de sigilo na árvore.
