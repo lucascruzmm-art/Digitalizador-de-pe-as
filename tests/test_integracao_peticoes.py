@@ -144,8 +144,8 @@ acoes=('juntada','peticoes','sigilo','liberacao','observacao')
 with patch.object(m,'PeticoesIntegradas',fake),patch.object(m.principal,'gravar_historico'):
     x.executar([('a',registro),('b',r2)],acoes,False)
 assert [p[1] for p in passos]==[CNJ]*9+[r2['processo']]*9
-assert x.aguardar.call_args_list[0].args==(5,)
-assert sum(c.args==(5,) for c in x.aguardar.call_args_list)==1,'Contagem inicial apenas uma vez por execução'
+assert x.aguardar.call_args_list[0].args==(3,)
+assert sum(c.args==(3,) for c in x.aguardar.call_args_list)==1,'Contagem inicial apenas uma vez por execução'
 
 # Falhas parciais e continuação das ações seguintes agora são verificadas em
 # test_saj_continuidade.py, inclusive preservação de retiradas e checkpoints.
