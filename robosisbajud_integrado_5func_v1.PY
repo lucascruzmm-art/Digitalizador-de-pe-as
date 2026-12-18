@@ -2457,6 +2457,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
             abertura=self.reconhecer_pagina_autos_aberta()
             if abertura is not None:
                 self.memorizar_autos(*abertura)
+                # A consulta deste processo acabou de ser refeita pelo Fluxo.
+                # Não recolocar uma exigência numérica pendente da recuperação anterior.
+                self._exigir_reconferencia=False
                 break
             self.aguardar(.1)
         else:
