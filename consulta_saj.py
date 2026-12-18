@@ -21,6 +21,35 @@ def estado_rodape(texto):
     return 'vazio' if total == 0 else 'multiplo'
 
 
+def caixa_por_numero(imagem, linhas, processo):
+    """Alternativa sem modelo: CNJ completo e uma única caixa ao lado da linha."""
+    import cv2
+    import numpy as np
+    from pyscreeze import Box
+    numero=re.sub(r'\D','',str(processo))
+    if len(numero)!=20:return None
+    # Aceita apenas o CNJ completo, nunca prefixos nem números de outro processo.
+    padrao=r'(?<!\d)'+r'[\s.\-/]*'.join(numero)+r'(?!\d)'
+    certas=[l for l in linhas if re.search(padrao,l.get('text',''))]
+    if len(certas)!=1:return None
+    linha=certas[0];lx=int(linha['left']);ly=int(linha['top']);lh=int(linha['height'])
+    cinza=np.asarray(imagem.convert('L'))
+    bordas=cv2.Canny(cinza,20,65)
+    contornos,_=cv2.findContours(bordas,cv2.RETR_LIST,cv2.CHAIN_APPROX_SIMPLE)
+    candidatos=[]
+    for contorno in contornos:
+        x,y,w,h=cv2.boundingRect(contorno)
+        if not (9<=w<=42 and 9<=h<=42 and .8<=w/h<=1.25):continue
+        if not (lx-110<=x and x+w<=lx+3 and abs(y+h/2-(ly+lh/2))<=max(lh,h)*.6):continue
+        box=Box(x,y,w,h)
+        if marca_de_expansao(imagem,box):continue
+        leitura=checkbox_ancorado(imagem,box)
+        if leitura is None:continue
+        if any(abs(x-c[0].left)<=3 and abs(y-c[0].top)<=3 for c in candidatos):continue
+        candidatos.append(leitura)
+    return candidatos[0] if len(candidatos)==1 else None
+
+
 def dentro(caixa, area):
     x, y, w, h = map(int, area)
     return (x <= caixa.left and y <= caixa.top and
@@ -427,8 +456,7 @@ class ConsultaConferida:
         # O OCR pode demorar. Não reutilizar sua resposta se a janela/tela mudou.
         self.leitor_consulta().conferir(janela)
         atual = self.pg.screenshot(region=area)
-        if atual.size != captura.size or hashlib.sha256(atual.tobytes()).digest() != assinatura[2]:
-            return None
+        if atual.size != captura.size:return None
         from pyscreeze import Box
         alvos = []
         for l in linhas:
@@ -437,6 +465,12 @@ class ConsultaConferida:
                 alvos.append(Alvo(0,l['text'],'OCR',caixa))
         caixa = self.rodape_textual(alvos)
         resultado = None if caixa is False else caixa
+        if resultado is not None:
+            # Animação ou relógio em outra parte do SAJ não invalida o rodapé.
+            e=max(0,int(resultado.left-area[0])-3);t=max(0,int(resultado.top-area[1])-3)
+            d=min(captura.width,int(resultado.left-area[0]+resultado.width)+3)
+            b=min(captura.height,int(resultado.top-area[1]+resultado.height)+3)
+            if atual.crop((e,t,d,b)).tobytes()!=captura.crop((e,t,d,b)).tobytes():return None
         self._cache_ocr_consulta = (assinatura,resultado)
         if resultado is not None:
             self.avisar_consulta('Rodapé: resultado único confirmado por OCR local.')
@@ -488,7 +522,47 @@ class ConsultaConferida:
         self._ancora_selecao = None
         self._ultima_caixa_resultado = None
         self._ultimo_estado_contraste = None
+        self._ancora_numero_consulta=None
+        self._ultimo_ocr_linha=-100
         return super().preparar_regiao_resultado()
+
+    def consultar_processo(self,registro):
+        self._processo_consulta=registro['processo']
+        return super().consultar_processo(registro)
+
+    def caixa_resultado_por_numero(self):
+        from pyscreeze import Box
+        numero=getattr(self,'_processo_consulta',None)
+        if not numero:return None
+        self.verificar_foco_consulta()
+        area=self.area_linha_resultado
+        captura=self.pg.screenshot(region=area)
+        ancora=getattr(self,'_ancora_numero_consulta',None)
+        if ancora is not None:
+            return checkbox_ancorado(captura,ancora)
+        agora=time.monotonic()
+        if agora-getattr(self,'_ultimo_ocr_linha',-100)<3:return None
+        self._ultimo_ocr_linha=agora
+        try:
+            linhas=self.ler_ocr_consulta(captura)
+        except self.api_consulta.ParadaSolicitada:
+            raise
+        except Exception as exc:
+            self.avisar_consulta('Alternativa de leitura da linha indisponível: '+str(exc))
+            return None
+        self.verificar_foco_consulta()
+        leitura=caixa_por_numero(captura,linhas,numero)
+        if leitura is None:return None
+        # Reconferir a região da caixa e do CNJ, sem exigir que todo o SAJ fique imóvel.
+        box=leitura[0]
+        linha=next(l for l in linhas if re.sub(r'\D','',str(numero)) in re.sub(r'\D','',l.get('text','')))
+        e=min(box.left,int(linha['left']));t=min(box.top,int(linha['top']))
+        d=max(box.left+box.width,int(linha['left']+linha['width']));b=max(box.top+box.height,int(linha['top']+linha['height']))
+        atual=self.pg.screenshot(region=area)
+        if atual.crop((e,t,d,b)).tobytes()!=captura.crop((e,t,d,b)).tobytes():return None
+        self._ancora_numero_consulta=box
+        self.log('Linha reconhecida pelo número completo do processo e caixa por contraste; conferir resultado único antes de F12.')
+        return leitura
 
     def caixa_resultado_visivel(self):
         from pyscreeze import Box
@@ -514,6 +588,12 @@ class ConsultaConferida:
                         self.log('Caixa da mesma linha reconhecida por borda/contraste: '+('marcada' if estado else 'desmarcada')+'.')
                         self._ultimo_estado_contraste=assinatura
                     return absoluto,estado,fundo
+            leitura=self.caixa_resultado_por_numero()
+            if leitura is not None:
+                c,estado,fundo=leitura
+                absoluto=Box(int(x+c.left),int(y+c.top),int(c.width),int(c.height))
+                self._ultima_caixa_resultado=absoluto
+                return absoluto,estado,fundo
             self._ultima_caixa_resultado = None
             return None,None,None
         caixa,estado,fundo = candidatos[0]

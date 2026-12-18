@@ -85,6 +85,12 @@ class Consulta(BaseConsulta):
   x.pg.screenshot.return_value=Image.new('RGB',(1000,700),'gray');self.clock+=3
   x.ler_ocr_consulta.return_value=[dict(text='Mostrando 1 de 10',left=300,top=300,width=130,height=20)]
   self.assertIsNone(x.localizar('obs_rodape',tempo=0,opcional=True));self.assertEqual(x.ler_ocr_consulta.call_count,2)
+ def test_animacao_fora_do_rodape_nao_invalida_ocr(self):
+  from PIL import ImageDraw
+  x=self.x;antes=Image.new('RGB',(1000,700),'white');depois=antes.copy();ImageDraw.Draw(depois).rectangle((0,0,40,40),fill='blue')
+  x.pg.screenshot.side_effect=[antes,depois]
+  x.ler_ocr_consulta.return_value=[dict(text='Mostrando 1 de 1',left=300,top=300,width=130,height=20)]
+  self.assertEqual(x.localizar('obs_rodape',tempo=0),Box(300,300,130,20))
  def test_tela_mudou_durante_ocr_nao_confirma(self):
   x=self.x;x.pg.screenshot.side_effect=[Image.new('RGB',(1000,700),'white'),Image.new('RGB',(1000,700),'gray')]
   x.ler_ocr_consulta.return_value=[dict(text='Mostrando 1 de 1',left=300,top=300,width=130,height=20)]

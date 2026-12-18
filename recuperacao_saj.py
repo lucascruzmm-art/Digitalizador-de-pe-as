@@ -142,7 +142,18 @@ def localizar_pagina(motor,titulo):
     import win32gui as w
     consulta=getattr(getattr(motor,'observador',None),'janela_consulta',None)
     base=int(getattr(consulta,'handle',0) or 0)
-    if not base or not w.IsWindow(base):return None
+    if not base or not w.IsWindow(base):
+        # A juntada pode iniciar sem jamais abrir o Fluxo/Pesquisar.
+        import win32process as pr
+        ativo=w.GetForegroundWindow()
+        if not ativo or not w.IsWindow(ativo):return None
+        raiz=w.GetAncestor(ativo,2) or ativo
+        nome=normalizar(w.GetWindowText(raiz))
+        esperado=getattr(getattr(motor,'observador',None),'pid_saj',None)
+        if not ('SISTEMA DE AUTOMACAO DA JUSTICA' in nome or nome.startswith('SAJPG')):return None
+        if esperado is not None and pr.GetWindowThreadProcessId(raiz)[1]!=esperado:return None
+        if not w.IsWindowVisible(raiz) or not w.IsWindowEnabled(raiz):return None
+        base=raiz
     raiz=w.GetAncestor(base,2) or base;paginas=set()
     def ler(h,extra):
         if not w.IsWindowVisible(h) or normalizar(w.GetWindowText(h))!=normalizar(titulo):return

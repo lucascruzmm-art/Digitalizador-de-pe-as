@@ -165,6 +165,11 @@ class LeitorWindows:
         base = int(getattr(consulta, 'handle', 0) or 0)
         if base and w.IsWindow(base) and ativo == (w.GetAncestor(base, 2) or base):
             return None  # A moldura principal conhecida não é um diálogo inesperado.
+        # Mesmo antes da primeira pesquisa, a moldura do SAJ não é modal.
+        titulo_ativo=normalizar(w.GetWindowText(ativo))
+        if ('SISTEMA DE AUTOMACAO DA JUSTICA' in titulo_ativo or titulo_ativo.startswith('SAJPG')):
+            if (w.GetAncestor(ativo,2) or ativo)==ativo and w.IsWindowEnabled(ativo):
+                return None
         dono = w.GetWindow(ativo, 4)
         classe = normalizar(w.GetClassName(ativo))
         modal = bool(dono and not w.IsWindowEnabled(dono)) or classe in (

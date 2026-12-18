@@ -1389,3 +1389,6 @@ Versão 1.4.16: alternativas Alt+S para Salvar e Alt+F para Fechar nas rotinas S
 
 ### Versão 1.4.17
 Limpar da Digitalização com alternativa Alt+L e conferência do campo Processo vazio antes de continuar.
+
+### Versão 1.4.18
+Correção da Digitalização iniciada sem o Fluxo e alternativa de reconhecimento da linha pelo CNJ completo antes do F12.
