@@ -1401,3 +1401,6 @@ Abertura por F12 sem depender da caixinha e retorno do foco da janela do própri
 
 ### Versão 1.4.21
 Abertura dos autos sem exigir leitura numérica após F12; prossegue para a busca de sigilo na árvore.
+
+### Versão 1.4.22
+Correção da localização do campo Processo nos autos e alternativa Alt+L se a limpeza por clique não for confirmada.

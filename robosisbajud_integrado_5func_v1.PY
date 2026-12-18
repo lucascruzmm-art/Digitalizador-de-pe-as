@@ -13,7 +13,7 @@ preparar_windows()
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.4.21'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.4.22'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -1171,7 +1171,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
-        self.log('Consulta SAJ 1.4.21 | Autos por F12 sem exigir caixa marcada | Resultado único e página dos autos aberta; sem exigir leitura numérica após F12.')
+        self.log('Consulta SAJ 1.4.22 | Autos por F12 sem exigir caixa marcada | Resultado único e página dos autos aberta; sem exigir leitura numérica após F12.')
         if 'peticoes' in self.acoes_integradas:
             validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
@@ -1917,7 +1917,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         import win32gui
         esquerda, topo, direita, baixo = win32gui.GetWindowRect(hwnd)
         self.autos_hwnd = int(hwnd)
-        self.autos_rotulo_relativo = None if rotulo is None else (int(rotulo.left - esquerda), int(rotulo.top - topo), int(rotulo.width), int(rotulo.height))
+        self.autos_rotulo_relativo = None if rotulo is None else (int(rotulo.left - esquerda), int(rotulo.top - topo), min(40,int(rotulo.width)), int(rotulo.height))
         self.autos_iniciados = True
         self.tela_atual = 'autos'
 
@@ -1968,6 +1968,56 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     hwnd=self.autos_hwnd;relativo=self.autos_rotulo_relativo
                     continue
             self.aguardar(min(.1,restante))
+
+    def localizar_campo_processo_autos(self,rotulo):
+        """Primeira caixa abaixo do rótulo; nunca a caixa do foro ou Outro nº."""
+        import win32gui as w
+        import win32process as p
+        from pyscreeze import Box
+        pagina=getattr(self,'autos_hwnd',None)
+        if getattr(self,'tela_atual','')!='autos' or not pagina or rotulo is None:return None
+        self.verificar()
+        ativo=w.GetForegroundWindow()
+        if not ativo or not w.IsWindow(pagina):return None
+        pid=p.GetWindowThreadProcessId(pagina)[1]
+        if ((w.GetAncestor(ativo,2) or ativo)!=(w.GetAncestor(pagina,2) or pagina)
+                or p.GetWindowThreadProcessId(ativo)[1]!=pid or not w.IsWindowEnabled(pagina)):return None
+        caixas=[]
+        def ler(h,_):
+            if ('EDIT' not in w.GetClassName(h).upper() or not w.IsWindowVisible(h)
+                    or p.GetWindowThreadProcessId(h)[1]!=pid):return
+            l,t,r,b=w.GetWindowRect(h)
+            if not (abs(l-rotulo.left)<=25 and rotulo.top+rotulo.height-3<=t<=rotulo.top+rotulo.height+35
+                    and 35<=r-l<=300 and 12<=b-t<=40):return
+            sobre=w.WindowFromPoint(((l+r)//2,(t+b)//2))
+            if sobre==h or w.IsChild(h,sobre):caixas.append((h,Box(l,t,r-l,b-t)))
+        w.EnumChildWindows(pagina,ler,None)
+        if len(caixas)!=1:return None
+        h,caixa=caixas[0]
+        if not w.IsWindowEnabled(h):return None
+        return caixa
+
+    def clicar_campo_processo(self,pausa=.5):
+        if getattr(self,'tela_atual','')=='autos':
+            rotulo=self.localizar_rotulo_processo()
+            campo=self.localizar_campo_processo_autos(rotulo)
+            if campo is not None:
+                self.verificar()
+                if not self.saj_disponivel(campo):raise RuntimeError('Campo Processo dos autos encoberto; número não preenchido.')
+                self.pg.click(int(campo.left+min(20,campo.width//2)),int(campo.top+campo.height//2))
+                self.aguardar(pausa)
+                return
+        return super().clicar_campo_processo(pausa=pausa)
+
+    def verificar_campo_limpo_visual(self,rotulo):
+        if getattr(self,'tela_atual','')=='autos':
+            campo=self.localizar_campo_processo_autos(rotulo)
+            if campo is not None:
+                if not self.saj_disponivel(campo):return None
+                self.verificar()
+                captura=self.pg.screenshot(region=tuple(map(int,campo)))
+                return principal.campo_limpo_visual(captura,(min(20,int(campo.width)//2),int(campo.height)//2))
+        return super().verificar_campo_limpo_visual(rotulo)
 
     def reconhecer_autos_pelo_cabecalho(self, registro):
         """Confere título e CNJ nativo, sem depender da raiz rolada."""
@@ -2403,7 +2453,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 l,c,r,f=w.GetWindowRect(h)
                 if pe<=l<r<=min(pd,pe+400) and pt<=c<f<=min(pb,pt+180):
                     sobre=w.WindowFromPoint(((l+r)//2,(c+f)//2))
-                    if sobre==h or w.IsChild(h,sobre):rotulos.append(Box(l,c,r-l,f-c))
+                    if sobre==h or w.IsChild(h,sobre):rotulos.append(Box(l,c,min(40,r-l),f-c))
         ler(pagina,None);w.EnumChildWindows(pagina,ler,None)
         if len(titulos)!=1:return None
         if w.GetForegroundWindow()!=ativo:return None
@@ -3218,11 +3268,12 @@ class MotorIntegrado(MotorPrincipalAprovado):
     def limpar_para_proximo(self, recuperar=False):
         if getattr(self,'tela_atual','')=='autos' and getattr(self,'autos_hwnd',None):
             retorno=getattr(self,'_liberacao_concluida_aguarda_limpeza',False)
-            with self.supervisor.prazo('limpar e conferir campo Processo nos autos',15 if retorno else 8):
+            with self.supervisor.prazo('limpar e conferir campo Processo nos autos',15):
                 if retorno:
                     self.etapa('retornar aos autos após liberação')
                     navegacao.retornar_autos_apos_liberacao(self)
                 self.etapa('limpar os autos para o próximo processo')
+                via_atalho=retorno
                 if retorno:
                     navegacao.limpar_autos(self)
                 else:
@@ -3230,15 +3281,14 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     caixa=nativo[1] if nativo is not None and nativo[2] else None
                     if nativo is not None and not nativo[2]:
                         raise RuntimeError('Limpar dos autos está desabilitado.')
-                    if caixa is None:
-                        caixa=self.localizar_limpar_autos_visual()
                     if caixa is None or not self.saj_disponivel(caixa):
                         navegacao.diagnosticar(self,'Limpar não confirmado no rodapé; tentar Alt+L somente após conferir autos e ausência de diálogo')
                         navegacao.limpar_autos(self)
+                        via_atalho=True
                     else:
                         self.pg.click(int(caixa.left+caixa.width//2),int(caixa.top+caixa.height//2))
                 self.aguardar(.15)
-                limite=time.monotonic()+5
+                limite=time.monotonic()+(5 if via_atalho else 2)
                 while True:
                     self.verificar()
                     rotulo=self.localizar_rotulo_processo(tempo=0,opcional=True)
@@ -3249,7 +3299,13 @@ class MotorIntegrado(MotorPrincipalAprovado):
                             self.log('Autos limpos e campo Processo conferido; seguir imediatamente para o próximo número.')
                             return
                     if time.monotonic()>=limite:
-                        raise RuntimeError('O campo Processo dos autos não confirmou a limpeza em 5 segundos.')
+                        if not via_atalho:
+                            self.log('Limpeza por clique não confirmada; tentar Alt+L uma vez nos autos e conferir novamente o campo Processo.')
+                            navegacao.limpar_autos(self)
+                            via_atalho=True
+                            limite=time.monotonic()+5
+                            continue
+                        raise RuntimeError('Limpeza do campo Processo não confirmada após Limpar/Alt+L; próximo número ainda não preenchido.')
                     self.aguardar(.1)
         with self.supervisor.prazo('limpar e conferir campo Processo', 30):
             return super().limpar_para_proximo(recuperar=recuperar)
@@ -3771,7 +3827,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.4.21', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.4.22', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -4377,7 +4433,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Button(cabecalho,text='Versão 1.4.21 ↻',command=self.verificar_atualizacoes,bg='#255b93',fg='#ffffff',activebackground='#306da9',activeforeground='#ffffff',bd=0,cursor='hand2',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Button(cabecalho,text='Versão 1.4.22 ↻',command=self.verificar_atualizacoes,bg='#255b93',fg='#ffffff',activebackground='#306da9',activeforeground='#ffffff',bd=0,cursor='hand2',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)
