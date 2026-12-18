@@ -28,6 +28,22 @@ class Cadastro(unittest.TestCase):
   x.pg=NS(click=Mock(),hotkey=Mock(),screenshot=Mock(return_value='captura'));x.processo_confirmado=True;x.linha=Mock(return_value='PET1');x._alvo_salvar_peticao=('nativo:12345','PET1')
  def test_formulario_com_titulo_e_rodape_fora_da_tela(self):
   self.assertEqual(self.x.localizar_cadastro_nativo(),2);self.assertTrue(self.x.cadastro_cortado(2))
+ def test_titulo_cortado_pode_ser_reconhecido_sem_imagem(self):
+  with patch.object(m.peticoes.Motor,'localizar',return_value=None):
+   caixa=self.x.localizar('titulo',tempo=0)
+  self.assertEqual((caixa.left,caixa.top),(200,-30))
+ def test_seta_unica_na_area_visivel_sem_ancora_calibrada(self):
+  from collections import namedtuple
+  box=namedtuple('Box','left top width height')(600,100,18,18)
+  self.x.ref=Mock(return_value='imagem');self.x.pg.locateAllOnScreen=Mock(return_value=[box])
+  with patch.object(m.peticoes.Motor,'localizar',return_value=None):self.assertEqual(self.x.localizar('carregar_processo_atual',tempo=0),box)
+  self.assertEqual(self.x.pg.locateAllOnScreen.call_args.kwargs['region'],(200,0,850,220))
+ def test_seta_ambigua_nao_e_escolhida(self):
+  from collections import namedtuple
+  box=namedtuple('Box','left top width height')
+  self.x.ref=Mock(return_value='imagem');self.x.pg.locateAllOnScreen=Mock(return_value=[box(600,100,18,18),box(640,100,18,18)])
+  with patch.object(m.peticoes.Motor,'localizar',return_value=None):
+   with self.assertRaisesRegex(RuntimeError,'Mais de uma seta'):self.x.localizar('carregar_processo_atual',tempo=0)
  def test_estado_nativo_independente_de_calibragem(self):
   self.marcado=True;self.assertIs(self.x.estado_sigilo()[0],True)
   self.marcado=False;self.assertIs(self.x.estado_sigilo()[0],False);self.assertEqual(self.x.protocolo(),'nativo:12345')

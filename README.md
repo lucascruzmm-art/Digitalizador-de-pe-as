@@ -1413,3 +1413,6 @@ Trocas de Digitalização para sigilo e de Autos para Observação fecham a tela
 
 ### Versão 1.4.25
 Cadastro de petições com exibição parcial: controles nativos, atalhos no rodapé cortado e fechamento confirmado antes de F5.
+
+### Versão 1.4.26
+Concluído o suporte ao título cortado do cadastro e à localização do carregamento na área visível; preservados os atalhos e a conferência de fechamento da 1.4.25.

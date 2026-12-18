@@ -2,7 +2,7 @@
 import sys,os,time,tkinter as tk,importlib.machinery,importlib.util
 from pathlib import Path
 from types import SimpleNamespace as NS
-from unittest.mock import Mock
+from unittest.mock import Mock,patch
 import win32gui as w,win32api,win32con as k,pyautogui as pg
 b=Path(__file__).resolve().parents[1];sys.path.insert(0,str(b));loader=importlib.machinery.SourceFileLoader('integrado_cortado_windows',str(b/'robosisbajud_integrado_5func_v1.PY'));spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m)
 import peticoes_sigilosas.cadastro_adaptativo as c
@@ -25,6 +25,8 @@ try:
  aux.bind('<Alt-s>',salvar_evento);aux.bind('<Alt-f>',fechar_evento);aux.update();aux.focus_force();esperar(.2)
  x=object.__new__(m.PeticoesIntegradas);x.pid=os.getpid();x.pg=pg;x.verificar=x.log=Mock();x.contexto=Mock(return_value=h);x.aguardar=esperar;x.integrador=NS();x.processo_confirmado=True;x.linha=Mock(return_value='PET1')
  assert x.localizar_cadastro_nativo()==h;assert x.cadastro_cortado(h)
+ with patch.object(m.peticoes.Motor,'localizar',return_value=None):
+  assert x.localizar('titulo',tempo=0) is not None
  assert x.protocolo()=='nativo:12345/2026'
  w.SendMessage(sigilo,k.BM_SETCHECK,k.BST_CHECKED,0);esperar(.1);assert x.estado_sigilo()[0] is True
  caixa=x.estado_sigilo()[1];pg.click(int(caixa.left+12),int(caixa.top+caixa.height//2));esperar(.15);assert x.estado_sigilo()[0] is False

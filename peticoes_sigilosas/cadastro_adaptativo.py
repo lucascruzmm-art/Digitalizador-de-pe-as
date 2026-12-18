@@ -91,6 +91,39 @@ class CadastroAdaptativo:
  def localizar_cadastro_nativo(self):
   self.contexto()
   return formulario(self)
+ def localizar(self,chave,tempo=10,opcional=False):
+  if chave not in ('titulo','carregar_processo_atual'):return super().localizar(chave,tempo=tempo,opcional=opcional)
+  try:caixa=super().localizar(chave,tempo=0,opcional=True)
+  except ValueError:caixa=None # Área calibrada pode ter saído da tela.
+  if caixa is not None:return caixa
+  pagina=self.localizar_cadastro_nativo()
+  if pagina is None:return super().localizar(chave,tempo=tempo,opcional=opcional)
+  import win32gui as w
+  from pyscreeze import Box
+  e,t,d,b=w.GetWindowRect(pagina)
+  if chave=='titulo':
+   self.log('Título do cadastro não visível por imagem; formulário confirmado pelos controles do Windows.')
+   return Box(e,t,min(300,d-e),min(24,b-t))
+  # A seta de carregar continua sendo reconhecida pela imagem aprovada,
+  # agora na parte visível do formulário, sem depender do título cortado.
+  l,c,r,f=area_util(pagina);l=max(l,e);c=max(c,t);r=min(r,d);f=min(f,b,t+250)
+  if l>=r or c>=f:return None if opcional else super().localizar(chave,tempo=tempo,opcional=opcional)
+  limite=time.monotonic()+tempo
+  while True:
+   self.contexto()
+   try:alvos=list(self.pg.locateAllOnScreen(self.ref(chave),confidence=.95,region=(l,c,r-l,f-c)))
+   except Exception as exc:
+    if type(exc).__name__!='ImageNotFoundException':raise
+    alvos=[]
+   unicos=[]
+   for caixa in alvos:
+    if not any(abs(caixa.left-a.left)<6 and abs(caixa.top-a.top)<6 for a in unicos):unicos.append(caixa)
+   if len(unicos)>1:raise RuntimeError('Mais de uma seta de carregar processo no cadastro; nenhum clique enviado.')
+   if unicos:return unicos[0]
+   if time.monotonic()>=limite:
+    if opcional:return None
+    raise RuntimeError('Seta de carregar processo não localizada na área visível do cadastro.')
+   self.aguardar(.1)
  def cadastro_cortado(self,pagina):
   import win32gui as w
   e,t,d,b=w.GetWindowRect(pagina);l,c,r,f=area_util(pagina)
