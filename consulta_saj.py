@@ -283,18 +283,42 @@ class ConsultaConferida:
         self.pid_saj = pid
         return janela
 
+    def retornar_foco_do_robo(self):
+        # Retoma apenas quando o próprio aplicativo tomou foco, nunca de outro programa.
+        import os
+        try:
+            import win32gui as w
+            import win32process as p
+        except ImportError:return False
+        janela=getattr(self,'janela_consulta',None)
+        base=int(getattr(janela,'handle',0) or 0)
+        ativo=w.GetForegroundWindow()
+        if not base or not ativo or not w.IsWindow(base):return False
+        if p.GetWindowThreadProcessId(ativo)[1]!=os.getpid():return False
+        raiz=w.GetAncestor(base,2) or base
+        esperado=getattr(self,'pid_saj',None)
+        if esperado is None or p.GetWindowThreadProcessId(raiz)[1]!=esperado:return False
+        if not w.IsWindowEnabled(raiz) or not w.IsWindowVisible(raiz):return False
+        self.verificar()
+        try:w.SetForegroundWindow(raiz)
+        except Exception:return False
+        self.log('Foco devolvido da janela do robô à consulta SAJ conhecida; nenhum comando de documentos enviado.')
+        return True
+
     def verificar_foco_consulta(self):
         # Uma troca transitória de foco após Alt+C não é falha imediata da linha.
         # Aguarda sem ativar outro programa nem enviar teclas enquanto encoberto.
-        limite = time.monotonic()+5
+        prazo=20 if getattr(self,'_consulta_abertura_autos',False) else 5
+        limite = time.monotonic()+prazo
         avisou = False
         while True:
             self.verificar()
             try:
                 return self.janela_pesquisa_conferida()
             except ConsultaIndisponivel as exc:
+                self.retornar_foco_do_robo()
                 if time.monotonic() >= limite:
-                    raise RuntimeError('O SAJ não recuperou o foco da pesquisa em 5 segundos. '
+                    raise RuntimeError('O SAJ não recuperou o foco da pesquisa em '+str(prazo)+' segundos. '
                                        + str(exc)) from None
                 if not avisou:
                     self.log('Aguardando o foco voltar à consulta do SAJ, sem enviar teclas.')

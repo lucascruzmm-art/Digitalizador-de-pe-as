@@ -13,7 +13,7 @@ preparar_windows()
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.4.19'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.4.20'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -271,8 +271,27 @@ class ObservadorIntegrado(editor_observacao.EditorConferido, consulta_fluxo.Cons
         self.integrador.conferir_continuidade()
         self.integrador.conferir_pendencia()
 
+    def aguardar_grade_limpa(self,tempo=5):
+        if getattr(self,'_consulta_abertura_autos',False):return
+        return super().aguardar_grade_limpa(tempo=tempo)
+
     def aguardar_consulta(self):
         self.integrador.monitorar_pendencias = True
+        if getattr(self,'_consulta_abertura_autos',False):
+            self.etapa('aguardar resultado único da consulta para F12, sem marcar caixa')
+            limite=time.monotonic()+20
+            anterior=None
+            while time.monotonic()<limite:
+                self.verificar()
+                self.verificar_foco_consulta()
+                rodape=self.localizar('obs_rodape',tempo=0,opcional=True)
+                atual=tuple(rodape) if rodape is not None else None
+                if atual is not None and atual==anterior:
+                    self.log('Resultado único confirmado; seguir diretamente para F12, sem exigir caixa marcada.')
+                    return True
+                anterior=atual
+                self.aguardar(.2)
+            return False
         return super().aguardar_consulta()
 
 def ler_arvore_com_ocr_windows(imagem, verificar, tempo=15):
@@ -1152,7 +1171,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
-        self.log('Consulta SAJ 1.4.19 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
+        self.log('Consulta SAJ 1.4.20 | Autos por F12 sem exigir caixa marcada | Resultado único e número nos autos conferidos.')
         if 'peticoes' in self.acoes_integradas:
             validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
@@ -2353,10 +2372,13 @@ class MotorIntegrado(MotorPrincipalAprovado):
     def consultar_fluxo_e_abrir_autos(self, registro):
         self.garantir_fluxo()
         self.etapa('consultar o primeiro processo pelo Fluxo → Pesquisar → Alt+C')
-        self.observador.consultar_processo(registro)
-        self.observador.verificar_foco_consulta()
-        self.etapa('selecionar e conferir a linha do processo antes de F12')
-        self.observador.selecionar_processo(registro)
+        anterior=getattr(self.observador,'_consulta_abertura_autos',False)
+        self.observador._consulta_abertura_autos=True
+        try:
+            self.observador.consultar_processo(registro)
+            self.observador.verificar_foco_consulta()
+        finally:
+            self.observador._consulta_abertura_autos=anterior
         self.etapa('abrir Visualização de Autos com F12, somente na primeira consulta')
         self.monitorar_pendencias = True
         limite_pendencias = time.monotonic() + TEMPO_BUSCA_PENDENCIAS_INTEGRADO
@@ -3716,7 +3738,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.4.19', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.4.20', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -4322,7 +4344,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Button(cabecalho,text='Versão 1.4.19 ↻',command=self.verificar_atualizacoes,bg='#255b93',fg='#ffffff',activebackground='#306da9',activeforeground='#ffffff',bd=0,cursor='hand2',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Button(cabecalho,text='Versão 1.4.20 ↻',command=self.verificar_atualizacoes,bg='#255b93',fg='#ffffff',activebackground='#306da9',activeforeground='#ffffff',bd=0,cursor='hand2',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)

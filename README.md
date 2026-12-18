@@ -1395,3 +1395,6 @@ Correção da Digitalização iniciada sem o Fluxo e alternativa de reconhecimen
 
 ### Versão 1.4.19
 Consulta de atualização com duas fontes, maior prazo e diagnóstico de falhas. Metadados de atualização gerados automaticamente em cada compilação.
+
+### Versão 1.4.20
+Abertura por F12 sem depender da caixinha e retorno do foco da janela do próprio robô.
