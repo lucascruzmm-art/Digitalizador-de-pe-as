@@ -13,8 +13,8 @@ def esperar(t):
 try:
  estilo=c.WS_CHILD|c.WS_VISIBLE
  rotulo=w.CreateWindowEx(0,'STATIC','Processo',estilo,4,70,250,16,cliente,0,0,None)
- campo=w.CreateWindowEx(0,'EDIT','',estilo|c.WS_BORDER|c.WS_TABSTOP,4,92,96,24,cliente,0,0,None)
- foro=w.CreateWindowEx(0,'EDIT','8.26.0090',estilo|c.WS_BORDER|c.WS_TABSTOP,110,92,96,24,cliente,0,0,None)
+ campo=w.CreateWindowEx(0,'EDIT','',estilo|c.WS_BORDER|c.WS_TABSTOP|c.ES_AUTOHSCROLL,4,92,96,24,cliente,0,0,None)
+ foro=w.CreateWindowEx(0,'EDIT','8.26.0090',estilo|c.WS_BORDER|c.WS_TABSTOP|c.ES_AUTOHSCROLL,110,92,96,24,cliente,0,0,None)
  esperar(.2);l,t,r,b=w.GetWindowRect(rotulo);ancora=Box(l,t,40,b-t)
  x=object.__new__(m.MotorIntegrado);x.pg=pg;x.tela_atual='autos';x.autos_hwnd=h;x.verificar=x.log=x.etapa=Mock();x.aguardar=esperar;x.saj_disponivel=Mock(return_value=True);x.localizar_rotulo_processo=Mock(return_value=ancora)
  achado=x.localizar_campo_processo_autos(ancora);print('DIAGNOSTICO',{'campo':w.GetWindowRect(campo),'rotulo':tuple(ancora),'ativo':w.GetForegroundWindow(),'janela':h,'achado':achado});assert achado and tuple(achado)==tuple((lambda q:(q[0],q[1],q[2]-q[0],q[3]-q[1]))(w.GetWindowRect(campo)))
