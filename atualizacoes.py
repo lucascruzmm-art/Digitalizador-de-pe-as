@@ -1,5 +1,6 @@
 """Releases estáveis com instalador e SHA-256 fornecido pelo GitHub."""
 import urllib.error
+import socket,ssl,webbrowser
 import json,threading,urllib.request,re,queue,hashlib,os,subprocess
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -7,6 +8,8 @@ from janela_atualizacao import JanelaDownload
 class DownloadCancelado(Exception):pass
 URL='https://api.github.com/repos/lucascruzmm-art/Robo-Sisbajud/releases/latest'
 PREFIXO='https://github.com/lucascruzmm-art/Robo-Sisbajud/releases/download/'
+PAGINA='https://github.com/lucascruzmm-art/Robo-Sisbajud/releases/latest'
+MANIFESTO=PAGINA+'/download/atualizacao.json'
 def versao(s):
     m=re.fullmatch(r'v?(\d+)\.(\d+)\.(\d+)',s)
     return tuple(map(int,m.groups())) if m else None
@@ -18,13 +21,35 @@ def selecionar(j,atual):
         if re.fullmatch(r'Instalar_Robo_Sisbajud_[0-9.]+\.exe',a.get('name','')) and u.startswith(PREFIXO) and re.fullmatch(r'sha256:[0-9a-f]{64}',d) and 0<a.get('size',0)<=1024**3:
             return dict(versao=j['tag_name'],url=u,sha256=d[7:],size=a['size'])
     return None
+def motivo_consulta(exc):
+    if isinstance(exc,urllib.error.HTTPError):
+        if exc.code in (403,429):return 'acesso limitado ou bloqueado (HTTP '+str(exc.code)+')'
+        return 'resposta HTTP '+str(exc.code)
+    causa=getattr(exc,'reason',exc)
+    if isinstance(causa,(TimeoutError,socket.timeout)):return 'tempo de conexão esgotado'
+    if isinstance(causa,ssl.SSLError):return 'falha na verificação do certificado HTTPS'
+    if isinstance(exc,(ValueError,TypeError,KeyError)):return 'resposta de atualização inválida'
+    return 'falha de conexão; confira a rede ou o proxy'
 def consultar(atual):
-    req=urllib.request.Request(URL,headers={'Accept':'application/vnd.github+json','User-Agent':'Robo-Sisbajud'})
-    try:
-        with urllib.request.urlopen(req,timeout=4) as r:return selecionar(json.load(r),atual)
-    except urllib.error.HTTPError as exc:
-        if exc.code==404:return None
-        raise
+    erros=[]
+    # O arquivo público de cada release evita depender do limite da API.
+    for nome,url in (('Site do GitHub',MANIFESTO),('API do GitHub',URL)):
+        req=urllib.request.Request(url,headers={'Accept':'application/json','User-Agent':'Robo-Sisbajud','Cache-Control':'no-cache'})
+        try:
+            with urllib.request.urlopen(req,timeout=10) as r:
+                if url==MANIFESTO and (urlsplit(r.geturl()).hostname or '') not in ('github.com','release-assets.githubusercontent.com','objects.githubusercontent.com'):
+                    raise ValueError('Servidor de atualização inválido.')
+                dados=r.read(1024*1024+1)
+                if len(dados)>1024*1024:raise ValueError('Resposta grande demais.')
+                j=json.loads(dados)
+                if not isinstance(j,dict) or not versao(j.get('tag_name','')):raise ValueError('Versão inválida.')
+                info=selecionar(j,atual)
+                if versao(j['tag_name'])>versao(atual) and not info and not (j.get('draft') or j.get('prerelease')):
+                    raise ValueError('Instalador sem integridade confirmada.')
+                return info
+        except (OSError,ValueError,TypeError,KeyError) as exc:
+            erros.append(nome+': '+motivo_consulta(exc))
+    raise RuntimeError('Não foi possível consultar as duas fontes.\n'+'\n'.join(erros))
 def baixar(info,pasta,progresso=lambda n,t:None,cancelar=lambda:False):
     if not versao(info['versao']) or not info['url'].startswith(PREFIXO):raise ValueError('Origem do instalador inválida.')
     pasta=Path(pasta);pasta.mkdir(parents=True,exist_ok=True);destino=pasta/('Instalar_Robo_Sisbajud_'+info['versao'].lstrip('v')+'.exe');tmp=destino.with_suffix('.parcial')
@@ -99,12 +124,12 @@ def iniciar(app,atual,manual=False):
         threading.Thread(target=worker_download,daemon=True).start();app.root.after(150,poll_download)
     def worker():
         try:fila.put(('ok',consultar(atual)))
-        except Exception:fila.put(('erro',None))
+        except Exception as exc:fila.put(('erro',str(exc)))
     def poll():
         if ocupado(app) or getattr(app,'_controle_dialogo',None) is not None:app.root.after(1000,poll);return
         try:tipo,info=fila.get_nowait()
         except queue.Empty:app.root.after(200,poll);return
         app._atualizacao_consultando=False
-        if info:app.mostrar_aviso('Nova versão disponível',f'A versão {info["versao"]} está disponível.\nSua versão: {atual}',[('Baixar atualização',lambda:download(info)),('Lembrar depois',app.fechar_aviso_controle)])
-        elif manual:app.mostrar_aviso('Atualizações','Nenhuma atualização estável disponível.' if tipo=='ok' else 'Não foi possível consultar agora. Tente novamente mais tarde.',[('Fechar',app.fechar_aviso_controle)])
+        if tipo=='ok' and info:app.mostrar_aviso('Nova versão disponível',f'A versão {info["versao"]} está disponível.\nSua versão: {atual}',[('Baixar atualização',lambda:download(info)),('Lembrar depois',app.fechar_aviso_controle)])
+        elif manual:app.mostrar_aviso('Atualizações','Nenhuma atualização estável disponível.' if tipo=='ok' else str(info)+'\nVocê pode baixar o instalador pela página de versões.',([('Fechar',app.fechar_aviso_controle)] if tipo=='ok' else [('Abrir página de download',lambda:webbrowser.open(PAGINA)),('Fechar',app.fechar_aviso_controle)]))
     threading.Thread(target=worker,daemon=True).start();app.root.after(200,poll)

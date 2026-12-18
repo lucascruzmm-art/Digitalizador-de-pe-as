@@ -1,4 +1,4 @@
-import copy,hashlib,io,tempfile,unittest
+import copy,hashlib,io,tempfile,unittest,json,urllib.error,ssl
 from pathlib import Path
 from unittest.mock import patch
 import atualizacoes as a
@@ -19,6 +19,34 @@ class Atualizacoes(unittest.TestCase):
  def test_origem_e_digest_obrigatorios(self):
   for k,v in [('digest',None),('browser_download_url','https://example.org/a.exe'),('size',0)]:
    j=copy.deepcopy(self.release);j['assets'][0][k]=v;self.assertIsNone(a.selecionar(j,'1.4.1'))
+ def resposta(self):return Resposta(json.dumps(self.release).encode())
+ def test_site_publico_funciona_sem_api(self):
+  with patch.object(a.urllib.request,'urlopen',return_value=self.resposta()) as abrir:
+   self.assertEqual(a.consultar('1.4.1')['versao'],'v1.4.2')
+   self.assertEqual(abrir.call_count,1);self.assertEqual(abrir.call_args.args[0].full_url,a.MANIFESTO)
+   self.assertEqual(abrir.call_args.kwargs['timeout'],10)
+ def test_site_indisponivel_usa_api(self):
+  erro=urllib.error.HTTPError(a.MANIFESTO,404,'ausente',{},None)
+  with patch.object(a.urllib.request,'urlopen',side_effect=[erro,self.resposta()]) as abrir:
+   self.assertEqual(a.consultar('1.4.1')['versao'],'v1.4.2');self.assertEqual(abrir.call_args.args[0].full_url,a.URL)
+ def test_falha_nas_duas_fontes_tem_motivo(self):
+  erros=[TimeoutError(),urllib.error.HTTPError(a.URL,403,'limite',{},None)]
+  with patch.object(a.urllib.request,'urlopen',side_effect=erros):
+   with self.assertRaisesRegex(RuntimeError,'tempo de conexão esgotado') as exc:a.consultar('1.4.1')
+  self.assertIn('HTTP 403',str(exc.exception))
+ def test_resposta_invalida_nao_e_confundida_com_sem_atualizacao(self):
+  for dado in (b'<html>Proxy</html>',b'{}',b'[]'):
+   with patch.object(a.urllib.request,'urlopen',side_effect=[Resposta(dado),Resposta(dado)]):
+    with self.assertRaisesRegex(RuntimeError,'inválida'):a.consultar('1.4.1')
+ def test_manifesto_sem_integridade_nao_e_aceito(self):
+  j=copy.deepcopy(self.release);j['assets'][0]['digest']=None
+  with patch.object(a.urllib.request,'urlopen',side_effect=[Resposta(json.dumps(j).encode()),self.resposta()]):
+   self.assertEqual(a.consultar('1.4.1')['versao'],'v1.4.2')
+ def test_sem_novidade_nao_precisa_api(self):
+  with patch.object(a.urllib.request,'urlopen',return_value=self.resposta()) as abrir:
+   self.assertIsNone(a.consultar('1.4.2'));self.assertEqual(abrir.call_count,1)
+ def test_certificado_tem_diagnostico_sem_desativar_https(self):
+  self.assertIn('certificado',a.motivo_consulta(urllib.error.URLError(ssl.SSLCertVerificationError('certificado'))))
  def test_download_integro(self):
   with tempfile.TemporaryDirectory() as d,patch.object(a.urllib.request,'urlopen',return_value=Resposta(self.conteudo)):
    p=a.baixar(a.selecionar(self.release,'1.4.1'),d);self.assertEqual(p.read_bytes(),self.conteudo);self.assertFalse(list(Path(d).glob('*.parcial')))

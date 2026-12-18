@@ -1392,3 +1392,6 @@ Limpar da Digitalização com alternativa Alt+L e conferência do campo Processo
 
 ### Versão 1.4.18
 Correção da Digitalização iniciada sem o Fluxo e alternativa de reconhecimento da linha pelo CNJ completo antes do F12.
+
+### Versão 1.4.19
+Consulta de atualização com duas fontes, maior prazo e diagnóstico de falhas. Metadados de atualização gerados automaticamente em cada compilação.
