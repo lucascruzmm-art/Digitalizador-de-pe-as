@@ -4,7 +4,7 @@ from pathlib import Path
 from openpyxl import Workbook
 from openpyxl.styles import Font,PatternFill,Alignment
 b=Path(__file__).resolve().parents[1]
-fontes=['robosisbajud_integrado_5func_v1.PY','robo_sisbajud_v9.py','consulta_saj.py','robo_observacao_v12.py','editor_observacao.py','peticoes_sigilosas/robo_retira_sigilo_peticao_v1.py','robo_transicao_fila_v1.py','recuperacao_saj.py','saj_continuidade.py','atalhos_saj.py']
+fontes=['robosisbajud_integrado_5func_v1.PY','robo_sisbajud_v9.py','consulta_saj.py','robo_observacao_v12.py','editor_observacao.py','peticoes_sigilosas/robo_retira_sigilo_peticao_v1.py','robo_transicao_fila_v1.py','recuperacao_saj.py','saj_continuidade.py','atalhos_saj.py','peticoes_sigilosas/cadastro_adaptativo.py']
 resumo=[
 ('Todas','Contagem inicial','Fixa','3 s','Uma vez no início da execução; não a cada processo.'),
 ('Todas','Digitação do processo nos autos','Por tecla','0,1 s/dígito','20 dígitos correspondem a 2 s de intervalos; mais 0,5 s após Home, 0,5 s após digitar e 0,5 s após Tab.'),
@@ -13,6 +13,7 @@ resumo=[
 ('Abertura pelo Fluxo','Após F12','Mínimo fixo / limite','2 s / 20 s','Abertura usa título e árvore; sem OCR numérico obrigatório. Com Observação, autos são fechados e a próxima linha exige nova abertura. Chamadas internas podem acrescentar tempo.'),
 ('Autos / sigilo','Árvore disponível','Limite','15 s','Nova verificação a cada até 0,2 s; não é pausa fixa de 15 s.'),
 ('Autos / sigilo','Preparação do foco da árvore','Limite','2 s','Além da localização da árvore; verificações a cada 0,1 s e pausa de 0,15 s após o clique.'),
+('Sigilo de petição','Cadastro parcialmente fora da tela','Limites','3 s para reler dados; 5 s para confirmar fechamento','Rodapé cortado usa Alt+S/Alt+F; estado desconhecido permanece pendente; F5 só após fechar o cadastro.'),
 ('Sigilo de petição','Clique no Cadastro','Fixa padrão','0,25 s','Pausa de clique da base de petições; algumas chamadas especificam outra pausa.'),
 ('Sigilo de petição','Conferência dos dados','Limite','0,5 s','Verificações a cada 0,02 s; não inclui inventário/abertura/salvamento.'),
 ('Sigilo de petição','Após salvar / atualizar lista','Limite','até 15 s em cada conferência','Base tem aguardar_saj_apos_salvar com mínimo de 3 s. Inventário identifica cada ponto; não somar máximos automaticamente.'),
@@ -69,7 +70,7 @@ class Visita(ast.NodeVisitor):
   self.generic_visit(n)
 for arquivo in fontes:Visita(arquivo).visit(ast.parse((b/arquivo).read_text(encoding='utf-8-sig')))
 notas=wb.create_sheet('Como ler');notas.append(['Nota']);
-for s in ['Versão de referência: 1.4.24. Levantamento estático do código, não medição de execução real.','Pausa fixa é uma espera solicitada; limite termina antes quando a condição é satisfeita.','Não somar todos os limites para estimar tempo por processo: há alternativas, laços e caminhos não executados.','O inventário inclui métodos de módulos-base e rotinas avulsas; uma sobrescrita do integrado pode substituí-los. O Resumo identifica as diferenças principais.','Tempo=0 ainda realiza localização/captura; esse custo não aparece como pausa fixa.','Digitação, captura, OCR, latência da máquina virtual e resposta do SAJ acrescentam tempo.','Esperas podem ser interrompidas pelo mecanismo de pausa; retomadas e falhas possuem caminhos próprios.','Fontes e linhas permitem conferir cada chamada. O relatório não altera tempos nem executa operações judiciais.']:notas.append([s])
+for s in ['Versão de referência: 1.4.25. Levantamento estático do código, não medição de execução real.','Pausa fixa é uma espera solicitada; limite termina antes quando a condição é satisfeita.','Não somar todos os limites para estimar tempo por processo: há alternativas, laços e caminhos não executados.','O inventário inclui métodos de módulos-base e rotinas avulsas; uma sobrescrita do integrado pode substituí-los. O Resumo identifica as diferenças principais.','Tempo=0 ainda realiza localização/captura; esse custo não aparece como pausa fixa.','Digitação, captura, OCR, latência da máquina virtual e resposta do SAJ acrescentam tempo.','Esperas podem ser interrompidas pelo mecanismo de pausa; retomadas e falhas possuem caminhos próprios.','Fontes e linhas permitem conferir cada chamada. O relatório não altera tempos nem executa operações judiciais.']:notas.append([s])
 for sh in wb:
  sh.freeze_panes='A2';sh.auto_filter.ref=sh.dimensions
  for c in sh[1]:c.font=Font(bold=True,color='FFFFFF');c.fill=PatternFill('solid',fgColor='07376E')
@@ -78,5 +79,5 @@ for sh in wb:
  for col in sh.columns:
   letra=col[0].column_letter;sh.column_dimensions[letra].width=min(75,max(18,max(len(str(c.value or '')) for c in list(col)[:40])*.65))
  sh.sheet_view.zoomScale=85
-saida=Path(sys.argv[1]) if len(sys.argv)>1 else b/'dist/instalador/RELATORIO_ESPERAS_SAJ_1.4.24.xlsx';saida.parent.mkdir(parents=True,exist_ok=True);wb.save(saida)
+saida=Path(sys.argv[1]) if len(sys.argv)>1 else b/'dist/instalador/RELATORIO_ESPERAS_SAJ_1.4.25.xlsx';saida.parent.mkdir(parents=True,exist_ok=True);wb.save(saida)
 print(f'Relatório: {len(resumo)} itens de resumo; {inv.max_row-1} pontos inventariados.')

@@ -24,7 +24,7 @@ class Windows:
    if h in self.visible and l<=pt[0]<r and t<=pt[1]<b:return h
   return 0
  def modules(self):
-  return {'win32gui':NS(IsWindow=lambda h:h in self.rect,GetForegroundWindow=lambda:self.active,
+  return {'win32api':NS(MonitorFromWindow=lambda *a:1,GetMonitorInfo=lambda h:{'Work':(0,0,1920,1080)}),'win32gui':NS(IsWindow=lambda h:h in self.rect,GetForegroundWindow=lambda:self.active,
    GetAncestor=lambda h,f:1 if h in self.rect else 99,GetWindowRect=lambda h:self.rect[h],
    GetWindowText=lambda h:self.names.get(h,''),GetClassName=lambda h:'SysTreeView32' if h in (3,6) else 'BUTTON' if h==4 else 'STATIC',
    GetParent=self.parent,IsChild=self.child,IsWindowVisible=lambda h:h in self.visible,
@@ -93,7 +93,7 @@ for modo,permitido in [('normal',True),('outra_peticao',False),('outro_protocolo
  if permitido:p.pg.hotkey.assert_called_once_with('alt','s')
 # Alt+S só conta como salvo se a mesma petição recarregada continuar desmarcada.
 for estado,ok in [(False,True),(True,False),(None,False)]:
- p=object.__new__(m.PeticoesIntegradas);p.integrador=NS();p.linha=Mock(return_value='peticao:1');p.arvore_nativa=True
+ p=object.__new__(m.PeticoesIntegradas);p.integrador=NS();p.linha=Mock(return_value='peticao:1');p.arvore_nativa=True;p.mensagem_arvore=Mock(return_value=10);p.aguardar=Mock()
  p.inicio_lista=Mock();p.atualizar_lista_apos_salvar=Mock();p.log=Mock()
  p.esperar_dados=Mock(return_value=(estado,None,'protocolo-a'))
  def salvar_base(self,protocolo):self._salvou_por_alt_s=True
@@ -101,6 +101,6 @@ for estado,ok in [(False,True),(True,False),(None,False)]:
   try:p.salvar('protocolo-a')
   except RuntimeError:assert not ok
   else:assert ok
- p.inicio_lista.assert_called_once();p.atualizar_lista_apos_salvar.assert_called_once_with('peticao:1')
+ p.inicio_lista.assert_not_called();p.atualizar_lista_apos_salvar.assert_called_once_with('peticao:1')
  assert p._alvo_salvar_peticao is None
 print('PASSOU: ausência de sigilo/liberação segue duas linhas sem recuperação nem espera de 6 s; Limpar pertence aos autos; botão Salvar nativo independe da imagem; Alt+S único com contexto e persistência conferidos; divergências rejeitadas.')

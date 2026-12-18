@@ -1,0 +1,159 @@
+"""Leitura do Cadastro por controles nativos, inclusive rodapé fora da tela."""
+import re,time,unicodedata
+
+def normalizar(s):
+ return ' '.join(''.join(c for c in unicodedata.normalize('NFD',str(s)) if not unicodedata.combining(c)).replace('&','').upper().split())
+
+def mensagem(h,msg,wparam=0,lparam=0):
+ import ctypes
+ from ctypes import wintypes
+ f=ctypes.WinDLL('user32',use_last_error=True).SendMessageTimeoutW
+ f.argtypes=[wintypes.HWND,wintypes.UINT,wintypes.WPARAM,wintypes.LPARAM,wintypes.UINT,wintypes.UINT,ctypes.POINTER(ctypes.c_size_t)];f.restype=wintypes.LPARAM
+ resultado=ctypes.c_size_t()
+ return resultado.value if f(h,msg,wparam,lparam,2,250,ctypes.byref(resultado)) else None
+
+def texto_controle(h):
+ import ctypes
+ b=ctypes.create_unicode_buffer(1024)
+ r=mensagem(h,0x000D,len(b),ctypes.addressof(b))
+ return b.value if r is not None else None
+
+def controles(pagina,pid):
+ import win32gui as w,win32process as p
+ itens=[]
+ def ler(h,_):
+  if w.IsWindowVisible(h) and p.GetWindowThreadProcessId(h)[1]==pid:itens.append((h,normalizar(w.GetWindowText(h)),w.GetClassName(h).upper(),w.GetWindowRect(h)))
+ w.EnumChildWindows(pagina,ler,None)
+ return itens
+
+def formulario(motor):
+ pid=getattr(motor,'pid',None)
+ if pid is None:return None
+ import win32gui as w,win32process as p
+ ativos=[];titulos=[]
+ def ler(h,_):
+  if w.IsWindowVisible(h) and p.GetWindowThreadProcessId(h)[1]==pid:
+   ativos.append(h)
+   n=normalizar(w.GetWindowText(h))
+   if 'CADASTRO DE PETICOES INTERMEDIARIAS' in n and 'INCIDENTES PROCESSUAIS' in n:titulos.append(h)
+ def raiz(h,_):
+  if p.GetWindowThreadProcessId(h)[1]==pid:ler(h,None);w.EnumChildWindows(h,ler,None)
+ w.EnumWindows(raiz,None)
+ candidatos=set()
+ for h in titulos:
+  vistos=set()
+  while h and h not in vistos:
+   vistos.add(h);e,t,d,b=w.GetWindowRect(h)
+   if d-e>=400 and b-t>=250 and 'MDICLIENT' not in w.GetClassName(h).upper():candidatos.add(h);break
+   h=w.GetParent(h)
+ if not candidatos:
+  for h in ativos:
+   if normalizar(w.GetWindowText(h))!='SIGILO EXTERNO':continue
+   atual=w.GetParent(h);escolhido=None;vistos=set()
+   while atual and atual not in vistos:
+    vistos.add(atual)
+    if 'MDICLIENT' in w.GetClassName(atual).upper():break
+    nome=normalizar(w.GetWindowText(atual))
+    if 'SISTEMA DE AUTOMACAO DA JUSTICA' in nome or nome.startswith('SAJPG'):break
+    e,t,d,b=w.GetWindowRect(atual)
+    if d-e>=400 and b-t>=250:
+     cs=controles(atual,pid)
+     if any('PROTOCOLO' in n for _,n,_,_ in cs) and any('TREE' in c for _,_,c,_ in cs):escolhido=atual
+    atual=w.GetParent(atual)
+   if escolhido:candidatos.add(escolhido)
+ if len(candidatos)>1:raise RuntimeError('Mais de um cadastro de petições confirmado; nenhum atalho enviado.')
+ if not candidatos:return None
+ pagina=candidatos.pop()
+ if not w.IsWindowEnabled(pagina):raise RuntimeError('Cadastro bloqueado por outra janela; nenhum atalho enviado.')
+ return pagina
+
+def area_util(pagina):
+ import win32api
+ return tuple(win32api.GetMonitorInfo(win32api.MonitorFromWindow(pagina,2))['Work'])
+
+def acessivel(pagina,h,ret):
+ import win32gui as w
+ l,t,r,b=ret;e,c,d,f=area_util(pagina)
+ if not(e<=l<r<=d and c<=t<b<=f):return False
+ sobre=w.WindowFromPoint(((l+r)//2,(t+b)//2))
+ return sobre==h or bool(sobre and w.IsChild(h,sobre))
+
+def botao(motor,pagina,nome):
+ import win32gui as w
+ from pyscreeze import Box
+ alvos=[(h,r) for h,n,c,r in controles(pagina,motor.pid) if n==normalizar(nome) and ('BUTTON' in c or 'BITBTN' in c)]
+ if len(alvos)>1:raise RuntimeError('Mais de um botão '+nome+' no cadastro.')
+ if not alvos:return None
+ h,r=alvos[0];e,t,d,b=r
+ return h,Box(e,t,d-e,b-t),bool(w.IsWindowEnabled(h)),acessivel(pagina,h,r)
+
+class CadastroAdaptativo:
+ def localizar_cadastro_nativo(self):
+  self.contexto()
+  return formulario(self)
+ def cadastro_cortado(self,pagina):
+  import win32gui as w
+  e,t,d,b=w.GetWindowRect(pagina);l,c,r,f=area_util(pagina)
+  return e<l or t<c or d>r or b>f
+ def estado_sigilo(self,captura=None):
+  import win32gui as w
+  from pyscreeze import Box
+  pagina=self.localizar_cadastro_nativo()
+  if pagina is not None:
+   alvos=[(h,r) for h,n,c,r in controles(pagina,self.pid) if n=='SIGILO EXTERNO' and ('BUTTON' in c or 'CHECKBOX' in c)]
+   if len(alvos)>1:raise RuntimeError('Mais de uma caixa Sigilo externo no cadastro.')
+   if alvos:
+    h,r=alvos[0]
+    if not w.IsWindowEnabled(h):self._motivo_leitura='Sigilo externo realmente desabilitado pelo Windows';return None,None
+    if not acessivel(pagina,h,r):self._motivo_leitura='Caixa Sigilo externo fora da área acessível';return None,None
+    if w.GetWindowLong(h,-16)&15 in (2,3,5,6):
+     valor=mensagem(h,0x00F0)
+     if valor in (0,1):
+      self._motivo_leitura=None;e,t,d,b=r
+      return bool(valor),Box(e,t,d-e,b-t)
+  resultado=super().estado_sigilo(captura)
+  if resultado[0] is None:self._motivo_leitura='Sigilo externo não identificado; não presumir ausência de sigilo'
+  return resultado
+ def protocolo(self,captura=None):
+  pagina=self.localizar_cadastro_nativo()
+  if pagina is not None:
+   cs=controles(pagina,self.pid);rotulos=[r for _,n,_,r in cs if 'PROTOCOLO' in n and len(n)<60]
+   campos=[]
+   for l,t,r,b in rotulos:
+    campos.extend((h,ret) for h,_,c,ret in cs if 'EDIT' in c and abs(ret[0]-l)<=30 and b-4<=ret[1]<=b+35 and 60<=ret[2]-ret[0]<=500)
+   campos=list(dict.fromkeys(campos))
+   if len(campos)==1:
+    h,r=campos[0];texto=texto_controle(h)
+    if texto and re.search(r'\d',texto):return 'nativo:'+normalizar(texto)
+    if acessivel(pagina,h,r):
+     e,t,d,b=r;imagem=self.pg.screenshot(region=(e,t,d-e,b-t))
+     return self.api_peticoes.assinatura_protocolo(imagem)
+    return None
+   if self.cadastro_cortado(pagina):return None
+  return super().protocolo(captura)
+ def esperar_dados(self,tempo=None):
+  tempo=self.api_peticoes.TEMPO_CONFERENCIA if tempo is None else tempo
+  resultado=super().esperar_dados(tempo=tempo)
+  if resultado[0] is not None:return resultado
+  self.log('Dados da petição ainda não confirmados; reler a mesma seleção por até 3 segundos, sem alterar sigilo.')
+  return super().esperar_dados(tempo=3)
+ def preparar_retomada_cadastro(self,reabrir=False):
+  pagina=self.localizar_cadastro_nativo()
+  if pagina is not None and getattr(self,'arvore_nativa',None) and self.cadastro_cortado(pagina):
+   self.ativar_cadastro_nativo(pagina)
+   self.log('Cadastro parcialmente fora da tela: retomar pela árvore nativa, sem exigir título visível.')
+   return False
+  return super().preparar_retomada_cadastro(reabrir=reabrir)
+ def confirmar_fechamento_cadastro(self,pagina,tempo=5):
+  import win32gui as w
+  limite=time.monotonic()+tempo
+  while w.IsWindow(pagina) and w.IsWindowVisible(pagina):
+   self.verificar()
+   if time.monotonic()>=limite:raise RuntimeError('Alt+F/Fechar enviado, mas o cadastro continua aberto. F5 não enviado.')
+   self.aguardar(.1)
+  self.log('Fechamento real do cadastro confirmado pelo Windows; F5 liberado somente nos autos.')
+ def executar_no_processo_atual(self):
+  resultado=super().executar_no_processo_atual()
+  if self.nao_identificadas:
+   raise RuntimeError(f'Conferência incompleta: {self.nao_identificadas} petição(ões) com dados não confirmados; {self.salvas} retirada(s) já salva(s) preservada(s).')
+  return resultado

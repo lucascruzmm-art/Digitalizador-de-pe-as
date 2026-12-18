@@ -1410,3 +1410,6 @@ Esperas ajustadas conforme coluna Alterar; gravação da liberação com limite 
 
 ### Versão 1.4.24
 Trocas de Digitalização para sigilo e de Autos para Observação fecham a tela diretamente, sem Limpar antes.
+
+### Versão 1.4.25
+Cadastro de petições com exibição parcial: controles nativos, atalhos no rodapé cortado e fechamento confirmado antes de F5.

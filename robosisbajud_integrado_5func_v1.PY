@@ -13,7 +13,7 @@ preparar_windows()
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.4.24'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.4.25'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -598,7 +598,10 @@ def comando_rodape_nativo(pagina, nome, pid=None):
     return achados[0] if achados else None
 
 
-class PeticoesIntegradas(peticoes.Motor):
+from peticoes_sigilosas.cadastro_adaptativo import CadastroAdaptativo
+
+class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
+    api_peticoes=peticoes
     def __init__(self, integrador, registro):
         super().__init__(registro['processo'], integrador.parar,
                          lambda tipo, dados: integrador.evento('log', '[Petições] ' + str(dados)) if tipo == 'log' else None,
@@ -626,7 +629,9 @@ class PeticoesIntegradas(peticoes.Motor):
         pagina=self.localizar_cadastro_nativo()
         if pagina is None:
             return None
-        return comando_rodape_nativo(pagina,'Salvar',getattr(self,'pid',None))
+        from peticoes_sigilosas.cadastro_adaptativo import botao
+        nativo=botao(self,pagina,'Salvar')
+        return nativo[:3] if nativo is not None else None
 
     def localizar(self, chave, tempo=10, opcional=False):
         if chave=='salvar':
@@ -667,6 +672,14 @@ class PeticoesIntegradas(peticoes.Motor):
             if nativo is not None and not nativo[2]:raise atalhos.BotaoDesabilitado('Salvar da petição está desabilitado.')
         def buscar():
             conferir_peticao()
+            from peticoes_sigilosas.cadastro_adaptativo import botao
+            nativo=botao(self,pagina,nome)
+            if nativo is not None:
+                if not nativo[2]:raise atalhos.BotaoDesabilitado(nome+' do cadastro está desabilitado.')
+                if not nativo[3]:
+                    self.log('Rodapé fora da área acessível; '+nome+' por Alt+'+('S' if chave=='salvar' else 'F')+'.')
+                    return None
+                return nativo[1]
             return self.localizar(chave,tempo=1,opcional=True)
         def validar(caixa):
             self.contexto((int(caixa.left+caixa.width//2),int(caixa.top+caixa.height//2)));return True
@@ -675,7 +688,9 @@ class PeticoesIntegradas(peticoes.Motor):
             if chave=='salvar':
                 self._salvou_por_alt_s=via=='atalho'
                 self.integrador._acao_gravacao_incerta='peticoes'
-        return atalhos.acionar(self,nome,pagina,buscar,pid=getattr(self,'pid',None),ancora=ancora,validar_clique=validar,pausa=pausa,antes=antes)
+        via=atalhos.acionar(self,nome,pagina,buscar,pid=getattr(self,'pid',None),ancora=ancora,validar_clique=validar,pausa=pausa,antes=antes)
+        if chave=='fechar':self.confirmar_fechamento_cadastro(pagina)
+        return via
 
     def salvar(self, protocolo):
         identidade=self.linha()
@@ -687,10 +702,14 @@ class PeticoesIntegradas(peticoes.Motor):
                 # Sem imagem do botão, ausência da imagem não prova gravação.
                 # Sair da petição e recarregá-la antes de contabilizar a retirada.
                 ponto=None if getattr(self,'arvore_nativa',None) else self.ponto_peticao_selecionada()
-                self.inicio_lista()
                 if getattr(self,'arvore_nativa',None):
+                    raiz=self.mensagem_arvore(0x110A,0,0)
+                    if not raiz:raise RuntimeError('Raiz da árvore não disponível para reconferir a gravação.')
+                    self.mensagem_arvore(0x110B,9,raiz)
+                    self.aguardar(.1)
                     self.atualizar_lista_apos_salvar(identidade)
                 else:
+                    self.inicio_lista()
                     self.clicar_ponto(*ponto)
                 estado,_,atual=self.esperar_dados()
                 if self.linha()!=identidade or atual!=protocolo or estado is not False:
@@ -762,6 +781,8 @@ class PeticoesIntegradas(peticoes.Motor):
         return super().tecla(tecla, vezes)
 
     def registrar(self, numero, identidade, resultado):
+        if resultado.startswith('Sigilo externo desabilitado ou não identificado'):
+            resultado=str(getattr(self,'_motivo_leitura',None) or 'Dados da petição não confirmados')+' — petição pendente, sem alteração'
         detalhe = f'Petição {numero} ({identidade}): {resultado}'
         principal.gravar_historico(self.registro, self.integrador.fase, detalhe,
                                    self.integrador.acoes_integradas, 'peticoes', 'item')
@@ -1171,7 +1192,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
-        self.log('Consulta SAJ 1.4.24 | Autos por F12 sem exigir caixa marcada | Resultado único e página dos autos aberta; sem exigir leitura numérica após F12.')
+        self.log('Consulta SAJ 1.4.25 | Autos por F12 sem exigir caixa marcada | Resultado único e página dos autos aberta; sem exigir leitura numérica após F12.')
         if 'peticoes' in self.acoes_integradas:
             validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
@@ -3899,7 +3920,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.4.24', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.4.25', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -4505,7 +4526,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Button(cabecalho,text='Versão 1.4.24 ↻',command=self.verificar_atualizacoes,bg='#255b93',fg='#ffffff',activebackground='#306da9',activeforeground='#ffffff',bd=0,cursor='hand2',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Button(cabecalho,text='Versão 1.4.25 ↻',command=self.verificar_atualizacoes,bg='#255b93',fg='#ffffff',activebackground='#306da9',activeforeground='#ffffff',bd=0,cursor='hand2',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)
