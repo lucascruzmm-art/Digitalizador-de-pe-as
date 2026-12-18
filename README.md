@@ -1380,3 +1380,6 @@ Versão 1.4.13: indicador de todas as funções simplificado para Tempo e Média
 
 
 Versão 1.4.14: rótulos curtos de tempo e correção de documento no formato recebido → corrigido, em todas as funções.
+
+
+Versão 1.4.15: carinha vetorial aprovada nas barras, com tamanhos pequenos próprios; desktop com balança preservado.

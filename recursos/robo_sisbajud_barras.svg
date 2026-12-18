@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Robô Sisbajud — carinha para barras</title>
+  <rect width="32" height="32" rx="6" fill="#062347"/>
+  <g fill="#fff"><path d="M15 4h2v6h-2z"/><circle cx="16" cy="4" r="2"/><rect x="5.5" y="8" width="21" height="20" rx="6"/></g>
+  <g fill="#00ded4"><rect x="2" y="13" width="2.5" height="8" rx="1.25"/><rect x="27.5" y="13" width="2.5" height="8" rx="1.25"/></g>
+  <rect x="7" y="12" width="18" height="10" rx="4" fill="#062347"/>
+  <g fill="none" stroke-linecap="round"><path d="M9.8 17Q12 13.6 14.2 17M17.8 17Q20 13.6 22.2 17" stroke="#00ded4" stroke-width="1.6"/><path d="M13 24.1Q16 26.8 19 24.1" stroke="#062347" stroke-width="1.5"/></g>
+</svg>

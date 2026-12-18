@@ -10,7 +10,7 @@ dados.mkdir(parents=True,exist_ok=True)
 for p in (RAIZ/'aplicativo').rglob('*'):
     if not p.is_file() or '__pycache__' in p.parts:continue
     q=dados/p.relative_to(RAIZ/'aplicativo');q.parent.mkdir(parents=True,exist_ok=True)
-    substituir=p.suffix.lower() in ('.py','.bat','.md','.txt') or p.name in ('VERSAO.json','ORIGEM.json') or p.relative_to(RAIZ/'aplicativo').parts[0]=='recursos' and p.name in ('robo_sisbajud.png','robo_sisbajud.ico','robo_sisbajud_barras.png','robo_sisbajud_barras.ico')
+    substituir=p.suffix.lower() in ('.py','.bat','.md','.txt') or p.name in ('VERSAO.json','ORIGEM.json') or p.relative_to(RAIZ/'aplicativo').parts[0]=='recursos' and p.name in ('robo_sisbajud.png','robo_sisbajud.ico','robo_sisbajud_barras.png','robo_sisbajud_barras.ico','robo_sisbajud_barras_vetorial.png','robo_sisbajud_barras_vetorial.ico')
     if not q.exists() or substituir and q.read_bytes()!=p.read_bytes():
         tmp=q.with_name(q.name+'.atualizando');shutil.copy2(p,tmp);os.replace(tmp,q)
 sys.path.insert(0,str(dados));os.chdir(dados)

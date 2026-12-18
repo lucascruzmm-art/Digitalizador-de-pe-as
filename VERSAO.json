@@ -1,7 +1,7 @@
 {
-  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.14",
+  "titulo": "Robô Sisbajud TJSP - Integrado - Versão 1.4.15",
   "data": "2026-12-17",
-  "revisao": "rotulos_curtos_tempo_e_correcao_documento",
+  "revisao": "carinha_vetorial_aprovada_nas_barras",
   "situacao": "atualizacao_solicitada_pelo_usuario",
   "arquivo_principal": "robosisbajud_integrado_5func_v1.PY",
   "imagens": 57,

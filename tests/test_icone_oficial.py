@@ -17,4 +17,20 @@ class Icone(unittest.TestCase):
   with Image.open(b/'robo_sisbajud_barras.ico') as im:
    self.assertEqual(im.ico.sizes(),{(n,n) for n in (16,24,32,48,64,128,256)})
    for size in im.ico.sizes():self.assertEqual(im.ico.getimage(size).convert('RGBA').getchannel('A').getextrema(),(0,255))
+ def test_compilacao_preserva_tamanhos_opticos_aprovados(self):
+  import tempfile,shutil,importlib.util
+  b=Path(__file__).resolve().parents[1];spec=importlib.util.spec_from_file_location('gerar_icone_teste',b/'instalador/gerar_icone.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+  with tempfile.TemporaryDirectory() as tmp:
+   raiz=Path(tmp);(raiz/'recursos').mkdir();shutil.copytree(b/'recursos/icones_barras',raiz/'recursos/icones_barras')
+   destino=m.gerar(raiz,'robo_sisbajud_barras')
+   self.assertEqual(destino.read_bytes(),(b/'recursos/robo_sisbajud_barras.ico').read_bytes())
+   self.assertEqual(destino.read_bytes(),(raiz/'recursos/robo_sisbajud_barras_vetorial.ico').read_bytes())
+   with Image.open(destino) as ico:
+    for n in m.TAMANHOS:
+     with Image.open(b/'recursos/icones_barras'/f'carinha_{n}.png') as png:
+      self.assertEqual(ico.ico.getimage((n,n)).convert('RGBA').tobytes(),png.convert('RGBA').tobytes())
+  with Image.open(b/'recursos/robo_sisbajud_barras.png') as grande:
+   for n in (16,24):
+    with Image.open(b/'recursos/icones_barras'/f'carinha_{n}.png') as pequeno:
+     self.assertNotEqual(pequeno.convert('RGBA').tobytes(),grande.convert('RGBA').resize((n,n),Image.Resampling.LANCZOS).tobytes())
 if __name__=='__main__':unittest.main()
