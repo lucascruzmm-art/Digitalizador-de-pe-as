@@ -260,11 +260,8 @@ class EditorConferido:
         self.verificar()
         # O botão aprovado fica restrito à janela identificada do mesmo SAJ.
         regiao = self.regiao_janela(wrapper)
-        botao = self.localizar('obs_fechar', regiao=regiao, tempo=2)
-        if leitor.editor() != janela:
-            raise RuntimeError('A janela mudou antes de Fechar a observação pendente.')
-        self.api_consulta.janela_saj_no_ponto(botao)
-        self.pg.click(int(botao.left+botao.width//2), int(botao.top+botao.height//2))
+        if leitor.editor()!=janela:raise RuntimeError('A janela mudou antes de Fechar a observação.')
+        self.clicar('obs_fechar',regiao=regiao,pausa=0)
         limite = time.monotonic()+3
         import win32gui as w
         while w.IsWindow(janela) and w.IsWindowVisible(janela):
@@ -286,14 +283,9 @@ class EditorConferido:
         # A busca fica limitada à vizinhança do editor, não à tela inteira.
         area = self.api_consulta.normalizar_regiao(
             (max(0,titulo.left-35), max(0,titulo.top-15), 700, 550), self.pg.size())
-        botao = self.localizar('obs_fechar', regiao=area, tempo=2)
-        self.verificar()
-        atual = self.api_consulta.janela_saj_no_ponto(botao)
-        if int(atual.handle) != int(janela.handle):
-            raise RuntimeError('A janela mudou antes de Fechar a observação.')
-        confirmado = self.localizar('obs_titulo', regiao=area, tempo=.5)
+        confirmado=self.localizar('obs_titulo',regiao=area,tempo=.5)
         self.api_consulta.janela_saj_no_ponto(confirmado)
-        self.pg.click(int(botao.left+botao.width//2), int(botao.top+botao.height//2))
+        self.clicar('obs_fechar',regiao=area,pausa=0)
         self.aguardar_sumir('obs_titulo', tempo=3)
         self.log('Editor fechado pelo botão Fechar visual; identificação nativa dispensada.')
         return True

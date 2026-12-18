@@ -67,10 +67,10 @@ for acoes in [('peticoes',),('sigilo',),('peticoes','sigilo'),('peticoes','sigil
 # Salvar existe nativamente, mas a imagem habilitada não corresponde ao tema.
 w=Windows();w.names[2]='Cadastro de Petições Intermediárias e Incidentes Processuais';w.names[4]='Salvar'
 p=object.__new__(m.PeticoesIntegradas);p.integrador=NS();p.pid=42;p.contexto=Mock(return_value=1);p.verificar=Mock()
-p.localizar_cadastro_nativo=Mock(return_value=2);p.log=Mock();p.aguardar=Mock();p.pg=NS()
-p.clicar_ponto=Mock(side_effect=lambda *args:w.enabled.remove(4))
+p.localizar_cadastro_nativo=Mock(return_value=2);p.log=Mock();p.aguardar=Mock();p.pg=NS(click=Mock(side_effect=lambda *args:w.enabled.remove(4)),hotkey=Mock())
+p._alvo_salvar_peticao=('protocolo-a','peticao:1');p.processo_confirmado=True;p.linha=Mock(return_value='peticao:1');p.protocolo=Mock(return_value='protocolo-a');p.estado_sigilo=Mock(return_value=(False,None))
 with patch.dict(sys.modules,w.modules()),patch.object(m.peticoes.Motor,'localizar',side_effect=AssertionError('não depender da imagem')):
- p.clicar('salvar',pausa=.25);p.clicar_ponto.assert_called_once()
+ p.clicar('salvar',pausa=.25);p.pg.click.assert_called_once()
  w.hit=2
  assert p.localizar_em_captura('salvar',None) is None,'Salvar inativo deve confirmar estado mesmo com hit-test no pai'
  w.hit=None
@@ -78,7 +78,7 @@ with patch.dict(sys.modules,w.modules()),patch.object(m.peticoes.Motor,'localiza
  w.active=99;assert m.comando_rodape_nativo(2,'Salvar',42) is None
 # Alt+S: mesma petição/protocolo, caixa desmarcada, cadastro confirmado; uma emissão.
 for modo,permitido in [('normal',True),('outra_peticao',False),('outro_protocolo',False),('marcado',False),('sem_cadastro',False),('desabilitado',False)]:
- p=object.__new__(m.PeticoesIntegradas);p.integrador=NS();p.localizar=Mock(return_value=None)
+ p=object.__new__(m.PeticoesIntegradas);p.integrador=NS();p.localizar=Mock(return_value=None);p.pid=42;p.pg=NS(click=Mock(),hotkey=Mock());p.verificar=Mock()
  p.localizar_cadastro_nativo=Mock(return_value=None if modo=='sem_cadastro' else 2)
  p.salvar_nativo=Mock(return_value=(4,Box(50,713,45,22),False) if modo=='desabilitado' else None)
  p._alvo_salvar_peticao=('protocolo-a','peticao:1');p.processo_confirmado=True
@@ -89,8 +89,8 @@ for modo,permitido in [('normal',True),('outra_peticao',False),('outro_protocolo
   with patch.dict(sys.modules,Windows().modules()):p.clicar('salvar')
  except RuntimeError:assert not permitido,modo
  else:assert permitido,modo
- assert p.atalho.call_count==int(permitido)
- if permitido:p.atalho.assert_called_once_with('alt','s')
+ assert p.pg.hotkey.call_count==int(permitido)
+ if permitido:p.pg.hotkey.assert_called_once_with('alt','s')
 # Alt+S só conta como salvo se a mesma petição recarregada continuar desmarcada.
 for estado,ok in [(False,True),(True,False),(None,False)]:
  p=object.__new__(m.PeticoesIntegradas);p.integrador=NS();p.linha=Mock(return_value='peticao:1');p.arvore_nativa=True

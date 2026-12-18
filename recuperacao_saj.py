@@ -88,8 +88,11 @@ def dispensar_dialogo(motor,janela):
     botao=c.botao_dispensa(janela,c.classificar(janela))
     if botao:
         if not motor.supervisor.leitor.dispensar(janela,botao):
-            return False
-        via=botao.texto
+            if normalizar(botao.texto)!='FECHAR':return False
+            import atalhos_saj
+            atalhos_saj.enviar(motor,'Fechar',h,pid=janela.pid)
+            via='Alt+F'
+        else:via=botao.texto
     else:
         # Sem botão reconhecido: usuário autorizou Fechar/Alt+F/X do modal.
         motor.pg.hotkey('alt','f');via='Alt+F'

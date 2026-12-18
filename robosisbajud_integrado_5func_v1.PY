@@ -13,7 +13,7 @@ preparar_windows()
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.4.15'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.4.16'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -241,6 +241,24 @@ principal.ler_planilha = ler_planilha
 
 class ObservadorIntegrado(editor_observacao.EditorConferido, consulta_fluxo.ConsultaConferida, observacao.Motor):
     api_consulta = observacao
+
+    def clicar(self,chave,regiao=None,pausa=1):
+        if chave not in ('obs_salvar','obs_fechar'):
+            return super().clicar(chave,regiao=regiao,pausa=pausa)
+        import atalhos_saj as atalhos
+        titulo=self.localizar('obs_titulo',tempo=2)
+        wrapper=observacao.janela_saj_no_ponto(titulo)
+        pagina=self.leitor_editor.editor() or int(wrapper.handle)
+        nome='Salvar' if chave=='obs_salvar' else 'Fechar'
+        def buscar():
+            if pagina!=int(wrapper.handle):
+                nativo=atalhos.botao_nativo(self,pagina,nome)
+                if nativo is not None:return nativo
+            return self.localizar(chave,regiao=regiao,tempo=1,opcional=True)
+        def antes(via):
+            if nome=='Salvar' and getattr(self,'integrador',None) is not None:self.integrador._acao_gravacao_incerta='observacao'
+        return atalhos.acionar(self,nome,pagina,buscar,pid=getattr(self,'pid_saj',None),ancora=titulo,
+            validar_clique=lambda caixa:observacao.janela_saj_no_ponto(caixa),pausa=pausa,antes=antes)
 
     def ler_ocr_consulta(self, imagem):
         return ler_arvore_com_ocr_windows(imagem, self.verificar, tempo=6)
@@ -609,51 +627,36 @@ class PeticoesIntegradas(peticoes.Motor):
                 return nativo[1] if nativo[2] else None
         return super().localizar_em_captura(chave,captura)
 
-    def clicar(self, chave, pausa=.5):
-        if chave=='fechar' and self.localizar('fechar',tempo=0,opcional=True) is None:
-            pagina=self.localizar_cadastro_nativo()
-            return navegacao.fechar_pagina(self.integrador,pagina)
-        if chave!='salvar':
-            return super().clicar(chave,pausa=pausa)
-        # Não repete Salvar: só procura o alvo novamente antes de um único clique.
-        caixa=None
-        for tentativa in range(1,4):
-            caixa=self.localizar('salvar',tempo=0,opcional=True)
-            if caixa is not None:
-                break
-            self.log('Salvar da petição ainda não localizado; conferir novamente '+str(tentativa)+'/3, sem repetir a desmarcação.')
-            if tentativa<3:
-                self.aguardar(.2)
-        if caixa is None:
+    def clicar(self,chave,pausa=.5):
+        if chave not in ('salvar','fechar'):return super().clicar(chave,pausa=pausa)
+        import atalhos_saj as atalhos
+        self.contexto()
+        pagina=self.localizar_cadastro_nativo()
+        ancora=None
+        if pagina is None:
+            ancora=self.localizar('titulo',tempo=2)
+            if ancora is None:raise RuntimeError('Cadastro de petições não confirmado; atalho não enviado.')
+            pagina=int(observacao.janela_saj_no_ponto(ancora).handle)
+        nome='Salvar' if chave=='salvar' else 'Fechar'
+        def conferir_peticao():
+            if chave!='salvar':return
             esperado=getattr(self,'_alvo_salvar_peticao',None)
-            pagina=self.localizar_cadastro_nativo()
+            if (esperado is None or not getattr(self,'processo_confirmado',False)
+                or self.linha()!=esperado[1] or self.protocolo()!=esperado[0] or self.estado_sigilo()[0] is not False):
+                raise atalhos.BotaoDesabilitado('Petição/protocolo/Sigilo externo não conferidos; Salvar não enviado.')
             nativo=self.salvar_nativo()
-            if (esperado is None or not getattr(self,'processo_confirmado',False) or pagina is None
-                    or (nativo is not None and not nativo[2])
-                    or self.linha()!=esperado[1] or self.protocolo()!=esperado[0]
-                    or self.estado_sigilo()[0] is not False):
-                raise RuntimeError('Salvar não localizado e contexto da petição não confirmou Alt+S; nenhuma gravação enviada.')
-            import win32gui as w
-            ativo=self.contexto()
-            raiz=w.GetAncestor(pagina,2) or pagina
-            if ((w.GetAncestor(ativo,2) or ativo)!=raiz or not w.IsWindowVisible(pagina)
-                    or not w.IsWindowEnabled(pagina) or not w.IsWindowEnabled(raiz)):
-                raise RuntimeError('Outra janela está sobre o cadastro; Alt+S não enviado.')
-            self.log('Salvar não localizado após 3 leituras. Enviar Alt+S uma única vez no cadastro conferido.')
-            self._salvou_por_alt_s=True
-            self.integrador._acao_gravacao_incerta='peticoes'
-            self.atalho('alt','s')
-            self.aguardar(pausa)
-            return
-        self.contexto((int(caixa.left+caixa.width//2),int(caixa.top+caixa.height//2)))
-        nativo=self.salvar_nativo()
-        if nativo is not None:
-            if not nativo[2] or nativo[1]!=caixa:
-                raise RuntimeError('Salvar mudou antes do clique; nenhuma gravação enviada.')
-            self.log('Salvar habilitado identificado pelo Windows no cadastro da petição.')
-        self.integrador._acao_gravacao_incerta='peticoes'
-        self.clicar_ponto(caixa.left+caixa.width//2,caixa.top+caixa.height//2)
-        self.aguardar(pausa)
+            if nativo is not None and not nativo[2]:raise atalhos.BotaoDesabilitado('Salvar da petição está desabilitado.')
+        def buscar():
+            conferir_peticao()
+            return self.localizar(chave,tempo=1,opcional=True)
+        def validar(caixa):
+            self.contexto((int(caixa.left+caixa.width//2),int(caixa.top+caixa.height//2)));return True
+        def antes(via):
+            conferir_peticao()
+            if chave=='salvar':
+                self._salvou_por_alt_s=via=='atalho'
+                self.integrador._acao_gravacao_incerta='peticoes'
+        return atalhos.acionar(self,nome,pagina,buscar,pid=getattr(self,'pid',None),ancora=ancora,validar_clique=validar,pausa=pausa,antes=antes)
 
     def salvar(self, protocolo):
         identidade=self.linha()
@@ -853,6 +856,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.pg = TecladoProtegido(self.pg)
         self.observador.pg = TecladoProtegido(self.observador.pg)
         self.pendencias.pg = TecladoProtegido(self.pendencias.pg)
+        self._instalar_atalho_fechar_pendencias()
         self.monitorar_pendencias = False
         self.verificando_pendencia = False
         self.registro_corrente = None
@@ -870,6 +874,17 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.supervisor = continuidade.Supervisor(self, BASE / 'ocorrencias_saj')
         self._continuidade_preparacao = False
         self._instalar_observacao_continuidade()
+
+    def _instalar_atalho_fechar_pendencias(self):
+        import atalhos_saj as atalhos
+        motor=self.pendencias;original=motor.clicar
+        def clicar(chave,regiao=None,pausa=1):
+            if chave!='pend_fechar':return original(chave,regiao=regiao,pausa=pausa)
+            titulo=motor.localizar('pend_titulo',tempo=2)
+            wrapper=transicao.janela_saj_no_ponto(titulo)
+            return atalhos.acionar(motor,'Fechar',int(wrapper.handle),lambda:motor.localizar(chave,regiao=regiao,tempo=1,opcional=True),ancora=titulo,
+                validar_clique=lambda caixa:transicao.janela_saj_no_ponto(caixa),pausa=pausa)
+        motor.clicar=clicar
 
     @property
     def supervisor(self):
@@ -1046,7 +1061,37 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.aguardar(1)
         self.etapa('salvar a peça importada')
         self.clicar('salvar', pausa=1)
+        self._acao_gravacao_incerta=None
         return 'PDF juntado e salvo; código ' + codigo + ' informado'
+
+    def clicar(self,chave,inferior=False,pausa=principal.INTERVALO,regiao=None):
+        if chave!='salvar':return super().clicar(chave,inferior=inferior,pausa=pausa,regiao=regiao)
+        import atalhos_saj as atalhos
+        pagina=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
+        if pagina is None:raise RuntimeError('Digitalização não confirmada; Alt+S não enviado.')
+        def buscar():
+            nativo=comando_rodape_nativo(pagina,'Salvar')
+            if nativo is not None:
+                if not nativo[2]:raise atalhos.BotaoDesabilitado('Salvar da Digitalização está desabilitado.')
+                return nativo[1]
+            return self.localizar('salvar',tempo=1,opcional=True,regiao=regiao)
+        via=atalhos.acionar(self,'Salvar',pagina,buscar,validar_clique=self.saj_disponivel,pausa=pausa,
+            antes=lambda via:setattr(self,'_acao_gravacao_incerta','juntada'))
+        if via=='atalho':
+            limite=time.monotonic()+5
+            while True:
+                self.verificar()
+                nativo=comando_rodape_nativo(pagina,'Salvar')
+                if nativo is not None and not nativo[2]:break
+                if time.monotonic()>=limite:raise atalhos.EnvioIncerto('Alt+S enviado na Digitalização; gravação ainda não confirmada. Não repetir a juntada.')
+                self.aguardar(.1)
+        return via
+
+    def clicar_fechar_dialogo_pendencias(self,dialogo,ativo,pid):
+        import atalhos_saj as atalhos
+        atalhos.acionar(self,'Fechar',dialogo,lambda:atalhos.botao_nativo(self,dialogo,'Fechar'),pid=pid,
+            validar_clique=self.saj_disponivel,pausa=.1)
+        return True
 
     def verificar(self):
         super().verificar()
@@ -1107,7 +1152,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
-        self.log('Consulta SAJ 1.4.15 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
+        self.log('Consulta SAJ 1.4.16 | Caixa da linha do processo | SubFluxo separado | Espaço e conferência antes de repetir.')
         if 'peticoes' in self.acoes_integradas:
             validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
@@ -1150,36 +1195,20 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.tela_atual = 'digitalizacao'
 
     def fechar_digitalizacao(self):
-        self.etapa('fechar a janela de Digitalização pelo X')
-        titulo = self.localizar_unico('obs_titulo_digital', tempo=5)
-        janela = observacao.janela_saj_no_ponto(titulo)
-        retangulo = janela.rectangle()
-        referencia = principal.carregar_referencia('obs_fechar_digital')
-        margem = max(100, referencia.width * 4)
-        esquerda = max(int(retangulo.left), int(retangulo.right) - margem)
-        topo = max(int(retangulo.top), int(titulo.top) - 8)
-        baixo = min(int(retangulo.bottom), int(titulo.top + titulo.height) + 8)
-        regiao = principal.normalizar_regiao((esquerda, topo, int(retangulo.right) - esquerda, baixo - topo), self.pg.size())
-        botao = self.localizar_unico('obs_fechar_digital', regiao=regiao, tempo=1,opcional=True)
-        if botao is None:
-            pagina=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
-            navegacao.fechar_pagina(self,pagina)
-            self.tela_atual='principal'
-            return
-        observacao.janela_saj_no_ponto(botao)
-        self.verificar()
-        self.pg.click(int(botao.left + botao.width // 2), int(botao.top + botao.height // 2))
-        self.aguardar(1)
-        limite = time.monotonic() + 5
-        while True:
+        import atalhos_saj as atalhos
+        self.etapa('fechar a janela de Digitalização')
+        titulo=self.localizar_unico('obs_titulo_digital',tempo=5)
+        wrapper=observacao.janela_saj_no_ponto(titulo)
+        pagina=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais') or int(wrapper.handle)
+        rect=wrapper.rectangle();regiao=principal.normalizar_regiao((max(int(rect.left),int(rect.right)-200),max(int(rect.top),int(titulo.top)-8),min(200,int(rect.right)-int(rect.left)),int(titulo.height)+16),self.pg.size())
+        atalhos.acionar(self,'Fechar',pagina,lambda:self.localizar_unico('obs_fechar_digital',regiao=regiao,tempo=1,opcional=True),
+            ancora=titulo,validar_clique=self.saj_disponivel,pausa=.1)
+        limite=time.monotonic()+5
+        while self.localizar_unico('obs_titulo_digital',tempo=0,opcional=True) is not None:
             self.verificar()
-            ainda_aberta = self.localizar_unico('obs_titulo_digital', tempo=0, opcional=True)
-            if ainda_aberta is None:
-                self.tela_atual = 'principal'
-                return
-            if time.monotonic() >= limite:
-                raise RuntimeError('A Digitalização não fechou. Confira a tela e as imagens do título e do X.')
-            self.aguardar(0.3)
+            if time.monotonic()>=limite:raise RuntimeError('Digitalização não fechou após o comando; navegação ainda bloqueada.')
+            self.aguardar(.1)
+        self.tela_atual='principal'
 
     def garantir_fluxo(self):
         if self.tela_atual == 'digitalizacao':
@@ -2756,6 +2785,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         copia = dict(registro)
         copia['status'] = texto
         self.observador.processar(copia)
+        self._acao_gravacao_incerta=None
         self.tela_atual = 'fluxo'
         return 'Observação atualizada com o texto da planilha; nova pesquisa preparada'
 
@@ -2976,9 +3006,14 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 or p.GetWindowThreadProcessId(janela.hwnd)[1] != janela.pid):
             raise RuntimeError('A janela mudou antes de fechar o formulário de liberação.')
         w.PostMessage(janela.hwnd, 0x0010, 0, 0)
-        limite = time.monotonic()+3
+        inicio=time.monotonic();atalho_enviado=False
+        limite = inicio+3
         while w.IsWindow(janela.hwnd) and w.IsWindowVisible(janela.hwnd):
             self.verificar()
+            if not atalho_enviado and time.monotonic()-inicio>=1:
+                import atalhos_saj
+                atalhos_saj.enviar(self,'Fechar',janela.hwnd,pid=janela.pid)
+                atalho_enviado=True
             if time.monotonic() >= limite:
                 raise RuntimeError('O formulário de liberação não fechou pelo X.')
             self.aguardar(.1)
@@ -3669,7 +3704,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.4.15', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.4.16', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -4275,7 +4310,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Button(cabecalho,text='Versão 1.4.15 ↻',command=self.verificar_atualizacoes,bg='#255b93',fg='#ffffff',activebackground='#306da9',activeforeground='#ffffff',bd=0,cursor='hand2',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Button(cabecalho,text='Versão 1.4.16 ↻',command=self.verificar_atualizacoes,bg='#255b93',fg='#ffffff',activebackground='#306da9',activeforeground='#ffffff',bd=0,cursor='hand2',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)

@@ -193,6 +193,12 @@ class LeitorWindows:
                 or not w.IsChild(janela.hwnd, botao.hwnd)
                 or not w.IsWindowVisible(botao.hwnd) or not w.IsWindowEnabled(botao.hwnd)
                 or normalizar(w.GetWindowText(botao.hwnd)) != normalizar(botao.texto)):
+            if (normalizar(botao.texto)=='FECHAR' and janela.pertence_saj
+                and w.GetForegroundWindow()==janela.hwnd and w.IsWindow(janela.hwnd)
+                and p.GetWindowThreadProcessId(janela.hwnd)[1]==janela.pid):
+                import atalhos_saj
+                atalhos_saj.enviar(self.motor,'Fechar',janela.hwnd,pid=janela.pid)
+                return True
             return False
         w.PostMessage(botao.hwnd, 0x00F5, 0, 0)  # BM_CLICK somente no botão conferido.
         return True

@@ -1383,3 +1383,6 @@ Versão 1.4.14: rótulos curtos de tempo e correção de documento no formato re
 
 
 Versão 1.4.15: carinha vetorial aprovada nas barras, com tamanhos pequenos próprios; desktop com balança preservado.
+
+
+Versão 1.4.16: alternativas Alt+S para Salvar e Alt+F para Fechar nas rotinas SAJ, com conferência da janela e preservação de comandos incertos.

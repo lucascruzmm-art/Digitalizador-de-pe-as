@@ -109,9 +109,9 @@ class Recuperacao(unittest.TestCase):
         caixa=types.SimpleNamespace(left=100,top=100,width=70,height=23)
         x.localizar=Mock(return_value=caixa);x.pg.size.return_value=(1600,1000)
         x.api_consulta=types.SimpleNamespace(janela_saj_no_ponto=Mock(return_value=types.SimpleNamespace(handle=42)),normalizar_regiao=lambda a,t:a)
-        x.aguardar_sumir=Mock()
+        x.aguardar_sumir=Mock();x.clicar=Mock()
         self.assertTrue(x.fechar_editor_apos_erro())
-        x.pg.click.assert_called_once()
+        x.clicar.assert_called_once_with('obs_fechar',regiao=unittest.mock.ANY,pausa=0)
         x.aguardar_sumir.assert_called_once_with('obs_titulo',tempo=3)
 
     def test_editor_esperado_na_recuperacao_so_no_contexto_observacao(self):
