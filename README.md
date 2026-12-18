@@ -1386,3 +1386,6 @@ Versão 1.4.15: carinha vetorial aprovada nas barras, com tamanhos pequenos pró
 
 
 Versão 1.4.16: alternativas Alt+S para Salvar e Alt+F para Fechar nas rotinas SAJ, com conferência da janela e preservação de comandos incertos.
+
+### Versão 1.4.17
+Limpar da Digitalização com alternativa Alt+L e conferência do campo Processo vazio antes de continuar.

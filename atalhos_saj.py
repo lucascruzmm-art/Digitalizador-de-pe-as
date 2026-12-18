@@ -51,7 +51,7 @@ def interrupcao(motor,exc):
     return bool(base is not None and isinstance(base,type) and isinstance(exc,base)) or bool(nomes&{'ParadaSolicitada','FailSafeException','FalhaEtapa'})
 
 def enviar(motor,nome,janela,*,pid=None,ancora=None,antes=None):
-    chave={'salvar':'s','fechar':'f'}[nome.lower()]
+    chave={'salvar':'s','fechar':'f','limpar':'l'}[nome.lower()]
     conferir(motor,janela,pid,ancora)
     # Botão nativo desabilitado não deve ser contornado por teclado.
     import win32gui as w

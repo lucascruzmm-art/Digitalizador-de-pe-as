@@ -20,6 +20,8 @@ class Alternativas(unittest.TestCase):
   self.box=NS(left=10,top=20,width=60,height=20)
  def test_salvar_ausente_usa_alt_s_uma_vez(self):
   self.assertEqual(a.acionar(self.m,'Salvar',10,lambda:None),'atalho');self.m.pg.hotkey.assert_called_once_with('alt','s');self.m.pg.click.assert_not_called()
+ def test_limpar_ausente_usa_alt_l(self):
+  a.acionar(self.m,'Limpar',10,lambda:None);self.m.pg.hotkey.assert_called_once_with('alt','l')
  def test_fechar_ausente_usa_alt_f(self):
   a.acionar(self.m,'Fechar',10,lambda:None);self.m.pg.hotkey.assert_called_once_with('alt','f')
  def test_botao_encoberto_no_mesmo_formulario_usa_atalho(self):

@@ -16,12 +16,13 @@ def esperar(segundos):
 
 def formulario(titulo):
  global aux
- contador.update(salvar=0,fechar=0)
+ contador.update(salvar=0,fechar=0,limpar=0)
  aux=tk.Toplevel(root);aux.title(titulo);aux.geometry('520x300+220+180');aux.transient(root)
  tk.Label(aux,text='Formulário simulado: botões propositalmente ausentes').pack(pady=50)
  def salvar(e):contador['salvar']+=1;return 'break'
  def fechar(e):contador['fechar']+=1;aux.destroy();return 'break'
- aux.bind('<Alt-s>',salvar);aux.bind('<Alt-f>',fechar);aux.update();aux.focus_force();esperar(.15)
+ def limpar(e):contador['limpar']+=1;return 'break'
+ aux.bind('<Alt-l>',limpar);aux.bind('<Alt-s>',salvar);aux.bind('<Alt-f>',fechar);aux.update();aux.focus_force();esperar(.15)
  h=w.GetAncestor(aux.winfo_id(),2);rect=w.GetWindowRect(h)
  assert w.GetForegroundWindow()==h
  box=NS(left=rect[0]+80,top=rect[1]+6,width=160,height=18)
@@ -37,6 +38,20 @@ try:
  with patch.object(m.navegacao,'localizar_pagina',return_value=h),patch.object(m,'comando_rodape_nativo',side_effect=rodape):
   assert x.clicar('salvar',pausa=.2)=='atalho'
  assert contador['salvar']==1;aux.destroy();esperar(.1)
+ # Limpar da Digitalização: ausência do botão usa Alt+L na página confirmada.
+ from contextlib import nullcontext
+ h,titulo=formulario('Digitalização de Peças Processuais');x=basico(m.MotorIntegrado);x.tela_atual='digitalizacao';x.supervisor=NS(prazo=lambda *a:nullcontext());x.localizar=Mock(return_value=None);x.saj_disponivel=Mock(return_value=True)
+ with patch.object(m.navegacao,'localizar_pagina',return_value=h),patch.object(m,'comando_rodape_nativo',return_value=None):
+  x.localizar_rotulo_processo=Mock(return_value=titulo);x.verificar_campo_limpo_visual=Mock(return_value=True)
+  x.limpar_para_proximo()
+  x.verificar_campo_limpo_visual.assert_called_once_with(titulo)
+ assert contador['limpar']==1 and contador['salvar']==0
+ # Página não reconhecida nunca recebe o atalho.
+ with patch.object(m.navegacao,'localizar_pagina',return_value=None):
+  try:x.clicar_quando_disponivel('limpar',pausa=.1)
+  except RuntimeError:pass
+  else:raise AssertionError('Digitalização ausente deveria impedir Alt+L')
+ assert contador['limpar']==1;aux.destroy();esperar(.1)
  # Observação: os dois atalhos no editor e pelo wrapper efetivo do integrado.
  h,titulo=formulario('Observação');x=basico(m.ObservadorIntegrado);x.pid_saj=pid;x.integrador=NS();x.janela_consulta=NS(handle=w.GetAncestor(root.winfo_id(),2));x.localizar=Mock(side_effect=lambda chave,**kw:titulo if chave=='obs_titulo' else None)
  assert x.clicar('obs_salvar',pausa=.2)=='atalho';assert contador['salvar']==1
