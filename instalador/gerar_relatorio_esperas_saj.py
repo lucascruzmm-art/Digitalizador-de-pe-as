@@ -6,8 +6,8 @@ from openpyxl.styles import Font,PatternFill,Alignment
 b=Path(__file__).resolve().parents[1]
 fontes=['robosisbajud_integrado_5func_v1.PY','robo_sisbajud_v9.py','consulta_saj.py','robo_observacao_v12.py','editor_observacao.py','peticoes_sigilosas/robo_retira_sigilo_peticao_v1.py','robo_transicao_fila_v1.py','recuperacao_saj.py','saj_continuidade.py','atalhos_saj.py']
 resumo=[
-('Todas','Contagem inicial','Fixa','5 s','Uma vez no início da execução; não a cada processo.'),
-('Todas','Digitação do processo nos autos','Por tecla','0,1 s/dígito','20 dígitos correspondem a 2 s de intervalos; mais 0,5 s após Home, 1 s após digitar e 1 s após Tab.'),
+('Todas','Contagem inicial','Fixa','3 s','Uma vez no início da execução; não a cada processo.'),
+('Todas','Digitação do processo nos autos','Por tecla','0,1 s/dígito','20 dígitos correspondem a 2 s de intervalos; mais 0,5 s após Home, 0,5 s após digitar e 0,5 s após Tab.'),
 ('Abertura pelo Fluxo','Pesquisa para F12','Limite','20 s por espera de resultado','Termina ao confirmar resultado único; verificações a cada 0,2 s. Até 3 tentativas de consulta.'),
 ('Abertura pelo Fluxo','Retorno do foco para abertura','Limite','20 s','Outras consultas de observação conservam 5 s para retorno do foco.'),
 ('Abertura pelo Fluxo','Após F12','Mínimo fixo / limite','2 s / 20 s','Abertura usa título e árvore; sem OCR numérico obrigatório. Chamadas internas podem acrescentar tempo.'),
@@ -21,11 +21,11 @@ resumo=[
 ('Sigilo de decisão','Localizar alvos','Limites','2 a 3 s por busca explícita','Há buscas genéricas com outros limites; ver inventário.'),
 ('Juntar PDF','Preencher código','Fixas','0,5 + 0,3 + 1 + 1 s','Clique, F2, colar código e Enter; total explícito de 2,8 s nessa parte.'),
 ('Juntar PDF','Código / importador','Limites','15 s cada','Espera termina quando o alvo aparece. Importação tem esperas próprias listadas no inventário.'),
-('Juntar PDF','Importar / peça aguardando / salvar','Fixas','1 + 1 + 1 s','Três pausas explícitas, além de preencher código e executar importação.'),
+('Juntar PDF','Importar / peça aguardando / salvar','Fixas','0,5 + 0,5 + 0,5 s','Três pausas explícitas, além de preencher código e executar importação.'),
 ('Juntar PDF','Confirmação por Alt+S','Limite','5 s','Apenas quando usada essa alternativa; verifica a cada 0,1 s.'),
-('Liberar peças','Clique em Liberar','Fixa','2 s','Quando há peças a liberar.'),
+('Liberar peças','Clique em Liberar','Fixa','1 s','Quando há peças a liberar.'),
 ('Liberar peças','spForm transitório','Limite','5 s','Verificação a cada 0,2 s.'),
-('Liberar peças','Gravação automática','Fixa','8 s; eventualmente mais 8 s','A segunda espera só ocorre se a assinatura aparecer depois da primeira gravação.'),
+('Liberar peças','Gravação automática','Limite','15 s','Encerra antes quando o formulário de liberação fecha e os autos estão disponíveis em duas verificações; assinatura tardia é tratada uma vez dentro do mesmo prazo.'),
 ('Ausência de sigilo/liberação','Avançar para próxima função','Sem pausa adicional intencional','0 s adicional','Conferência e rolagem ainda levam tempo; ausência é resultado normal.'),
 ('Observação','Consulta','Limites','15 s, até 3 tentativas','Além da pesquisa. Verificação original a cada 0,5 s; rodapé por OCR pode acrescentar processamento.'),
 ('Observação','Seleção da caixa','Pausas / limites','0,5 s por Espaço; conferência até 1,5 s','Até dois Espaços; último recurso clique com conferência até 5 s. Só observação exige a seleção.'),
@@ -68,7 +68,7 @@ class Visita(ast.NodeVisitor):
   self.generic_visit(n)
 for arquivo in fontes:Visita(arquivo).visit(ast.parse((b/arquivo).read_text(encoding='utf-8-sig')))
 notas=wb.create_sheet('Como ler');notas.append(['Nota']);
-for s in ['Versão de referência: 1.4.22. Levantamento estático do código, não medição de execução real.','Pausa fixa é uma espera solicitada; limite termina antes quando a condição é satisfeita.','Não somar todos os limites para estimar tempo por processo: há alternativas, laços e caminhos não executados.','O inventário inclui métodos de módulos-base e rotinas avulsas; uma sobrescrita do integrado pode substituí-los. O Resumo identifica as diferenças principais.','Tempo=0 ainda realiza localização/captura; esse custo não aparece como pausa fixa.','Digitação, captura, OCR, latência da máquina virtual e resposta do SAJ acrescentam tempo.','Esperas podem ser interrompidas pelo mecanismo de pausa; retomadas e falhas possuem caminhos próprios.','Fontes e linhas permitem conferir cada chamada. O relatório não altera tempos nem executa operações judiciais.']:notas.append([s])
+for s in ['Versão de referência: 1.4.23. Levantamento estático do código, não medição de execução real.','Pausa fixa é uma espera solicitada; limite termina antes quando a condição é satisfeita.','Não somar todos os limites para estimar tempo por processo: há alternativas, laços e caminhos não executados.','O inventário inclui métodos de módulos-base e rotinas avulsas; uma sobrescrita do integrado pode substituí-los. O Resumo identifica as diferenças principais.','Tempo=0 ainda realiza localização/captura; esse custo não aparece como pausa fixa.','Digitação, captura, OCR, latência da máquina virtual e resposta do SAJ acrescentam tempo.','Esperas podem ser interrompidas pelo mecanismo de pausa; retomadas e falhas possuem caminhos próprios.','Fontes e linhas permitem conferir cada chamada. O relatório não altera tempos nem executa operações judiciais.']:notas.append([s])
 for sh in wb:
  sh.freeze_panes='A2';sh.auto_filter.ref=sh.dimensions
  for c in sh[1]:c.font=Font(bold=True,color='FFFFFF');c.fill=PatternFill('solid',fgColor='07376E')
@@ -77,5 +77,5 @@ for sh in wb:
  for col in sh.columns:
   letra=col[0].column_letter;sh.column_dimensions[letra].width=min(75,max(18,max(len(str(c.value or '')) for c in list(col)[:40])*.65))
  sh.sheet_view.zoomScale=85
-saida=Path(sys.argv[1]) if len(sys.argv)>1 else b/'dist/instalador/RELATORIO_ESPERAS_SAJ_1.4.22.xlsx';saida.parent.mkdir(parents=True,exist_ok=True);wb.save(saida)
+saida=Path(sys.argv[1]) if len(sys.argv)>1 else b/'dist/instalador/RELATORIO_ESPERAS_SAJ_1.4.23.xlsx';saida.parent.mkdir(parents=True,exist_ok=True);wb.save(saida)
 print(f'Relatório: {len(resumo)} itens de resumo; {inv.max_row-1} pontos inventariados.')

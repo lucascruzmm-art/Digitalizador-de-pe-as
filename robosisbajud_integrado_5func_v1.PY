@@ -13,7 +13,7 @@ preparar_windows()
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.4.22'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.4.23'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -1072,14 +1072,14 @@ class MotorIntegrado(MotorPrincipalAprovado):
         if not Path(registro['pdf']).is_file():
             raise RuntimeError('PDF não está mais disponível.')
         self.etapa('abrir importação de peça')
-        self.clicar('importar', pausa=1)
+        self.clicar('importar', pausa=.5)
         self.preencher_codigo_documento(codigo)
         self.etapa('importar o PDF correspondente')
         principal.importar_pdf(registro['pdf'], self.verificar, self.aguardar, self.log)
         self.localizar('aguardando')
-        self.aguardar(1)
+        self.aguardar(.5)
         self.etapa('salvar a peça importada')
-        self.clicar('salvar', pausa=1)
+        self.clicar('salvar', pausa=.5)
         self._acao_gravacao_incerta=None
         return 'PDF juntado e salvo; código ' + codigo + ' informado'
 
@@ -1171,7 +1171,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
-        self.log('Consulta SAJ 1.4.22 | Autos por F12 sem exigir caixa marcada | Resultado único e página dos autos aberta; sem exigir leitura numérica após F12.')
+        self.log('Consulta SAJ 1.4.23 | Autos por F12 sem exigir caixa marcada | Resultado único e página dos autos aberta; sem exigir leitura numérica após F12.')
         if 'peticoes' in self.acoes_integradas:
             validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
@@ -1495,7 +1495,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
             return 'sem peças ag. liberação'
 
         self.etapa('clicar no botão de liberação')
-        self.clicar('liberar', pausa=2, regiao=regiao)
+        self.clicar('liberar', pausa=1, regiao=regiao)
 
         limite = time.monotonic()+5
         while True:
@@ -1516,23 +1516,50 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self._acao_gravacao_incerta='liberacao'
             self.pg.hotkey('alt', 'l')
 
-        self.etapa(
-            'aguardar 8 segundos para o SAJ salvar automaticamente'
-        )
-        self.aguardar(principal.ESPERA_APOS_ALT_L)
-
-        janela = self.supervisor.leitor.ler()
-        if (janela and not assinou and continuidade.normalizar(janela.titulo)=='ASSINAR E LIBERAR OS DOCUMENTOS NOS AUTOS DIGITAIS'):
-            self.assinar_e_liberar(janela)
-            self.etapa('aguardar 8 segundos para o SAJ salvar automaticamente')
-            self.aguardar(principal.ESPERA_APOS_ALT_L)
-            janela=self.supervisor.leitor.ler()
-        if janela and continuidade.normalizar(janela.titulo) in continuidade.FORMULARIOS_LIBERACAO:
-            raise RuntimeError('A janela de liberação permaneceu aberta após o comando. Liberação não confirmada.')
+        self.aguardar_gravacao_liberacao(assinou=assinou,tempo=15)
 
         self._acao_gravacao_incerta=None
         self._liberacao_concluida_aguarda_limpeza=bool(getattr(self,'autos_hwnd',None))
-        return 'Peças liberadas; gravação automática aguardada'
+        return 'Peças liberadas; gravação automática confirmada'
+
+    def autos_disponiveis_apos_liberacao(self):
+        import win32gui as w
+        import win32process as p
+        pagina=getattr(self,'autos_hwnd',None)
+        if not pagina or not w.IsWindow(pagina):return False
+        ativo=w.GetForegroundWindow();raiz=w.GetAncestor(pagina,2) or pagina
+        if (not ativo or not w.IsWindowVisible(pagina) or not w.IsWindowEnabled(pagina)
+                or not w.IsWindowEnabled(raiz)
+                or p.GetWindowThreadProcessId(ativo)[1]!=p.GetWindowThreadProcessId(pagina)[1]):return False
+        # spForm pode ser a casca residual não modal; o retorno aos autos já
+        # possui tratamento próprio antes de Limpar. Um modal bloqueia a raiz.
+        return ((w.GetAncestor(ativo,2) or ativo)==raiz
+                or continuidade.normalizar(w.GetWindowText(ativo))=='SPFORM')
+
+    def aguardar_gravacao_liberacao(self,assinou=False,tempo=15):
+        fase='aguardar gravação automática da liberação, limite de 15 segundos'
+        self.etapa(fase)
+        limite=time.monotonic()+tempo
+        estavel=0
+        while True:
+            self.verificar()
+            janela=self.supervisor.leitor.ler()
+            if janela and continuidade.normalizar(janela.titulo)=='ASSINAR E LIBERAR OS DOCUMENTOS NOS AUTOS DIGITAIS' and not assinou:
+                self.assinar_e_liberar(janela)
+                assinou=True
+                self.etapa(fase)
+                estavel=0
+            elif janela is None and self.autos_disponiveis_apos_liberacao():
+                estavel+=1
+                if estavel>=2:
+                    self.log('Janela de liberação encerrada e autos disponíveis; gravação confirmada sem pausa fixa de 8 segundos.')
+                    return
+            else:
+                estavel=0
+            restante=limite-time.monotonic()
+            if restante<=0:
+                raise RuntimeError('Gravação da liberação não confirmada em 15 segundos; não repetir o comando de liberação.')
+            self.aguardar(min(.2,restante))
 
     def tratar_sigilo(self):
         self.decisao_pendente = True
@@ -3827,7 +3854,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.4.22', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.4.23', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -4433,7 +4460,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Button(cabecalho,text='Versão 1.4.22 ↻',command=self.verificar_atualizacoes,bg='#255b93',fg='#ffffff',activebackground='#306da9',activeforeground='#ffffff',bd=0,cursor='hand2',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Button(cabecalho,text='Versão 1.4.23 ↻',command=self.verificar_atualizacoes,bg='#255b93',fg='#ffffff',activebackground='#306da9',activeforeground='#ffffff',bd=0,cursor='hand2',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)

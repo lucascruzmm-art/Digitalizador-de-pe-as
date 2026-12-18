@@ -6,10 +6,13 @@ from unittest.mock import Mock,patch,call
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import test_saj_continuidade as a
 m=a.m;c=m.continuidade
+clock=[0.]
+clockpatch=patch.object(m.time,'monotonic',side_effect=lambda:clock[0]);clockpatch.start()
 T='Assinar e Liberar os Documentos nos Autos Digitais';OLD='Liberar os Documentos nos Autos Digitais'
 def motor(janelas):
  x=object.__new__(m.MotorIntegrado);x.supervisor=NS(leitor=NS(ler=Mock(side_effect=janelas),dispensar=Mock(return_value=True)))
- x.verificar=x.aguardar=x.log=x.etapa=x.preparar_foco_arvore=x.clicar=Mock();x.selecionar_todas=Mock(return_value=(0,0,100,100));x.pg=NS(hotkey=Mock())
+ clock[0]=0.;it=iter(janelas);x.supervisor.leitor.ler.side_effect=lambda:next(it,janelas[-1] if janelas else None);x.autos_disponiveis_apos_liberacao=Mock(return_value=True)
+ x.verificar=x.log=x.etapa=x.preparar_foco_arvore=x.clicar=Mock();x.aguardar=lambda t:clock.__setitem__(0,clock[0]+t);x.selecionar_todas=Mock(return_value=(0,0,100,100));x.pg=NS(hotkey=Mock())
  return x
 w=NS(GetForegroundWindow=lambda:20,IsWindow=lambda h:True,IsWindowVisible=lambda h:True,IsWindowEnabled=lambda h:True,GetWindowText=lambda h:T)
 mods=dict(win32gui=w,win32process=NS(GetWindowThreadProcessId=lambda h:(1,42)))
@@ -44,3 +47,5 @@ with patch.dict(sys.modules,mods):
   else:raise AssertionError('Outro programa ativo')
   x.pg.hotkey.assert_not_called()
 print('PASSOU: formulário alternativo reconhecido, clique ou Alt+A único, variante encadeada, espera preservada, persistência não confirma, botão desabilitado e foco divergente bloqueados.')
+
+clockpatch.stop()

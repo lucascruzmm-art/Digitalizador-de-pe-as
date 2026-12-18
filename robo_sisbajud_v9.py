@@ -26,8 +26,8 @@ HISTORICO_ANTERIOR = BASE / 'historico_saj.csv'
 INTERVALO = 1.5
 ESPERA_SAJ = 6
 ESPERA_APOS_ALT_L = 8
-ESPERA_APOS_DIGITAR_PROCESSO = 1
-ESPERA_APOS_BUSCAR_PROCESSO = 1
+ESPERA_APOS_DIGITAR_PROCESSO = 0.5
+ESPERA_APOS_BUSCAR_PROCESSO = 0.5
 TEMPO_BUSCA_PENDENCIAS = 3
 
 BG = '#e6e6e6'
@@ -2955,9 +2955,9 @@ class Motor:
             'Ações selecionadas: ' + descrever_acoes(acoes)
         )
         self.log(
-            'Início em 5 segundos. Coloque o SAJ em primeiro plano.'
+            'Início em 3 segundos. Coloque o SAJ em primeiro plano.'
         )
-        self.aguardar(5)
+        self.aguardar(3)
 
         concluidos = 0
         falhas = 0

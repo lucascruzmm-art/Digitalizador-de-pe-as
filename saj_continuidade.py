@@ -49,14 +49,14 @@ FORMULARIOS_LIBERACAO=('LIBERAR OS DOCUMENTOS NOS AUTOS DIGITAIS','ASSINAR E LIB
 def esperada(janela, fase, recuperando=False):
     titulo, fase = normalizar(janela.titulo), normalizar(fase)
     texto = normalizar(janela.texto)
-    if titulo=='SPFORM' and not texto and not janela.botoes and fase=='RETORNAR AOS AUTOS APOS LIBERACAO':
-        return True  # Só aguardar/reativar página conhecida; rotina limita a seis segundos.
+    if titulo=='SPFORM' and not texto and not janela.botoes and fase in ('RETORNAR AOS AUTOS APOS LIBERACAO','AGUARDAR GRAVACAO AUTOMATICA DA LIBERACAO, LIMITE DE 15 SEGUNDOS'):
+        return True  # Só aguardar/reativar página conhecida; cada rotina possui seu prazo.
     if titulo == 'SPFORM' and not texto and not janela.botoes and fase == 'CLICAR NO BOTAO DE LIBERACAO' and not recuperando:
         return True  # Construção transitória; a rotina de liberação limita a espera.
     if titulo in FORMULARIOS_LIBERACAO:
         return (classificar(janela) not in ('tecnica','conexao','sessao') and
                 (recuperando or fase in ('CLICAR NO BOTAO DE LIBERACAO',
-                 'LIBERAR COM ALT + L', 'ASSINAR E LIBERAR COM ALT + A', 'AGUARDAR 8 SEGUNDOS PARA O SAJ SALVAR AUTOMATICAMENTE')))
+                 'LIBERAR COM ALT + L', 'ASSINAR E LIBERAR COM ALT + A', 'AGUARDAR 8 SEGUNDOS PARA O SAJ SALVAR AUTOMATICAMENTE','AGUARDAR GRAVACAO AUTOMATICA DA LIBERACAO, LIMITE DE 15 SEGUNDOS')))
     if titulo.startswith(('DIGITALIZACAO DE PECAS', 'VISUALIZACAO DE AUTOS', 'FLUXO DE TRABALHO')) and classificar(janela) not in ('tecnica', 'conexao', 'sessao'):
         return True
     if (not janela.botoes and titulo in ('AGUARDE','CONSULTANDO','PESQUISANDO')

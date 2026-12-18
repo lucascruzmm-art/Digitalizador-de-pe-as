@@ -44,6 +44,7 @@ try:
   else:raise AssertionError(keys)
  x.pg.hotkey=Mock(side_effect=hotkey)
  x.localizar_rotulo_processo=Mock(return_value=Box(10,100,40,10));x.saj_disponivel=Mock(return_value=True);x.verificar_campo_limpo_visual=Mock(return_value=True)
+ x.autos_disponiveis_apos_liberacao=Mock(return_value=True)
  x.liberar_pecas=lambda:m.MotorIntegrado.liberar_pecas(x)
  x.limpar_para_proximo=lambda **kw:m.MotorIntegrado.limpar_para_proximo(x,**kw)
  with patch.dict(sys.modules,mods()),patch.object(m.principal,'gravar_historico'):
