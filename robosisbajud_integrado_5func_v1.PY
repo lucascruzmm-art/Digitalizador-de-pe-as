@@ -13,7 +13,7 @@ preparar_windows()
 ARQUIVO_PRINCIPAL = 'robo_sisbajud_v9.py'
 ARQUIVO_OBSERVACAO = 'robo_observacao_v12.py'
 ARQUIVO_TRANSICAO = 'robo_transicao_fila_v1.py'
-TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.4.23'
+TITULO = 'Robô Sisbajud TJSP - Integrado - Versão 1.4.24'
 DIGITAIS = ('juntada', 'peticoes', 'sigilo', 'liberacao')
 ACOES_AUTOS = ('peticoes', 'sigilo', 'liberacao')
 CONSULTA_FLUXO = {'obs_fluxo', 'obs_pesquisar', 'obs_pesquisar_ativa', 'obs_processo', 'obs_nova', 'obs_rodape', 'obs_linha_resultado'}
@@ -1171,7 +1171,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
-        self.log('Consulta SAJ 1.4.23 | Autos por F12 sem exigir caixa marcada | Resultado único e página dos autos aberta; sem exigir leitura numérica após F12.')
+        self.log('Consulta SAJ 1.4.24 | Autos por F12 sem exigir caixa marcada | Resultado único e página dos autos aberta; sem exigir leitura numérica após F12.')
         if 'peticoes' in self.acoes_integradas:
             validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
@@ -1228,6 +1228,52 @@ class MotorIntegrado(MotorPrincipalAprovado):
             if time.monotonic()>=limite:raise RuntimeError('Digitalização não fechou após o comando; navegação ainda bloqueada.')
             self.aguardar(.1)
         self.tela_atual='principal'
+
+    def fechar_autos_para_observacao(self):
+        """Fecha a página concluída, sem Limpar e sem fechar a moldura do SAJ."""
+        import win32gui as w
+        import win32process as p
+        import atalhos_saj as atalhos
+        from pyscreeze import Box
+        if getattr(self,'_acao_gravacao_incerta',None):
+            raise RuntimeError('Há gravação pendente; os autos não serão fechados antes de confirmar a ação.')
+        self.etapa('fechar Visualização de Autos para alterar observação, sem limpar')
+        if getattr(self,'_liberacao_concluida_aguarda_limpeza',False):
+            navegacao.retornar_autos_apos_liberacao(self)
+        self.verificar()
+        pagina=getattr(self,'autos_hwnd',None)
+        if not pagina or not w.IsWindow(pagina):raise RuntimeError('Página dos autos não disponível para fechar.')
+        raiz=w.GetAncestor(pagina,2) or pagina;pid=p.GetWindowThreadProcessId(pagina)[1]
+        titulos=[]
+        def ler(h,_):
+            if (w.IsWindowVisible(h) and p.GetWindowThreadProcessId(h)[1]==pid
+                    and principal.normalizar(w.GetWindowText(h)).startswith('VISUALIZACAO DE AUTOS')):titulos.append(h)
+        ler(pagina,None);w.EnumChildWindows(pagina,ler,None)
+        ancora=None
+        moldura=(pagina==raiz and not principal.normalizar(w.GetWindowText(pagina)).startswith('VISUALIZACAO DE AUTOS'))
+        if moldura:
+            if len(titulos)!=1:raise RuntimeError('Título dos autos não é único; não fechar a moldura do SAJ.')
+            e,t,d,b=w.GetWindowRect(titulos[0]);ancora=Box(e,t,min(180,d-e),min(18,b-t))
+        def buscar():
+            nativo=comando_rodape_nativo(pagina,'Fechar')
+            if nativo is None:return None
+            if not nativo[2]:raise atalhos.BotaoDesabilitado('Fechar dos autos está desabilitado.')
+            return nativo[1]
+        atalhos.acionar(self,'Fechar',pagina,buscar,ancora=ancora,validar_clique=self.saj_disponivel,pausa=.1)
+        limite=time.monotonic()+5
+        while True:
+            self.verificar()
+            fechada=not w.IsWindow(pagina) or not w.IsWindowVisible(pagina)
+            if moldura:
+                fechada=all(not w.IsWindow(h) or not w.IsWindowVisible(h) for h in titulos)
+            if fechada:break
+            if time.monotonic()>=limite:raise RuntimeError('Os autos não fecharam após Fechar/Alt+F; observação ainda não iniciada.')
+            self.aguardar(.1)
+        self.autos_hwnd=None;self.autos_rotulo_relativo=None;self.autos_iniciados=False
+        self._arvore_abertura_ret=None;self._arvore_abertura_hwnd=None;self._pagina_autos_abertura=None
+        self._liberacao_concluida_aguarda_limpeza=False;self._arvore_pendente=False
+        self.monitorar_pendencias=False;self.tela_atual='principal'
+        self.log('Autos fechados após concluir as ações; seguir diretamente para a pesquisa da observação, sem Limpar.')
 
     def garantir_fluxo(self):
         if self.tela_atual == 'digitalizacao':
@@ -2913,6 +2959,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
         texto = registro.get('observacao', registro.get('status', ''))
         if not isinstance(texto, str) or not texto.strip():
             raise ValueError('Observação vazia para mudar observação.')
+        if getattr(self,'autos_iniciados',False) and getattr(self,'autos_hwnd',None):
+            self.fechar_autos_para_observacao()
         self.garantir_fluxo()
         copia = dict(registro)
         copia['status'] = texto
@@ -3021,7 +3069,6 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     self.conferir_processo_recuperado(registro, autos=False)
             elif acao != 'observacao' and not contexto['autos']:
                 if contexto['digitalizacao']:
-                    self.limpar_para_proximo()
                     self.fechar_digitalizacao()
                     contexto['digitalizacao'] = False
                 self.preparar_tela(tuple(a for a in acoes if a != 'juntada'))
@@ -3107,7 +3154,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         rodar('liberacao', self.liberar_pecas)
         # Limpar só em contexto conhecido; a recuperação da próxima ação/linha
         # cuida das telas que falharam. Observação consulta o próprio processo.
-        if not contexto['recuperar'] and (contexto['autos'] or contexto['digitalizacao']):
+        if 'observacao' not in acoes and not contexto['recuperar'] and (contexto['autos'] or contexto['digitalizacao']):
             try:
                 self.limpar_para_proximo()
             except principal.ParadaSolicitada:
@@ -3118,8 +3165,6 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 self.log('Ações confirmadas preservadas; recuperar somente a navegação: '+str(exc))
                 self.recuperar_apos_erro()
                 self.ocorrencias_navegacao.append('Navegação recuperada após falha ao limpar')
-            if contexto['digitalizacao'] and 'observacao' in acoes:
-                self.fechar_digitalizacao()
         rodar('observacao', lambda: self.mudar_observacao(registro))
         return 'Concluído: ' + ' | '.join(self.resultados_acoes)
 
@@ -3397,7 +3442,7 @@ class AplicativoIntegrado(AplicativoPrincipalAprovado):
                 widget.configure(text='Sem juntada, PDFs não são necessários.\nPara Mudar observação, use Processo e Observação.\nA Observação será copiada com seu texto original.')
         self.atualizar_opcoes()
         self.evento('log', 'Integração carregada: principal aprovado v9 + observações Beta 12 + transição v1 + petições Beta 14 aprovada (integração em validação).')
-        self.evento('log', 'Navegação 1.3: Fluxo/Alt+C/F12 somente na primeira abertura dos autos; próximos processos por Limpar. Digitalização exclusiva para PDF.')
+        self.evento('log', 'Navegação SAJ: fechar Digitalização após juntada nas ações combinadas; fechar Autos antes de Observação. Sem Observação, próximos processos por Limpar.')
 
     def calibrar(self):
         if self.executando:
@@ -3854,7 +3899,7 @@ class AplicativoVersao11(AplicativoIntegrado):
                      bg='#005a9e', fg='white', anchor='w').pack(anchor='w')
             tk.Label(marca, text='Rotinas integradas · Tribunal de Justiça de São Paulo', font=('Segoe UI', 9),
                      bg='#005a9e', fg='#c9e1f4', anchor='w').pack(anchor='w')
-            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.4.23', font=('Segoe UI', 8, 'bold'),
+            tk.Label(cabecalho, text='INTEGRADO  /  VERSÃO 1.4.24', font=('Segoe UI', 8, 'bold'),
                      bg='#0d6baa', fg='white', padx=10, pady=6).pack(side='right', padx=18)
             break
         self.abas.tab(self.aba_historico, text='Histórico')
@@ -4460,7 +4505,7 @@ class AplicativoVisual(AplicativoVersao11):
         tk.Label(cabecalho,text='Rotinas integradas · Tribunal de Justiça de São Paulo',bg='#07376e',fg='#d6e8fc',font=('Segoe UI',9)).place(x=110,y=42)
         status=tk.Label(cabecalho,text='●  Integrado',bg='#0b4d8d',fg='#57e5ad',font=('Segoe UI',9))
         status.place(relx=1,x=-345,y=26,anchor='w')
-        tk.Button(cabecalho,text='Versão 1.4.23 ↻',command=self.verificar_atualizacoes,bg='#255b93',fg='#ffffff',activebackground='#306da9',activeforeground='#ffffff',bd=0,cursor='hand2',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
+        tk.Button(cabecalho,text='Versão 1.4.24 ↻',command=self.verificar_atualizacoes,bg='#255b93',fg='#ffffff',activebackground='#306da9',activeforeground='#ffffff',bd=0,cursor='hand2',font=('Segoe UI',9),padx=12,pady=5).place(relx=1,x=-237,y=20,anchor='w')
         for nome,x,comando in [('gear',-75,self.calibrar),('help',-34,self.ajuda_visual)]:
             botao=tk.Button(cabecalho,image=self.icone(nome,'#e0edff',20),command=comando,bg='#0c4785',activebackground='#2466a9',bd=0,highlightthickness=0,cursor='hand2')
             botao.place(relx=1,x=x,y=26,width=24,height=24)

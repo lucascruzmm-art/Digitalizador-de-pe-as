@@ -38,7 +38,13 @@ def executar(acoes):
     x.tratar_sigilo=Mock(side_effect=lambda:gravar('decisao') or True)
     x.liberar_pecas=Mock(side_effect=lambda:gravar('liberar') or 'Peças liberadas')
     x.limpar_para_proximo=Mock(side_effect=lambda:gravar('limpar'))
-    x.mudar_observacao=Mock(side_effect=lambda r:tela('observacao','fluxo') or 'Observação atualizada')
+    def fechar_autos():
+        gravar('fechar_autos');x.autos_hwnd=None;x.autos_iniciados=False;x.autos_rotulo_relativo=None;x.tela_atual='principal'
+    x.fechar_autos_para_observacao=Mock(side_effect=fechar_autos)
+    def observacao(r):
+        if x.autos_hwnd:x.fechar_autos_para_observacao()
+        tela('observacao','fluxo');return 'Observação atualizada'
+    x.mudar_observacao=Mock(side_effect=observacao)
     x.localizar=Mock(return_value=None)
     x.localizar_rotulo_processo=Mock(return_value=Box(5,135,60,12));x.saj_disponivel=Mock(return_value=True)
     gui=NS(GetForegroundWindow=lambda:1,IsWindow=lambda h:True,IsWindowVisible=lambda h:True,IsWindowEnabled=lambda h:True,
@@ -65,10 +71,12 @@ for acoes in (('peticoes',),('sigilo',),('liberacao',),('transicao',),('observac
         assert nomes.count('pdf')==2 and nomes.count('digitar_pdf')==2
         assert 'digitalizacao' in m.imagens_necessarias(acoes,True)
     if precisa_autos:
-        assert nomes.count('fluxo')==nomes.count('alt+c')==nomes.count('f12')==1
+        aberturas=2 if 'observacao' in acoes else 1
+        assert nomes.count('fluxo')==nomes.count('alt+c')==nomes.count('f12')==aberturas
         assert nomes.index('alt+c')<nomes.index('f12')
-        assert [p[1] for p in passos if p[0]=='digitar_proximo']==[r2['processo']]
-        assert x.autos_hwnd==3 and x.autos_iniciados
+        assert [p[1] for p in passos if p[0]=='digitar_proximo']==([] if 'observacao' in acoes else [r2['processo']])
+        if 'observacao' in acoes:assert x.autos_hwnd is None and not x.autos_iniciados
+        else:assert x.autos_hwnd==3 and x.autos_iniciados
     else:
         assert 'f12' not in nomes
     for nome,processo,tela in passos:
@@ -78,7 +86,8 @@ for acoes in (('peticoes',),('sigilo',),('liberacao',),('transicao',),('observac
         for r in (r1,r2):
             ordem=[p[0] for p in passos if p[1]==r['processo']]
             assert ordem.index('pdf')<ordem.index('peticoes')<ordem.index('decisao')<ordem.index('liberar')<ordem.index('observacao')
-            assert ordem.count('limpar')==2
+            assert ordem.count('limpar')==0
+            assert ordem.index('liberar')<ordem.index('fechar_autos')<ordem.index('observacao')
     if 'juntada' not in acoes and precisa_autos:
         assert [p[2] for p in passos if p[0]=='limpar']==['autos','autos']
     assert [p[1] for p in passos]==sorted([p[1] for p in passos]),'Concluir toda a primeira linha antes da segunda'

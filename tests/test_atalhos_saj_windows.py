@@ -64,6 +64,10 @@ try:
  # Fechar de Pendências e Prazos, sem Confirmar ou marcar caixinhas.
  h,titulo=formulario('Pendências e Prazos do Processo');x=basico(m.MotorIntegrado);x.saj_disponivel=Mock(return_value=True)
  assert x.clicar_fechar_dialogo_pendencias(h,h,pid);assert contador['fechar']==1 and contador['salvar']==0
+ # Autos: fechamento direto para Observação, sem Limpar nem fechar a moldura principal.
+ h,titulo=formulario('Visualização de Autos');x=basico(m.MotorIntegrado);x.autos_hwnd=h;x.autos_iniciados=True;x.tela_atual='autos';x.saj_disponivel=Mock(return_value=True);x.limpar_para_proximo=Mock()
+ x.fechar_autos_para_observacao();assert contador['fechar']==1 and not x.autos_iniciados and x.autos_hwnd is None
+ x.limpar_para_proximo.assert_not_called();assert root.winfo_exists()
  print('PASSOU: Alt+S/Alt+F reais em Digitalização, Observação, Petições e Pendências simuladas; nenhum SAJ real acessado.')
 finally:
  try:root.destroy()

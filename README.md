@@ -1407,3 +1407,6 @@ Correção da localização do campo Processo nos autos e alternativa Alt+L se a
 
 ### Versão 1.4.23
 Esperas ajustadas conforme coluna Alterar; gravação da liberação com limite condicional de 15 segundos.
+
+### Versão 1.4.24
+Trocas de Digitalização para sigilo e de Autos para Observação fecham a tela diretamente, sem Limpar antes.
