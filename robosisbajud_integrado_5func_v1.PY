@@ -996,6 +996,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
         if getattr(self,'_acao_gravacao_incerta',None):
             raise RuntimeError('Gravação sem confirmação: conferir no SAJ antes de reconstruir ou reenviar a ação.')
         navegacao.reativar_saj(self)
+        if getattr(self,'_liberacao_concluida_aguarda_limpeza',False) and getattr(self,'autos_hwnd',None):
+            navegacao.retornar_autos_apos_liberacao(self)
         # Cadastro/editor primeiro, pois podem bloquear a página de documentos.
         motor=getattr(self,'peticoes_correntes',None)
         if motor is not None:

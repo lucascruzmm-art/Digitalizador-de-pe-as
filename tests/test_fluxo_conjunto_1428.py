@@ -73,13 +73,13 @@ class Conjunto(base.Base):
 
 class Navegacao(base.Base):
  def test_reconstrucao_fecha_cadastro_pagina_e_fluxo_nessa_ordem(self):
-  x=self.motor;passos=[];x.tela_atual='cadastro_peticoes';x.autos_hwnd=7;x.peticoes_correntes=NS(localizar_cadastro_nativo=lambda:8,clicar=Mock(side_effect=lambda *a,**kw:passos.append('cadastro')))
+  x=self.motor;passos=[];x._liberacao_concluida_aguarda_limpeza=True;x.tela_atual='cadastro_peticoes';x.autos_hwnd=7;x.peticoes_correntes=NS(localizar_cadastro_nativo=lambda:8,clicar=Mock(side_effect=lambda *a,**kw:passos.append('cadastro')))
   x.observador=NS(fechar_editor_apos_erro=lambda:passos.append('editor'));x.fechar_digitalizacao=Mock(side_effect=lambda:passos.append('digital'));x.garantir_fluxo=Mock(side_effect=lambda:passos.append('reabrir_fluxo'))
   x._acao_gravacao_incerta=None
   pagina=lambda motor,titulo:7 if titulo.startswith('Digital') else 9 if titulo=='Fluxo de Trabalho' else None
-  with patch.dict(sys.modules,win32gui=NS(IsWindow=lambda h:True,IsWindowVisible=lambda h:True)),patch.object(m.navegacao,'reativar_saj'),patch.object(m.navegacao,'localizar_pagina',side_effect=pagina),patch.object(m.navegacao,'fechar_pagina',side_effect=lambda motor,h:passos.append('fechar_fluxo' if h==9 else 'autos')):
+  with patch.dict(sys.modules,win32gui=NS(IsWindow=lambda h:True,IsWindowVisible=lambda h:True)),patch.object(m.navegacao,'reativar_saj'),patch.object(m.navegacao,'retornar_autos_apos_liberacao',side_effect=lambda motor:passos.append('retorno_assinatura')),patch.object(m.navegacao,'localizar_pagina',side_effect=pagina),patch.object(m.navegacao,'fechar_pagina',side_effect=lambda motor,h:passos.append('fechar_fluxo' if h==9 else 'autos')):
    x.reconstruir_navegacao()
-  self.assertEqual(passos,['cadastro','editor','digital','fechar_fluxo','reabrir_fluxo']);self.assertTrue(x._usar_autos_recuperacao);self.assertIsNone(x.autos_hwnd)
+  self.assertEqual(passos,['retorno_assinatura','cadastro','editor','digital','fechar_fluxo','reabrir_fluxo']);self.assertTrue(x._usar_autos_recuperacao);self.assertIsNone(x.autos_hwnd)
  def test_gravacao_incerta_proibe_fechar_qualquer_pagina(self):
   x=self.motor;x._acao_gravacao_incerta='liberacao'
   with patch.dict(sys.modules,win32gui=NS()),patch.object(m.navegacao,'reativar_saj') as foco:
