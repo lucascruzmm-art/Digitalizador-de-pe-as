@@ -1,4 +1,4 @@
-"""Só a primeira consulta usa Fluxo/Alt+C/F12; Digitalização somente para PDF."""
+"""Só a primeira consulta usa Fluxo/Alt+C/F12; Digitalização também recebe ações documentais quando há PDF."""
 import importlib.machinery,importlib.util,sys
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -32,6 +32,9 @@ def executar(acoes):
     x.abrir_digitalizacao=Mock(side_effect=lambda:tela('abrir_digital','digitalizacao'))
     x.fechar_digitalizacao=Mock(side_effect=lambda:tela('fechar_digital','principal'))
     x.carregar_processo=Mock(side_effect=lambda r:gravar('digitar_proximo' if x.tela_atual=='autos' else 'digitar_pdf'))
+    def documentos(r):
+        gravar('documentos_digital');x._origem_documentos='digitalizacao';x.autos_hwnd=3;x.autos_iniciados=True;x.tela_atual='autos'
+    x.preparar_documentos_na_digitalizacao=Mock(side_effect=documentos)
     x.juntar_pdf=Mock(side_effect=lambda r:gravar('pdf') or 'PDF juntado')
     x.reconhecer_pagina_autos_aberta=Mock(return_value=(3,Box(5,135,60,12))) # Reconhecimento nativo exercitado em test_pagina_autos_1421.
     x.retirar_sigilo_peticoes=Mock(side_effect=lambda r:gravar('peticoes') or 'Petições conferidas')
@@ -42,7 +45,9 @@ def executar(acoes):
         gravar('fechar_autos');x.autos_hwnd=None;x.autos_iniciados=False;x.autos_rotulo_relativo=None;x.tela_atual='principal'
     x.fechar_autos_para_observacao=Mock(side_effect=fechar_autos)
     def observacao(r):
-        if x.autos_hwnd:x.fechar_autos_para_observacao()
+        if getattr(x,'_origem_documentos',None)=='digitalizacao':
+            x.fechar_digitalizacao();x.esquecer_pagina_documentos()
+        elif x.autos_hwnd:x.fechar_autos_para_observacao()
         tela('observacao','fluxo');return 'Observação atualizada'
     x.mudar_observacao=Mock(side_effect=observacao)
     x.localizar=Mock(return_value=None)
@@ -62,7 +67,7 @@ def executar(acoes):
 
 for acoes in (('peticoes',),('sigilo',),('liberacao',),('transicao',),('observacao',),('juntada',),m.ACOES):
     x,passos=executar(acoes);nomes=[p[0] for p in passos]
-    precisa_autos=any(a in acoes for a in m.ACOES_AUTOS) or ('transicao' in acoes and 'juntada' not in acoes)
+    precisa_autos='juntada' not in acoes and (any(a in acoes for a in m.ACOES_AUTOS) or 'transicao' in acoes)
     if 'juntada' not in acoes:
         assert 'abrir_digital' not in nomes and 'digitar_pdf' not in nomes and 'pdf' not in nomes
         assert 'digitalizacao' not in m.imagens_necessarias(acoes,True)
@@ -87,7 +92,8 @@ for acoes in (('peticoes',),('sigilo',),('liberacao',),('transicao',),('observac
             ordem=[p[0] for p in passos if p[1]==r['processo']]
             assert ordem.index('pdf')<ordem.index('peticoes')<ordem.index('decisao')<ordem.index('liberar')<ordem.index('observacao')
             assert ordem.count('limpar')==0
-            assert ordem.index('liberar')<ordem.index('fechar_autos')<ordem.index('observacao')
+            assert ordem.index('liberar')<ordem.index('fechar_digital')<ordem.index('observacao')
+            assert 'f12' not in ordem and 'alt+c' not in ordem
     if 'juntada' not in acoes and precisa_autos:
         assert [p[2] for p in passos if p[0]=='limpar']==['autos','autos']
     assert [p[1] for p in passos]==sorted([p[1] for p in passos]),'Concluir toda a primeira linha antes da segunda'

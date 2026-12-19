@@ -966,6 +966,70 @@ class MotorIntegrado(MotorPrincipalAprovado):
             sinal('SAJ')
         raise RecuperacaoBloqueada(motivo)
 
+    def esquecer_pagina_documentos(self):
+        self.autos_hwnd=None
+        self.autos_iniciados=False
+        self.autos_rotulo_relativo=None
+        self._origem_documentos=None
+        self._arvore_abertura_ret=None
+        self._arvore_abertura_hwnd=None
+        self._pagina_autos_abertura=None
+        self._arvore_pendente=False
+
+    def preparar_documentos_na_digitalizacao(self,registro):
+        """Adaptador: reutiliza árvore/cadeado/cadastro na página real da Digitalização."""
+        pagina=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
+        if pagina is None:raise RuntimeError('Digitalização não reconhecida para continuar as ações documentais.')
+        navegacao.conferir_pagina(self,pagina)
+        rotulo=self.localizar_rotulo_processo(tempo=3)
+        if not self.saj_disponivel(rotulo):raise RuntimeError('Campo Processo da Digitalização não está disponível.')
+        self._origem_documentos='digitalizacao'
+        # autos_hwnd é o contêiner usado pelos procedimentos de documentos,
+        # não uma afirmação de que o título da página é Visualização de Autos.
+        self.memorizar_autos(pagina,rotulo)
+        self.log('Juntada confirmada; continuar sigilo e liberação na própria Digitalização, sem Fluxo/F12.')
+        self.atualizar_processo_apos_peticoes(registro)
+
+    def reconstruir_navegacao(self):
+        """Fecha apenas páginas conhecidas; a ação pendente fará a nova consulta."""
+        import win32gui as w
+        if getattr(self,'_acao_gravacao_incerta',None):
+            raise RuntimeError('Gravação sem confirmação: conferir no SAJ antes de reconstruir ou reenviar a ação.')
+        navegacao.reativar_saj(self)
+        # Cadastro/editor primeiro, pois podem bloquear a página de documentos.
+        motor=getattr(self,'peticoes_correntes',None)
+        if motor is not None:
+            cadastro=motor.localizar_cadastro_nativo()
+            if cadastro is not None:
+                with self.supervisor.prazo('fechar cadastro para retomar a etapa pendente',15):
+                    motor.clicar('fechar',pausa=.1)
+        janela=self.supervisor.leitor.ler()
+        if janela is not None:
+            if not self.dispensar_janela_recuperacao(janela):
+                raise RuntimeError('Janela bloqueante não dispensada; nenhuma página foi fechada por trás dela.')
+        self.observador.fechar_editor_apos_erro()
+        # Falha no caminho otimizado passa a usar os Autos somente neste processo.
+        self._usar_autos_recuperacao=True
+        with self.supervisor.prazo('fechar páginas para recuperar o mesmo processo',30):
+            digital=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
+            if digital is not None:
+                self.fechar_digitalizacao()
+            pagina=getattr(self,'autos_hwnd',None) or navegacao.localizar_pagina(self,'Visualização de Autos')
+            if pagina and pagina!=digital and w.IsWindow(pagina) and w.IsWindowVisible(pagina):
+                navegacao.fechar_pagina(self,pagina)
+            fluxo=navegacao.localizar_pagina(self,'Fluxo de Trabalho')
+            if fluxo is not None:navegacao.fechar_pagina(self,fluxo)
+        self.esquecer_pagina_documentos()
+        self._liberacao_concluida_aguarda_limpeza=False
+        self.decisao_pendente=False
+        self.grupo_apos_peticoes=None
+        self.peticoes_correntes=None
+        self.tela_atual='principal'
+        self.primeiro_processo=False
+        # Não consultar a próxima linha: preparar() repete a consulta desta linha.
+        self.garantir_fluxo()
+        self.log('Navegação reaberta. Retomar o MESMO processo na primeira ação pendente; ações concluídas preservadas.')
+
     def descartar_autos_fechados(self):
         hwnd = getattr(self, 'autos_hwnd', None)
         supervisor = getattr(self, 'supervisor', None)
@@ -978,13 +1042,10 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def conferir_processo_recuperado(self, registro, autos):
         if autos:
-            confirmado = self.reconhecer_autos_pelo_cabecalho(registro)
-            if confirmado is None:
-                confirmado = self.reconhecer_autos_na_tela(registro)
-            if confirmado is None and self.focar_arvore_antes_de_confirmar_autos():
-                confirmado = self.reconhecer_autos_na_tela(registro)
-            if confirmado is None:
-                raise RuntimeError('O número do processo não foi reconfirmado nos autos após a recuperação.')
+            if not getattr(self,'autos_iniciados',False) or not getattr(self,'autos_hwnd',None):
+                raise RuntimeError('A página documental ainda não foi reaberta para retomar a ação.')
+            if self.identificar_arvore_superior() is None:
+                raise RuntimeError('Árvore documental ainda indisponível após a recuperação.')
         else:
             # Na Digitalização a prova deve estar no campo Processo da própria janela.
             from pywinauto import Desktop
@@ -1010,7 +1071,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 if not cnj_digitalizacao.confere_campos(campos_ocr, numero):
                     raise RuntimeError('O número do processo não foi reconfirmado na Digitalização após a recuperação.')
         self._exigir_reconferencia = False
-        self.log('Processo reconfirmado após recuperação: ' + registro['processo'])
+        self.log(('Página e árvore disponíveis após recuperação: ' if autos else 'Processo reconfirmado após recuperação: ') + registro['processo'])
 
     def conferir_foco_codigo(self, caixa, hwnd):
         import win32gui
@@ -1093,6 +1154,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         if not Path(registro['pdf']).is_file():
             raise RuntimeError('PDF não está mais disponível.')
         self.etapa('abrir importação de peça')
+        self._juntada_iniciada=True
         self.clicar('importar', pausa=.5)
         self.preencher_codigo_documento(codigo)
         self.etapa('importar o PDF correspondente')
@@ -1102,6 +1164,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.etapa('salvar a peça importada')
         self.clicar('salvar', pausa=.5)
         self._acao_gravacao_incerta=None
+        self._juntada_iniciada=False
         return 'PDF juntado e salvo; código ' + codigo + ' informado'
 
     def clicar(self,chave,inferior=False,pausa=principal.INTERVALO,regiao=None):
@@ -1236,18 +1299,25 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def fechar_digitalizacao(self):
         import atalhos_saj as atalhos
-        self.etapa('fechar a janela de Digitalização')
-        titulo=self.localizar_unico('obs_titulo_digital',tempo=5)
-        wrapper=observacao.janela_saj_no_ponto(titulo)
-        pagina=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais') or int(wrapper.handle)
-        rect=wrapper.rectangle();regiao=principal.normalizar_regiao((max(int(rect.left),int(rect.right)-200),max(int(rect.top),int(titulo.top)-8),min(200,int(rect.right)-int(rect.left)),int(titulo.height)+16),self.pg.size())
-        atalhos.acionar(self,'Fechar',pagina,lambda:self.localizar_unico('obs_fechar_digital',regiao=regiao,tempo=1,opcional=True),
-            ancora=titulo,validar_clique=self.saj_disponivel,pausa=.1)
+        import win32gui as w
+        pagina=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
+        if pagina is None:raise RuntimeError('Página de Digitalização não confirmada para fechar.')
+        if getattr(self,'_acao_gravacao_incerta',None):
+            raise RuntimeError('Gravação pendente na Digitalização; não fechar antes da conferência.')
+        self.etapa('fechar Digitalização de Peças, sem limpar')
+        def buscar():
+            nativo=comando_rodape_nativo(pagina,'Fechar')
+            if nativo is None:return None
+            if not nativo[2]:raise atalhos.BotaoDesabilitado('Fechar da Digitalização está desabilitado.')
+            return nativo[1]
+        atalhos.acionar(self,'Fechar',pagina,buscar,validar_clique=self.saj_disponivel,pausa=.1)
         limite=time.monotonic()+5
-        while self.localizar_unico('obs_titulo_digital',tempo=0,opcional=True) is not None:
+        while w.IsWindow(pagina) and w.IsWindowVisible(pagina):
             self.verificar()
             if time.monotonic()>=limite:raise RuntimeError('Digitalização não fechou após o comando; navegação ainda bloqueada.')
             self.aguardar(.1)
+        if getattr(self,'_origem_documentos',None)=='digitalizacao':self.esquecer_pagina_documentos()
+        self._liberacao_concluida_aguarda_limpeza=False
         self.tela_atual='principal'
 
     def fechar_autos_para_observacao(self):
@@ -1297,7 +1367,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.log('Autos fechados após concluir as ações; seguir diretamente para a pesquisa da observação, sem Limpar.')
 
     def garantir_fluxo(self):
-        if self.tela_atual == 'digitalizacao':
+        if self.tela_atual == 'digitalizacao' or getattr(self,'_origem_documentos',None)=='digitalizacao':
             self.fechar_digitalizacao()
         if self.tela_atual == 'fluxo':
             return
@@ -2980,7 +3050,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
         texto = registro.get('observacao', registro.get('status', ''))
         if not isinstance(texto, str) or not texto.strip():
             raise ValueError('Observação vazia para mudar observação.')
-        if getattr(self,'autos_iniciados',False) and getattr(self,'autos_hwnd',None):
+        if getattr(self,'_origem_documentos',None)=='digitalizacao':
+            self.fechar_digitalizacao()
+        elif getattr(self,'autos_iniciados',False) and getattr(self,'autos_hwnd',None):
             self.fechar_autos_para_observacao()
         self.garantir_fluxo()
         copia = dict(registro)
@@ -3035,6 +3107,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
             motor = getattr(self, 'peticoes_correntes', None)
             if acao == 'peticoes' and motor is not None and getattr(motor, 'registro', None) is registro and getattr(motor, 'salvas', None) is not None:
                 self.atualizar_resumo_acao(registro, acao, None, anterior)
+            if iid is not None:
+                incerta=getattr(self,'_acao_gravacao_incerta',None)==acao or (acao=='juntada' and getattr(self,'_juntada_iniciada',False))
+                self.evento('checkpoint_incerto',(iid,acao,incerta and acao not in self.concluidas))
             # A ação pode ter terminado antes de uma falha no histórico.
             if iid is not None and acao in self.concluidas:
                 self.evento('checkpoint_acao', (iid, acao, True))
@@ -3075,6 +3150,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.falhas_acoes = []
         self.ocorrencias_navegacao=[]
         self._acao_gravacao_incerta=None
+        self._juntada_iniciada=False
+        self._usar_autos_recuperacao=False
         contexto = {'autos': False, 'digitalizacao': False, 'recuperar': False, 'tem_sigilo': None, 'reconsultas': 0}
 
         def preparar(acao):
@@ -3088,6 +3165,13 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 contexto['digitalizacao'] = True
                 if getattr(self, '_exigir_reconferencia', False):
                     self.conferir_processo_recuperado(registro, autos=False)
+            elif acao in ACOES_AUTOS and 'juntada' in acoes and not getattr(self,'_usar_autos_recuperacao',False) and not contexto['autos']:
+                if not contexto['digitalizacao']:
+                    self.preparar_tela(('juntada',))
+                    self.carregar_processo(registro)
+                    contexto['digitalizacao']=True
+                self.preparar_documentos_na_digitalizacao(registro)
+                contexto['autos']=True
             elif acao != 'observacao' and not contexto['autos']:
                 if contexto['digitalizacao']:
                     self.fechar_digitalizacao()
@@ -3101,7 +3185,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         def rodar(acao, funcao):
             if acao not in acoes:
                 return
-            repetivel=acao in ('peticoes','sigilo','liberacao','observacao')
+            repetivel=acao in ('juntada','peticoes','sigilo','liberacao','observacao')
             def trabalho():
                 preparar(acao)
                 return funcao()
@@ -3113,11 +3197,13 @@ class MotorIntegrado(MotorPrincipalAprovado):
                         if contexto['reconsultas']>=2:
                             detalhe=principal.NOMES_ACOES[acao]+': pendente; limite de 3 tentativas do mesmo processo atingido.'
                             self.falhas_acoes.append(detalhe)
-                            self.log(detalhe)
-                            return
+                            self.pausar_indisponibilidade(detalhe+' Use Continuar para retomar a etapa pendente.')
                         contexto['reconsultas']+=1
                         self.recuperar_apos_erro()
                         contexto.update(autos=False,digitalizacao=False,recuperar=False,tem_sigilo=None)
+                    if acao in self.concluidas:
+                        self.log('Ação já concluída antes da falha de navegação/histórico; preservar '+principal.NOMES_ACOES[acao]+'.')
+                        return
                     self.executar_acao(registro,acoes,acao,trabalho)
                     return
                 except principal.ParadaSolicitada:
@@ -3127,7 +3213,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
                         raise principal.ParadaSolicitada('Parada de emergência pelo mouse') from exc
                     contexto['recuperar']=True
                     self.monitorar_pendencias=False
-                    if repetivel and tentativa<3 and getattr(self,'_acao_gravacao_incerta',None)!=acao:
+                    if repetivel and tentativa<3 and getattr(self,'_acao_gravacao_incerta',None)!=acao and not (acao=='juntada' and getattr(self,'_juntada_iniciada',False)):
                         self.log(principal.NOMES_ACOES[acao]+': tentativa '+str(tentativa)+'/3 não concluída: '+str(exc)+'. Recuperar e consultar novamente o MESMO processo: '+str(registro.get('processo','')))
                         if hasattr(self,'supervisor'):
                             self.supervisor.registrar(None,'retentativa',principal.NOMES_ACOES[acao]+': '+str(exc))
@@ -3139,7 +3225,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     self.log('Erro SAJ; ação pendente: '+detalhe)
                     if hasattr(self,'supervisor'):
                         self.supervisor.registrar(None,'acao_pendente',detalhe)
-                    return
+                    self.pausar_indisponibilidade('Processo '+str(registro.get('processo',''))+': '+detalhe+'. Ações confirmadas preservadas; use Continuar para retomar a etapa pendente.')
 
         rodar('juntada', lambda: self.juntar_pdf(registro))
         if 'transicao' in acoes and 'juntada' not in acoes and not any(a in acoes for a in ACOES_AUTOS):
@@ -3309,57 +3395,47 @@ class MotorIntegrado(MotorPrincipalAprovado):
         return self.recuperar_apos_erro()
 
     def recuperar_apos_erro(self):
-        supervisor = self.supervisor
-        supervisor.recuperando = True
-        self.monitorar_pendencias = False
-        self._limite_recuperacao = None
+        supervisor=self.supervisor
+        supervisor.recuperando=True
+        self.monitorar_pendencias=False
+        self._limite_recuperacao=None
+        tentativas_sem_processo=0
         try:
-            # Orçamento local de 10 s, com estratégias diferentes. A conexão
-            # identificada continua tendo seu próprio limite de até 180 s.
             while True:
-                consulta_fluxo=getattr(self,'tela_atual','') in ('fluxo','abrindo_fluxo','abrindo_autos')
-                retorno_liberacao=getattr(self,'_liberacao_concluida_aguarda_limpeza',False)
-                recuperacao_longa=consulta_fluxo or retorno_liberacao
-                orcamento=30 if recuperacao_longa else 10
-                inicio_recuperacao=supervisor.agora()
-                for tentativa in range(1, 4):
-                    inicio_tentativa=supervisor.agora()
-                    self.log('Recuperação SAJ: tentativa ' + str(tentativa) + '/3.')
-                    try:
-                        with supervisor.prazo('preparar tela após ocorrência', min(10 if recuperacao_longa else 3 if tentativa<3 else 4,max(.1,orcamento-(supervisor.agora()-inicio_recuperacao)))):
-                            self.verificar()
-                            if tentativa==3 and getattr(self,'autos_hwnd',None) and getattr(self,'tela_atual','')=='autos':
-                                self.log('Última alternativa: fechar a página auxiliar e restabelecer o Fluxo de Trabalho.')
-                                self.reiniciar_consulta_fluxo()
-                            else:
-                                self.preparar_proximo_apos_erro()
-                        supervisor.recuperou()
-                        self._exigir_reconferencia = True
-                        return
-                    except principal.ParadaSolicitada:
-                        raise
-                    except (Exception, continuidade.FalhaEtapa) as exc:
-                        if isinstance(exc, getattr(self.pg, 'FailSafeException', principal.ParadaSolicitada)):
-                            raise principal.ParadaSolicitada('Parada de emergência pelo mouse') from exc
-                        supervisor.registrar(None, 'recuperacao', str(exc))
-                        if tentativa<3 and supervisor.agora()-inicio_tentativa<.2:
-                            try:self.aguardar(.2)
-                            except continuidade.FalhaEtapa:pass
-                if supervisor.conexao_desde is None:
-                    self.pausar_indisponibilidade('Não foi possível restabelecer a consulta do SAJ após 3 estratégias de recuperação em até '+str(orcamento)+' segundos.')
-                self.evento('fase', 'Aguardando SAJ: recuperação da conexão (até 3 minutos)')
-                # Não executar a próxima linha até o retorno e limpeza confirmados.
                 try:
-                    self.aguardar(1)
-                except continuidade.FalhaEtapa:
-                    pass
+                    self.verificar()
+                    self.reconstruir_navegacao()
+                    supervisor.recuperou()
+                    # Autos: F12/title/tree remains the accepted confirmation.
+                    # Digitalização: reconfirm process in its own field after recovery.
+                    self._exigir_reconferencia=True
+                    return
+                except principal.ParadaSolicitada:raise
+                except (Exception,continuidade.FalhaEtapa) as exc:
+                    if isinstance(exc,getattr(self.pg,'FailSafeException',principal.ParadaSolicitada)):
+                        raise principal.ParadaSolicitada('Parada de emergência pelo mouse') from exc
+                    supervisor.registrar(None,'recuperacao',str(exc))
+                    if supervisor.conexao_desde is None:
+                        if getattr(self,'registro_corrente',None) is not None:raise
+                        tentativas_sem_processo+=1
+                        if tentativas_sem_processo>=2:
+                            self.pausar_indisponibilidade('Não foi possível reabrir a navegação após duas recuperações; use Continuar. Ações confirmadas preservadas.')
+                        continue
+                    # A conexão conserva o limite próprio de 180 s, sem repetir gravação.
+                    self.evento('fase','Aguardando conexão do SAJ; mesmo processo e etapas preservados')
+                    try:self.aguardar(1)
+                    except continuidade.FalhaEtapa:pass
         finally:
-            supervisor.recuperando = False
-            self.monitorar_pendencias = False
-            self._limite_recuperacao = None
+            supervisor.recuperando=False
+            self.monitorar_pendencias=False
+            self._limite_recuperacao=None
 
     def limpar_para_proximo(self, recuperar=False):
         import limpeza_saj
+        documental_digital=getattr(self,'_origem_documentos',None)=='digitalizacao'
+        if documental_digital:
+            if getattr(self,'_liberacao_concluida_aguarda_limpeza',False):navegacao.retornar_autos_apos_liberacao(self)
+            self.tela_atual='digitalizacao'
         tela=getattr(self,'tela_atual','')
         if tela not in ('autos','digitalizacao'):
             raise RuntimeError('Tela de limpeza não reconhecida; próximo número ainda não preenchido.')
@@ -3413,6 +3489,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
             limpeza_saj.limpar_processo(self,conferir=conferir,ler_vazio=ler_vazio,clicar=clicar,atalho=atalho)
             if tela=='autos':
                 self._arvore_abertura_ret=None
+                self._liberacao_concluida_aguarda_limpeza=False
+            if documental_digital:
+                self.esquecer_pagina_documentos()
                 self._liberacao_concluida_aguarda_limpeza=False
 
     def localizar_limpar_autos_visual(self):
@@ -3476,7 +3555,7 @@ class AplicativoIntegrado(AplicativoPrincipalAprovado):
                 widget.configure(text='Sem juntada, PDFs não são necessários.\nPara Mudar observação, use Processo e Observação.\nA Observação será copiada com seu texto original.')
         self.atualizar_opcoes()
         self.evento('log', 'Integração carregada: principal aprovado v9 + observações Beta 12 + transição v1 + petições Beta 14 aprovada (integração em validação).')
-        self.evento('log', 'Navegação SAJ: fechar Digitalização após juntada nas ações combinadas; fechar Autos antes de Observação. Sem Observação, próximos processos por Limpar.')
+        self.evento('log', 'Navegação SAJ: juntada, sigilo e liberação juntos na Digitalização; fechar a página documental antes de Observação. Recuperação retoma o mesmo processo na etapa pendente.')
 
     def calibrar(self):
         if self.executando:
@@ -3544,6 +3623,7 @@ class LoteRetomavel:
         self.tentadas = {}
         self.falhas = set()
         self.resumos = {}
+        self.incertas = {}
 
     def registrar(self, tipo, dados):
         if tipo == 'linha':
@@ -3556,6 +3636,10 @@ class LoteRetomavel:
         elif tipo == 'checkpoint_resumo':
             iid, acao, resumo = dados
             self.resumos.setdefault(iid, {})[acao] = dict(resumo)
+        elif tipo == 'checkpoint_incerto':
+            iid,acao,incerta=dados
+            if incerta:self.incertas.setdefault(iid,set()).add(acao)
+            else:self.incertas.setdefault(iid,set()).discard(acao)
         elif tipo == 'checkpoint_acao':
             iid, acao, concluida = dados
             self.tentadas.setdefault(iid, set()).add(acao)
@@ -3651,7 +3735,7 @@ class AplicativoVersao11(AplicativoIntegrado):
         elif tipo == 'progresso' and getattr(self, 'posicoes_execucao', ()):
             indice = max(0, min(len(self.posicoes_execucao)-1, round(dados * len(self.posicoes_execucao) / 100)-1))
             dados = self.posicoes_execucao[indice] / self.total_execucao * 100
-        if tipo in ('linha','fim','fase','pausa_saj','checkpoint_acao','checkpoint_resumo'):
+        if tipo in ('linha','fim','fase','pausa_saj','checkpoint_acao','checkpoint_resumo','checkpoint_incerto'):
             dados_metricas={'motivo':getattr(getattr(self,'parar',None),'motivo','')} if tipo=='fim' else dados
             self.eventos_metricas.put((tipo,dados_metricas,time.monotonic()))
         return super().evento(tipo, dados)
@@ -4146,8 +4230,13 @@ class AplicativoVersao11(AplicativoIntegrado):
             copia = dict(registro)
             repetir_explicito=iid in getattr(self,'_repetir_explicitos',set())
             feitas = plano.concluidas.get(iid, set()) if retomar and not repetir_explicito else set()
+            incertas=(getattr(plano,'incertas',{}).get(iid,set())-set(feitas)) if retomar and not repetir_explicito else set()
+            if incertas:
+                nomes=', '.join(principal.NOMES_ACOES[a] for a in acoes if a in incertas)
+                if not principal.messagebox.askyesno('Conferir operação no SAJ',f'{registro["processo"]}: resultado não confirmado em {nomes}. Confira o SAJ antes de continuar. Confirma que a operação NÃO foi concluída e que deseja repeti-la?',parent=self.root):
+                    return None
             tentativa_incerta = retomar and 'juntada' in plano.tentadas.get(iid, set()) and 'juntada' not in feitas
-            if not repetir_explicito and 'juntada' in acoes and 'juntada' not in feitas and (principal.digitos(registro['processo']) in anteriores or tentativa_incerta):
+            if not repetir_explicito and 'juntada' not in incertas and 'juntada' in acoes and 'juntada' not in feitas and (principal.digitos(registro['processo']) in anteriores or tentativa_incerta):
                 if lote and not retomar:
                     self.tabela.set(iid, 'resultado', 'Juntada já tentada no histórico — revisar; nenhuma ação iniciada')
                     continue

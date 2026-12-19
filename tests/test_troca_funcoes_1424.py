@@ -55,7 +55,7 @@ class Troca(unittest.TestCase):
     x=t.preparar_pipeline()
     with patch.object(m.principal,'gravar_historico'):x.processo_integrado({'processo':'1500018-07.2019.8.26.0090','erro':''},acoes)
     if 'observacao' in acoes:
-     x.limpar_para_proximo.assert_not_called();x.fechar_digitalizacao.assert_called_once();x.mudar_observacao.assert_called_once()
+     x.limpar_para_proximo.assert_not_called();x.preparar_documentos_na_digitalizacao.assert_called_once();x.preparar_autos_do_processo.assert_not_called();x.mudar_observacao.assert_called_once()
     else:x.limpar_para_proximo.assert_called_once()
    finally:t.doCleanups()
 if __name__=='__main__':unittest.main()

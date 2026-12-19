@@ -72,7 +72,7 @@ try:
   try:x.processo({'processo':'1'},('sigilo','liberacao'))
   except RuntimeError:pass
   else:raise AssertionError('incerteza não é sucesso')
- x.tratar_sigilo.assert_called_once();x.liberar_pecas.assert_called_once()
+ x.tratar_sigilo.assert_called_once();x.liberar_pecas.assert_not_called()
 finally:t.doCleanups()
 # Falha de navegação na petição preserva quantidades salvas antes da nova consulta.
 t=a.Acoes();t.setUp()

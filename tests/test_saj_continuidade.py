@@ -155,41 +155,38 @@ class Prazos(Base):
         x.conferir_continuidade()
         x.recuperar_apos_erro.assert_called_once()
 
-    def test_recuperacao_tres_tentativas_ate_10s(self):
-        tentativas=[]
-        def recuperar():
-            tentativas.append(self.clock.t)
-            while True:self.clock.avancar();self.motor.verificar()
-        self.motor.preparar_proximo_apos_erro=recuperar
-        with self.assertRaises(m.RecuperacaoBloqueada):self.motor.recuperar_apos_erro()
-        self.assertEqual(len(tentativas),3)
-        self.assertEqual(self.clock.t,10)
+    def test_reconstrucao_unica_por_chamada_sem_limite_antigo_10s(self):
+        def recuperar():self.clock.avancar(12)
+        self.motor.reconstruir_navegacao=Mock(side_effect=recuperar)
+        self.motor.recuperar_apos_erro()
+        self.motor.reconstruir_navegacao.assert_called_once()
+        self.assertEqual(self.clock.t,12)
         self.assertFalse(self.motor.supervisor.recuperando)
 
-    def test_recupera_na_segunda_tentativa_e_exige_reconferencia(self):
-        self.motor.preparar_proximo_apos_erro=Mock(side_effect=[RuntimeError('transitório'),None])
-        self.motor.recuperar_apos_erro()
-        self.assertEqual(self.motor.preparar_proximo_apos_erro.call_count,2)
-        self.assertTrue(self.motor._exigir_reconferencia)
+    def test_falha_reconstrucao_volta_ao_orcamento_do_processo(self):
+        self.motor.reconstruir_navegacao=Mock(side_effect=RuntimeError('transitório'))
+        with self.assertRaisesRegex(RuntimeError,'transitório'):self.motor.recuperar_apos_erro()
+        self.motor.reconstruir_navegacao.assert_called_once()
+        self.assertFalse(self.motor.supervisor.recuperando)
 
     def test_conexao_retorna_e_sai_do_modo_aguardando(self):
         self.motor.supervisor.conexao_desde=0
-        self.motor.preparar_proximo_apos_erro=Mock()
+        self.motor.reconstruir_navegacao=Mock()
         self.motor.recuperar_apos_erro()
         self.assertIsNone(self.motor.supervisor.conexao_desde)
 
     def test_conexao_durante_recuperacao_respeita_180s(self):
         self.leitor.ler.return_value=self.janela('Reconectando ao servidor')
-        self.motor.preparar_proximo_apos_erro=Mock(side_effect=RuntimeError('sem tela'))
+        self.motor.reconstruir_navegacao=Mock(side_effect=RuntimeError('sem tela'))
         with self.assertRaises(m.RecuperacaoBloqueada):self.motor.recuperar_apos_erro()
         self.assertLessEqual(self.clock.t,181)
         self.assertGreaterEqual(self.clock.t,180)
 
     def test_parada_manual_e_mouse_prevalecem_sobre_recuperacao(self):
         self.motor.parar.set()
-        self.motor.preparar_proximo_apos_erro=Mock()
+        self.motor.reconstruir_navegacao=Mock()
         with self.assertRaises(m.principal.ParadaSolicitada):self.motor.recuperar_apos_erro()
-        self.motor.preparar_proximo_apos_erro.assert_not_called()
+        self.motor.reconstruir_navegacao.assert_not_called()
         self.motor.parar.clear()
         self.motor.pg.failSafeCheck.side_effect=self.motor.pg.FailSafeException('canto')
         with self.assertRaises(m.principal.ParadaSolicitada):self.motor.recuperar_apos_erro()
@@ -198,7 +195,7 @@ class Acoes(Base):
     def preparar_pipeline(self):
         x=self.motor
         for nome in ('preparar_tela','preparar_autos_do_processo','carregar_processo',
-                     'limpar_para_proximo','fechar_digitalizacao','conferir_processo_recuperado'):
+                     'limpar_para_proximo','fechar_digitalizacao','conferir_processo_recuperado','preparar_documentos_na_digitalizacao'):
             setattr(x,nome,Mock())
         x.ha_pecas_sigilosas=Mock(return_value=True)
         x.retirar_sigilo_peticoes=Mock(return_value='Petição salva')
@@ -206,7 +203,7 @@ class Acoes(Base):
         x.liberar_pecas=Mock(return_value='Peças liberadas')
         x.juntar_pdf=Mock(return_value='PDF salvo')
         x.mudar_observacao=Mock(return_value='Observação salva')
-        x.preparar_proximo_apos_erro=Mock()
+        x.reconstruir_navegacao=Mock()
         return x
 
     def test_falha_em_peticao_preserva_decisao_liberacao_e_proximo_processo(self):
@@ -224,16 +221,18 @@ class Acoes(Base):
         self.assertTrue(any(t=='linha' and d[0]=='2' and d[1].startswith('Concluído') for t,d in self.eventos))
         self.assertTrue(any(t=='log' and 'janela de erro' in str(d) for t,d in self.eventos))
 
-    def test_juntada_incerta_nao_e_repetida_e_observacao_continua(self):
-        x=self.preparar_pipeline();x.juntar_pdf.side_effect=RuntimeError('salvamento sem confirmação')
+    def test_juntada_incerta_pausa_sem_repetir_nem_rodar_observacao(self):
+        x=self.preparar_pipeline()
+        def incerto(reg):x._acao_gravacao_incerta='juntada';raise RuntimeError('salvamento sem confirmação')
+        x.juntar_pdf.side_effect=incerto
         registro={'processo':'1','_iid_lote':'1'}
         with patch.object(m.principal,'gravar_historico'):
-            with self.assertRaisesRegex(RuntimeError,'Processo pendente'):
+            with self.assertRaisesRegex(m.RecuperacaoBloqueada,'etapa pendente'):
                 x.processo(registro,('juntada','observacao'))
         x.juntar_pdf.assert_called_once()
-        x.mudar_observacao.assert_called_once()
+        x.mudar_observacao.assert_not_called()
         self.assertNotIn('juntada',x.concluidas)
-        self.assertIn('observacao',x.concluidas)
+        self.assertNotIn('observacao',x.concluidas)
         self.assertNotIn(('checkpoint_acao',('1','juntada',True)),self.eventos)
 
     def test_falha_contexto_nao_executa_acao_sem_processo_confirmado(self):

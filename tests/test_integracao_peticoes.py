@@ -99,6 +99,7 @@ def motor(nomes,erro=False):
     x.etapa=lambda t:setattr(x,'fase',t)
     x.aguardar=Mock()
     x.preparar_tela=Mock()
+    x.preparar_documentos_na_digitalizacao=Mock(side_effect=lambda r:setattr(x,'tela_atual','autos'))
     x.carregar_processo=Mock(side_effect=lambda r:passos.append(('carregar',r['processo'])))
     def primeira_consulta(r):
         x.autos_iniciados=True;x.tela_atual='autos'
@@ -130,7 +131,7 @@ for nomes in ([],['Decisão'],['Decisão - SISBAJUD','Decisão']):
 for acoes,esperados in [(('peticoes',),['carregar','peticoes','limpar']),
                          (('sigilo',),['carregar','decisao','limpar']),
                          (('peticoes','sigilo'),['carregar','peticoes','decisao','limpar']),
-                         (m.ACOES,['carregar','pdf','carregar','peticoes','decisao','liberar','observacao'])]:
+                         (m.ACOES,['carregar','pdf','peticoes','decisao','liberar','observacao'])]:
     x,passos,fake=motor(['Decisão','Pedido de penhora']);x.acoes_integradas=acoes
     with patch.object(m,'PeticoesIntegradas',fake),patch.object(m.principal,'gravar_historico'):
         x.processo(registro,acoes)
@@ -143,7 +144,7 @@ r2=dict(registro,processo='0000002-00.0000.8.26.0000',linha=3)
 acoes=('juntada','peticoes','sigilo','liberacao','observacao')
 with patch.object(m,'PeticoesIntegradas',fake),patch.object(m.principal,'gravar_historico'):
     x.executar([('a',registro),('b',r2)],acoes,False)
-assert [p[1] for p in passos]==[CNJ]*7+[r2['processo']]*7
+assert [p[1] for p in passos]==[CNJ]*6+[r2['processo']]*6
 assert x.aguardar.call_args_list[0].args==(3,)
 assert sum(c.args==(3,) for c in x.aguardar.call_args_list)==1,'Contagem inicial apenas uma vez por execução'
 

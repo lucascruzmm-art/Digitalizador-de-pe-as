@@ -1,0 +1,92 @@
+name: Publicar Robô Sisbajud 1.4.28
+on:
+  push:
+    branches: [atualizacao-1-4-28]
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: publicar-1-4-28
+  cancel-in-progress: true
+jobs:
+  construir-testar-publicar:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Cancelar construções substituídas
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $runs = gh api "repos/${{ github.repository }}/actions/runs?branch=atualizacao-1-4-28&per_page=30" | ConvertFrom-Json
+          foreach ($run in $runs.workflow_runs) {
+            if ($run.id -lt [long]$env:GITHUB_RUN_ID -and $run.status -ne 'completed') {
+              gh api --method POST "repos/${{ github.repository }}/actions/runs/$($run.id)/cancel"
+            }
+          }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          architecture: x64
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -p test_atualizacoes.py -v
+      - run: python -m unittest discover -s tests -p test_atualizacao_144.py -v
+      - run: python -m unittest discover -s tests -p test_documentos_146.py -v
+      - run: python -m unittest discover -s tests -p test_minutar_lote.py -v
+      - run: python -m unittest discover -s tests -p test_atualizacao_143.py -v
+      - run: python -m unittest discover -s tests -p test_minutar_recuperacao_148.py -v
+      - run: python -m unittest discover -s tests -p test_minutar_dom_148.py -v
+      - run: python -m unittest discover -s tests -p test_minutar_data.py -v
+      - run: python -m unittest discover -s relacionamento_bancario/tests -p test_zero_esquerda.py -v
+      - run: python -m unittest discover -s tests -p test_atalhos_saj.py -v
+      - run: python -m unittest discover -s tests -p test_editor_observacao.py -v
+      - run: python -m unittest discover -s tests -p test_saj_continuidade.py -v
+      - run: python -c "import runpy;runpy.run_path('tests/test_integracao_peticoes.py',run_name='__main__')"
+      - run: python -c "import runpy;runpy.run_path('tests/test_recuperacao_atalhos.py',run_name='__main__')"
+      - run: python -m unittest discover -s tests -p test_regressao_saj_1418.py -v
+      - run: python -m unittest discover -s tests -p test_consulta_fluxo_textual.py -v
+      - run: python -m unittest discover -s tests -p test_abertura_autos_1420.py -v
+      - run: python -m unittest discover -s tests -p test_pagina_autos_1421.py -v
+      - run: python -c "import runpy;runpy.run_path('tests/test_ausencias_autos_e_salvar_peticao.py',run_name='__main__')"
+      - run: python -c "import runpy;runpy.run_path('tests/test_foco_inicial_autos.py',run_name='__main__')"
+      - run: python -c "import runpy;runpy.run_path('tests/test_rotas_fluxo_autos.py',run_name='__main__')"
+      - run: python -m unittest discover -s tests -p test_proximo_autos_1422.py -v
+      - run: python -m unittest discover -s tests -p test_tempos_saj_1423.py -v
+      - run: python -c "import runpy;runpy.run_path('tests/test_assinar_liberar.py',run_name='__main__')"
+      - run: python -m unittest discover -s tests -p test_troca_funcoes_1424.py -v
+      - run: python -m unittest discover -s tests -p test_cadastro_cortado_1425.py -v
+      - run: python tests/test_cadastro_cortado_windows.py
+      - run: python -m unittest discover -s tests -p test_limpeza_saj_1427.py -v
+      - run: python -c "import runpy;runpy.run_path('tests/test_retorno_assinatura_e_velocidade.py',run_name='__main__')"
+      - run: python tests/test_limpeza_saj_windows.py
+      - run: python -m unittest discover -s tests -p test_fluxo_conjunto_1428.py -v
+      - run: python tests/test_documentos_digitalizacao_windows.py
+      - run: python tests/test_campo_autos_windows.py
+      - run: python tests/test_atalhos_saj_windows.py
+      - run: python tests/test_janela_atualizacao_windows.py
+      - run: python -m unittest discover -s tests -p test_icone_oficial.py -v
+      - run: python tests/test_icone_windows.py
+      - run: python tests/test_documentos_interface_windows.py
+      - run: python tests/test_tabelas_windows.py
+      - run: python tests/test_acompanhamento_windows.py
+      - run: python tests/test_historico_interface_windows.py
+      - run: python -c "import runpy; runpy.run_path('tests/test_minutar_interface_windows.py',run_name='__main__')"
+      - run: python instalador/construir.py
+      - run: python instalador/testar_instalacao.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Instalador-Robo-Sisbajud-1.4.28
+          path: dist/instalador/*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Verificacao-icone-oficial-Windows
+          path: dist/validacao/*.png
+          if-no-files-found: error
+      - name: Publicar versão estável após testes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $head = gh api "repos/${{ github.repository }}/git/ref/heads/atualizacao-1-4-28" --jq '.object.sha'
+          if ($head -ne $env:GITHUB_SHA) { throw 'Construção substituída; não publicar.' }
+          gh release create v1.4.28 dist/instalador/* --target $env:GITHUB_SHA --title "Robô Sisbajud 1.4.28" --notes-file docs/ALTERACOES_1_4_28.md --latest

@@ -52,7 +52,7 @@ try:
    assert x.processo(dict(processo=processo),('peticoes','sigilo','liberacao')).startswith('Concluído')
  assert x.pg.hotkey.call_args_list==[call('alt','a'),call('alt','l'),call('alt','a'),call('alt','l')]
  assert x.preparar_autos_do_processo.call_count==2 and not x.falhas_acoes
- x.preparar_proximo_apos_erro.assert_not_called()
+ x.reconstruir_navegacao.assert_not_called()
 finally:t.doCleanups()
 # Reconhecimento imediato dos estados e espera por confirmação, sem aguardar(1).
 x=object.__new__(m.MotorIntegrado);x.etapa=Mock();x.verificar=Mock();x.aguardar=Mock();x.subir_aguardando_ate_topo=Mock(return_value=(0,500,250,650))
