@@ -19,7 +19,7 @@ x.localizar_rotulo_processo=Mock(return_value=Box(10,100,40,10));x.saj_disponive
 limpo=[False]
 def tecla(*k):assert estado['ativo']==1;limpo[0]=True
 x.pg=NS(hotkey=Mock(side_effect=tecla));x.verificar_campo_limpo_visual=lambda r:limpo[0]
-with patch.dict(sys.modules,mods()),patch.object(m,'comando_rodape_nativo',side_effect=AssertionError('não pesquisar botão após liberar')):
+with patch.dict(sys.modules,mods()),patch.object(m,'comando_rodape_nativo',return_value=None):
  x.limpar_para_proximo()
 x.pg.hotkey.assert_called_once_with('alt','l');assert not x._liberacao_concluida_aguarda_limpeza
 # Um modal que mantém a moldura desabilitada não recebe Alt+L.
@@ -43,11 +43,11 @@ try:
   elif keys==('alt','l'):assert estado['ativo']==1
   else:raise AssertionError(keys)
  x.pg.hotkey=Mock(side_effect=hotkey)
- x.localizar_rotulo_processo=Mock(return_value=Box(10,100,40,10));x.saj_disponivel=Mock(return_value=True);x.verificar_campo_limpo_visual=Mock(return_value=True)
+ x.localizar_rotulo_processo=Mock(return_value=Box(10,100,40,10));x.saj_disponivel=Mock(return_value=True);x.verificar_campo_limpo_visual=Mock(side_effect=[False,True,False,True])
  x.autos_disponiveis_apos_liberacao=Mock(return_value=True)
  x.liberar_pecas=lambda:m.MotorIntegrado.liberar_pecas(x)
  x.limpar_para_proximo=lambda **kw:m.MotorIntegrado.limpar_para_proximo(x,**kw)
- with patch.dict(sys.modules,mods()),patch.object(m.principal,'gravar_historico'):
+ with patch.dict(sys.modules,mods()),patch.object(m.principal,'gravar_historico'),patch.object(m,'comando_rodape_nativo',return_value=None):
   for processo in ('1500001-00.2026.8.26.0090','1500002-00.2026.8.26.0090'):
    assert x.processo(dict(processo=processo),('peticoes','sigilo','liberacao')).startswith('Concluído')
  assert x.pg.hotkey.call_args_list==[call('alt','a'),call('alt','l'),call('alt','a'),call('alt','l')]

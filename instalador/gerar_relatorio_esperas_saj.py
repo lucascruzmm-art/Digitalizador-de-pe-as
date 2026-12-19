@@ -4,7 +4,7 @@ from pathlib import Path
 from openpyxl import Workbook
 from openpyxl.styles import Font,PatternFill,Alignment
 b=Path(__file__).resolve().parents[1]
-fontes=['robosisbajud_integrado_5func_v1.PY','robo_sisbajud_v9.py','consulta_saj.py','robo_observacao_v12.py','editor_observacao.py','peticoes_sigilosas/robo_retira_sigilo_peticao_v1.py','robo_transicao_fila_v1.py','recuperacao_saj.py','saj_continuidade.py','atalhos_saj.py','peticoes_sigilosas/cadastro_adaptativo.py']
+fontes=['robosisbajud_integrado_5func_v1.PY','robo_sisbajud_v9.py','consulta_saj.py','robo_observacao_v12.py','editor_observacao.py','peticoes_sigilosas/robo_retira_sigilo_peticao_v1.py','robo_transicao_fila_v1.py','recuperacao_saj.py','saj_continuidade.py','atalhos_saj.py','peticoes_sigilosas/cadastro_adaptativo.py','limpeza_saj.py']
 resumo=[
 ('Todas','Contagem inicial','Fixa','3 s','Uma vez no início da execução; não a cada processo.'),
 ('Todas','Digitação do processo nos autos','Por tecla','0,1 s/dígito','20 dígitos correspondem a 2 s de intervalos; mais 0,5 s após Home, 0,5 s após digitar e 0,5 s após Tab.'),
@@ -34,9 +34,9 @@ resumo=[
 ('Encerrar pendências / transição','Detecção no integrado','Limite','2 s','Sobrescreve a espera genérica de pendências. Não confundir com TEMPO_PENDENCIAS=15 da base avulsa.'),
 ('Encerrar pendências / transição','Seleção das caixas','Limites / pausas','até 3 s; pausas de 0,5 s','Os pontos de seleção/confirmar/fechar estão detalhados no inventário.'),
 ('Troca de funções','Digitalização → sigilo; Autos → Observação','Condicional','sem pausa fixa de limpeza','Fecha por Fechar/Alt+F após ação concluída, sem Limpar antes. Confere fechamento por até 5 s.'),
-('Próximo processo nos autos','Limpar por clique','Limite','2 s','Se não confirmar, usa Alt+L uma vez.'),
-('Próximo processo nos autos','Limpar por Alt+L','Limite','5 s','Limpeza confirmada libera imediatamente o próximo número; intervalo de conferência 0,1 s.'),
-('Próximo processo nos autos','Operação de limpeza','Orçamento','15 s','Chamadas internas e o supervisor de recuperação podem impor outros limites.'),
+('Próximo processo nos autos e Digitalização','Limpar por clique','Limite','2 s','Se não confirmar, usa Alt+L uma vez.'),
+('Próximo processo nos autos e Digitalização','Limpar por Alt+L','Limite','5 s','Limpeza confirmada libera imediatamente o próximo número; intervalo de conferência 0,1 s.'),
+('Próximo processo nos autos e Digitalização','Operação de limpeza','Orçamento','15 s','Chamadas internas e o supervisor de recuperação podem impor outros limites.'),
 ('Recuperação','Ações no mesmo processo','Tentativas','até 3','Até duas repetições para petições, decisão, liberação e observação; não significa repetir gravação incerta.'),
 ('Recuperação','Reestabelecer navegação','Orçamento','10 ou 30 s','Depende do contexto; até três estratégias. Há esperas de 6 s em rotinas-base de recuperação.'),
 ('Recuperação','Conexão SAJ','Limite','até 180 s','Supervisor trata sessão/conexão separadamente; pode exigir pausa técnica.'),
@@ -70,7 +70,7 @@ class Visita(ast.NodeVisitor):
   self.generic_visit(n)
 for arquivo in fontes:Visita(arquivo).visit(ast.parse((b/arquivo).read_text(encoding='utf-8-sig')))
 notas=wb.create_sheet('Como ler');notas.append(['Nota']);
-for s in ['Versão de referência: 1.4.26. Levantamento estático do código, não medição de execução real.','Pausa fixa é uma espera solicitada; limite termina antes quando a condição é satisfeita.','Não somar todos os limites para estimar tempo por processo: há alternativas, laços e caminhos não executados.','O inventário inclui métodos de módulos-base e rotinas avulsas; uma sobrescrita do integrado pode substituí-los. O Resumo identifica as diferenças principais.','Tempo=0 ainda realiza localização/captura; esse custo não aparece como pausa fixa.','Digitação, captura, OCR, latência da máquina virtual e resposta do SAJ acrescentam tempo.','Esperas podem ser interrompidas pelo mecanismo de pausa; retomadas e falhas possuem caminhos próprios.','Fontes e linhas permitem conferir cada chamada. O relatório não altera tempos nem executa operações judiciais.']:notas.append([s])
+for s in ['Versão de referência: 1.4.27. Levantamento estático do código, não medição de execução real.','Pausa fixa é uma espera solicitada; limite termina antes quando a condição é satisfeita.','Não somar todos os limites para estimar tempo por processo: há alternativas, laços e caminhos não executados.','O inventário inclui métodos de módulos-base e rotinas avulsas; uma sobrescrita do integrado pode substituí-los. O Resumo identifica as diferenças principais.','Tempo=0 ainda realiza localização/captura; esse custo não aparece como pausa fixa.','Digitação, captura, OCR, latência da máquina virtual e resposta do SAJ acrescentam tempo.','Esperas podem ser interrompidas pelo mecanismo de pausa; retomadas e falhas possuem caminhos próprios.','Fontes e linhas permitem conferir cada chamada. O relatório não altera tempos nem executa operações judiciais.']:notas.append([s])
 for sh in wb:
  sh.freeze_panes='A2';sh.auto_filter.ref=sh.dimensions
  for c in sh[1]:c.font=Font(bold=True,color='FFFFFF');c.fill=PatternFill('solid',fgColor='07376E')
@@ -79,5 +79,5 @@ for sh in wb:
  for col in sh.columns:
   letra=col[0].column_letter;sh.column_dimensions[letra].width=min(75,max(18,max(len(str(c.value or '')) for c in list(col)[:40])*.65))
  sh.sheet_view.zoomScale=85
-saida=Path(sys.argv[1]) if len(sys.argv)>1 else b/'dist/instalador/RELATORIO_ESPERAS_SAJ_1.4.26.xlsx';saida.parent.mkdir(parents=True,exist_ok=True);wb.save(saida)
+saida=Path(sys.argv[1]) if len(sys.argv)>1 else b/'dist/instalador/RELATORIO_ESPERAS_SAJ_1.4.27.xlsx';saida.parent.mkdir(parents=True,exist_ok=True);wb.save(saida)
 print(f'Relatório: {len(resumo)} itens de resumo; {inv.max_row-1} pontos inventariados.')

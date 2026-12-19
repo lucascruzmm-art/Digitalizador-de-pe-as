@@ -17,6 +17,17 @@ def conferir_pagina(motor, pagina):
         raise RuntimeError('A página do SAJ está bloqueada ou outra janela está ativa; atalho não enviado.')
     return raiz
 
+def conferir_limpeza(motor,pagina,tela):
+    """Alt+L só nas páginas de Processo, sem formulário/modal por cima."""
+    if tela not in ('autos','digitalizacao') or getattr(motor,'tela_atual','')!=tela:
+        raise RuntimeError('Limpeza exige a página de Processo reconhecida.')
+    if tela=='autos' and (not getattr(motor,'autos_iniciados',False)
+                         or pagina!=getattr(motor,'autos_hwnd',None)):
+        raise RuntimeError('Página dos autos não confirmada para limpar.')
+    conferir_pagina(motor,pagina)
+    if motor.supervisor.leitor.ler() is not None:
+        raise RuntimeError('Há um diálogo sobre a página; Limpar/Alt+L não enviado.')
+
 def limpar_autos(motor):
     import win32gui as w
     pagina=getattr(motor,'autos_hwnd',None)

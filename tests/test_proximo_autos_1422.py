@@ -8,6 +8,7 @@ b=Path(__file__).resolve().parents[1];sys.path.insert(0,str(b));loader=importlib
 Box=namedtuple('Box','left top width height')
 class Proximo(unittest.TestCase):
  def motor(self):
+  guard=patch.object(m.navegacao,'conferir_limpeza');guard.start();self.addCleanup(guard.stop)
   x=object.__new__(m.MotorIntegrado);x.verificar=x.log=x.etapa=Mock();x.tela_atual='autos';x.autos_hwnd=3;x.supervisor=NS(prazo=lambda *a:nullcontext());x.pg=NS(click=Mock());x.saj_disponivel=Mock(return_value=True);x.localizar_rotulo_processo=Mock(return_value=Box(4,144,40,12));return x
  def test_ancora_larga_fica_na_primeira_caixa(self):
   x=self.motor()

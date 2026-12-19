@@ -51,7 +51,7 @@ for acoes in [('peticoes',),('sigilo',),('peticoes','sigilo'),('peticoes','sigil
   x.preparar_foco_arvore=Mock();x.arrastar_documentos_ate_fim=Mock(return_value=w.rect[3])
   x.localizar_grupo_sigilo=Mock(return_value=None)
   x.localizar=Mock(return_value=None);x.localizar_rotulo_processo=Mock(return_value=Box(10,130,40,10))
-  x.verificar_campo_limpo_visual=Mock(return_value=True);x.saj_disponivel=Mock(return_value=True)
+  x.verificar_campo_limpo_visual=Mock(side_effect=[False,True,False,True]);x.saj_disponivel=Mock(return_value=True)
   x.identificar_arvore_superior=Mock(return_value=(3,w.rect[3]));x.pg.click=Mock()
   x.ha_pecas_sigilosas=lambda:m.MotorIntegrado.ha_pecas_sigilosas(x)
   x.liberar_pecas=lambda:m.MotorIntegrado.liberar_pecas(x)
@@ -61,7 +61,7 @@ for acoes in [('peticoes',),('sigilo',),('peticoes','sigilo'),('peticoes','sigil
    for cnj in ['1500001-00.2026.8.26.0090','1500002-00.2026.8.26.0090']:
     resultado=x.processo({'processo':cnj,'erro':''},acoes)
     assert 'Erro' not in resultado and not x.falhas_acoes
-  assert x.pg.click.call_count==2 and max(esperas)<.3
+  assert x.pg.click.call_count==2 and max(esperas,default=0)<.3
   x.recuperar_apos_erro=Mock();x.retirar_sigilo_peticoes.assert_not_called();x.tratar_sigilo.assert_not_called();x.juntar_pdf.assert_not_called()
  finally:t.doCleanups()
 # Salvar existe nativamente, mas a imagem habilitada não corresponde ao tema.

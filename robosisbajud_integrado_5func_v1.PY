@@ -3359,49 +3359,61 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self._limite_recuperacao = None
 
     def limpar_para_proximo(self, recuperar=False):
-        if getattr(self,'tela_atual','')=='autos' and getattr(self,'autos_hwnd',None):
-            retorno=getattr(self,'_liberacao_concluida_aguarda_limpeza',False)
-            with self.supervisor.prazo('limpar e conferir campo Processo nos autos',15):
-                if retorno:
+        import limpeza_saj
+        tela=getattr(self,'tela_atual','')
+        if tela not in ('autos','digitalizacao'):
+            raise RuntimeError('Tela de limpeza não reconhecida; próximo número ainda não preenchido.')
+        with self.supervisor.prazo('limpar e conferir campo Processo',15):
+            if tela=='autos':
+                if getattr(self,'_liberacao_concluida_aguarda_limpeza',False):
                     self.etapa('retornar aos autos após liberação')
                     navegacao.retornar_autos_apos_liberacao(self)
-                self.etapa('limpar os autos para o próximo processo')
-                via_atalho=retorno
-                if retorno:
-                    navegacao.limpar_autos(self)
-                else:
-                    nativo=comando_rodape_nativo(self.autos_hwnd,'Limpar')
-                    caixa=nativo[1] if nativo is not None and nativo[2] else None
-                    if nativo is not None and not nativo[2]:
-                        raise RuntimeError('Limpar dos autos está desabilitado.')
-                    if caixa is None or not self.saj_disponivel(caixa):
-                        navegacao.diagnosticar(self,'Limpar não confirmado no rodapé; tentar Alt+L somente após conferir autos e ausência de diálogo')
-                        navegacao.limpar_autos(self)
-                        via_atalho=True
-                    else:
-                        self.pg.click(int(caixa.left+caixa.width//2),int(caixa.top+caixa.height//2))
-                self.aguardar(.15)
-                limite=time.monotonic()+(5 if via_atalho else 2)
-                while True:
-                    self.verificar()
-                    rotulo=self.localizar_rotulo_processo(tempo=0,opcional=True)
-                    if rotulo is not None and self.saj_disponivel(rotulo):
-                        if self.verificar_campo_limpo_visual(rotulo) is True:
-                            self._arvore_abertura_ret=None
-                            self._liberacao_concluida_aguarda_limpeza=False
-                            self.log('Autos limpos e campo Processo conferido; seguir imediatamente para o próximo número.')
-                            return
-                    if time.monotonic()>=limite:
-                        if not via_atalho:
-                            self.log('Limpeza por clique não confirmada; tentar Alt+L uma vez nos autos e conferir novamente o campo Processo.')
-                            navegacao.limpar_autos(self)
-                            via_atalho=True
-                            limite=time.monotonic()+5
-                            continue
-                        raise RuntimeError('Limpeza do campo Processo não confirmada após Limpar/Alt+L; próximo número ainda não preenchido.')
-                    self.aguardar(.1)
-        with self.supervisor.prazo('limpar e conferir campo Processo', 30):
-            return super().limpar_para_proximo(recuperar=recuperar)
+                pagina=getattr(self,'autos_hwnd',None)
+            else:
+                if recuperar:self.cancelar_importacao_aberta()
+                pagina=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
+            self.etapa('limpar o campo Processo para o próximo número')
+            def conferir():
+                if getattr(self,'tela_atual','')!=tela:
+                    raise RuntimeError('A tela mudou durante a limpeza; próximo número ainda não preenchido.')
+                navegacao.conferir_limpeza(self,pagina,tela)
+            def ler_vazio():
+                rotulo=self.localizar_rotulo_processo(tempo=0,opcional=True)
+                if rotulo is not None and self.saj_disponivel(rotulo):
+                    return self.verificar_campo_limpo_visual(rotulo)
+                return None
+            def atalho():
+                conferir()
+                if tela=='autos':return navegacao.limpar_autos(self)
+                import atalhos_saj
+                return atalhos_saj.enviar(self,'Limpar',pagina)
+            def clicar():
+                if tela=='digitalizacao':
+                    return self.clicar_quando_disponivel('limpar',pausa=0)
+                import atalhos_saj
+                nativo=comando_rodape_nativo(pagina,'Limpar')
+                if nativo is not None and not nativo[2]:
+                    raise atalhos_saj.BotaoDesabilitado('Limpar dos autos está desabilitado.')
+                caixa=nativo[1] if nativo else None
+                if caixa is None or not self.saj_disponivel(caixa):
+                    atalho()
+                    return 'atalho'
+                conferir()
+                try:
+                    retorno=self.pg.click(int(caixa.left+caixa.width//2),int(caixa.top+caixa.height//2))
+                except Exception as exc:
+                    if atalhos_saj.interrupcao(self,exc):raise
+                    if not isinstance(exc,atalhos_saj.CliqueNaoEnviado):
+                        raise atalhos_saj.EnvioIncerto('Limpar: clique iniciado sem confirmação; recuperar a tela antes de repetir.') from exc
+                    retorno=False
+                if retorno is False:
+                    atalho()
+                    return 'atalho'
+                return 'clique'
+            limpeza_saj.limpar_processo(self,conferir=conferir,ler_vazio=ler_vazio,clicar=clicar,atalho=atalho)
+            if tela=='autos':
+                self._arvore_abertura_ret=None
+                self._liberacao_concluida_aguarda_limpeza=False
 
     def localizar_limpar_autos_visual(self):
         # Texto no rodapé dos autos; não usa a imagem do Limpar da Digitalização.
@@ -3428,6 +3440,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 if recuperar:self.cancelar_importacao_aberta()
                 pagina=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
                 if pagina is None:raise RuntimeError('Digitalização não confirmada; Limpar/Alt+L não enviado.')
+                navegacao.conferir_limpeza(self,pagina,'digitalizacao')
                 def buscar():
                     nativo=comando_rodape_nativo(pagina,'Limpar')
                     if nativo is not None:

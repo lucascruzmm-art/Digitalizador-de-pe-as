@@ -40,11 +40,11 @@ try:
  assert contador['salvar']==1;aux.destroy();esperar(.1)
  # Limpar da Digitalização: ausência do botão usa Alt+L na página confirmada.
  from contextlib import nullcontext
- h,titulo=formulario('Digitalização de Peças Processuais');x=basico(m.MotorIntegrado);x.tela_atual='digitalizacao';x.supervisor=NS(prazo=lambda *a:nullcontext());x.localizar=Mock(return_value=None);x.saj_disponivel=Mock(return_value=True)
+ h,titulo=formulario('Digitalização de Peças Processuais');x=basico(m.MotorIntegrado);x.tela_atual='digitalizacao';x.supervisor=NS(prazo=lambda *a:nullcontext(),leitor=NS(ler=lambda:None));x.localizar=Mock(return_value=None);x.saj_disponivel=Mock(return_value=True)
  with patch.object(m.navegacao,'localizar_pagina',return_value=h),patch.object(m,'comando_rodape_nativo',return_value=None):
-  x.localizar_rotulo_processo=Mock(return_value=titulo);x.verificar_campo_limpo_visual=Mock(return_value=True)
+  x.localizar_rotulo_processo=Mock(return_value=titulo);x.verificar_campo_limpo_visual=Mock(side_effect=[False,True])
   x.limpar_para_proximo()
-  x.verificar_campo_limpo_visual.assert_called_once_with(titulo)
+  assert x.verificar_campo_limpo_visual.call_count==2
  assert contador['limpar']==1 and contador['salvar']==0
  # Página não reconhecida nunca recebe o atalho.
  with patch.object(m.navegacao,'localizar_pagina',return_value=None):
