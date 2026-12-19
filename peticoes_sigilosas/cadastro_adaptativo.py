@@ -206,7 +206,8 @@ class CadastroAdaptativo:
    if not(max(e,r-5)<=x<z<=d and max(t,c-20)<=y<fim<=min(b,c+65)):continue
    # O campo protocolo é largo; Volumes e cabeçalhos ficam excluídos.
    if not(120<=z-x<=500 and 10<=fim-y<=40):continue
-   if n or texto_controle(h):continue
+   # Uma legenda/valor não reconhecido também pode pertencer ao Edit.
+   # A conferência por imagem independe da disponibilidade do WM_GETTEXT.
    if not acessivel(pagina,h,ret):continue
    candidatos.append((h,ret))
   # Controles compostos podem expor duas camadas do mesmo Edit.
@@ -216,12 +217,17 @@ class CadastroAdaptativo:
   retangulos={a for a in retangulos if not any(
    a!=b and a[0]<=b[0]<b[2]<=a[2] and a[1]<=b[1]<b[3]<=a[3]
    for b in retangulos)}
-  if len(retangulos)!=1:return None
+  if len(retangulos)!=1:
+   self._motivo_protocolo_visual='campo visual não único: '+str(len(retangulos))+' candidato(s)'
+   return None
   x,y,z,fim=retangulos.pop()
   imagem=(captura.crop((x,y,z,fim)) if captura is not None else
           self.pg.screenshot(region=(x,y,z-x,fim-y)))
   assinatura=self.api_peticoes.assinatura_protocolo(imagem)
-  if assinatura is None:return None
+  if assinatura is None:
+   self._motivo_protocolo_visual='campo visual localizado, mas sem caracteres reconhecidos'
+   return None
+  self._motivo_protocolo_visual=None
   if not getattr(self,'_protocolo_visual_campo_registrado',False):
    self.log('Protocolo conferido pela imagem do campo nativo; texto não exposto pelo SAJ.')
    self._protocolo_visual_campo_registrado=True
@@ -254,7 +260,9 @@ class CadastroAdaptativo:
   estado,_=self.estado_sigilo();motivo=getattr(self,'_motivo_leitura',None)
   protocolo=self.protocolo();motivos=[]
   if estado is None:motivos.append(motivo or 'caixa Sigilo externo não identificada')
-  if protocolo is None:motivos.append('protocolo da petição não identificado')
+  if protocolo is None:
+   motivos.append('protocolo da petição não identificado')
+   if getattr(self,'_motivo_protocolo_visual',None):motivos.append(self._motivo_protocolo_visual)
   if not motivos:motivos.append('caixa/protocolo não estabilizados em duas leituras')
   self._motivo_leitura='; '.join(motivos)
   self.log('Conferência pendente: '+self._motivo_leitura+'. Nenhuma alteração enviada.')

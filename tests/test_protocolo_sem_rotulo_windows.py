@@ -39,5 +39,14 @@ try:
  assert x.salvas==1 and x.conferidas==1 and x.nao_identificadas==0
  assert contagem=={'sigilo':1,'salvar':1},contagem
  assert not w.IsWindowEnabled(h['salvar'])
+ if '--duas-peticoes' in sys.argv:
+  x.itens_nativos.append('PET2');x.linha.return_value='PET2'
+  w.SetWindowText(protocolo,'WEFM.24.70200918-4')
+  w.EnableWindow(h['salvar'],True);w.SendMessage(h['sigilo'],k.BM_SETCHECK,k.BST_CHECKED,0);esperar(.1)
+  x.processar_item(2,'PET2')
+  assert w.SendMessage(h['sigilo'],k.BM_GETCHECK,0,0)==k.BST_UNCHECKED
+  assert (x.salvas,x.conferidas,x.nao_identificadas)==(2,2,0)
+  assert contagem=={'sigilo':2,'salvar':2},contagem
+  print('PASSOU: segunda petição também desmarcada, salva uma única vez e reconferida após o primeiro salvamento.')
  print('PASSOU: protocolo real de Edit sem HWND do rótulo, caixa desmarcada por clique real, Salvar acionado uma vez e reconferência preservada. Nenhum SAJ real acessado.')
 finally:root.destroy()

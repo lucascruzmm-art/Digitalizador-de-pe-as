@@ -27,10 +27,10 @@ class Conjunto(base.Base):
  def test_sem_juntada_mantem_autos(self):
   x=self.pipeline();self.rodar(x,('peticoes','sigilo','liberacao'))
   x.preparar_documentos_na_digitalizacao.assert_not_called();x.preparar_autos_do_processo.assert_called_once()
- def test_falha_no_adaptador_nao_repete_pdf_e_retorna_por_autos(self):
-  x=self.pipeline();x.preparar_documentos_na_digitalizacao.side_effect=RuntimeError('árvore não disponível')
+ def test_falha_no_adaptador_nao_repete_pdf_e_retoma_na_digitalizacao(self):
+  x=self.pipeline();x.preparar_documentos_na_digitalizacao.side_effect=[RuntimeError('árvore não disponível'),None]
   self.rodar(x,('juntada','peticoes','sigilo','liberacao'))
-  x.juntar_pdf.assert_called_once();x.preparar_documentos_na_digitalizacao.assert_called_once();x.reconstruir_navegacao.assert_called_once();x.preparar_autos_do_processo.assert_called_once();self.assertEqual(set(x.concluidas),{'juntada','peticoes','sigilo','liberacao'})
+  x.juntar_pdf.assert_called_once();self.assertEqual(x.preparar_documentos_na_digitalizacao.call_count,2);x.reconstruir_navegacao.assert_called_once();x.preparar_autos_do_processo.assert_not_called();self.assertEqual(set(x.concluidas),{'juntada','peticoes','sigilo','liberacao'})
  def test_etapa_pendente_retenta_mesmo_processo_e_preserva_anteriores(self):
   x=self.pipeline();x.tratar_sigilo.side_effect=[RuntimeError('menu'),True]
   self.rodar(x,('juntada','peticoes','sigilo','liberacao'))

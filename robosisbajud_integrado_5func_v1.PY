@@ -1014,6 +1014,23 @@ class MotorIntegrado(MotorPrincipalAprovado):
             if not self.dispensar_janela_recuperacao(janela):
                 raise RuntimeError('Janela bloqueante não dispensada; nenhuma página foi fechada por trás dela.')
         self.observador.fechar_editor_apos_erro()
+        # Juntada + documentos conserva a origem também nas retentativas.
+        digital_conjunto=getattr(self,'_rota_documental_digital',
+                                 'juntada' in getattr(self,'acoes_integradas',()))
+        if digital_conjunto and getattr(self,'_acao_retomada',None)!='observacao':
+            digital=navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
+            if digital is not None:navegacao.conferir_pagina(self,digital)
+            self.esquecer_pagina_documentos()
+            self._digitalizacao_recuperada=digital is not None
+            self._usar_autos_recuperacao=False
+            self._liberacao_concluida_aguarda_limpeza=False
+            self.decisao_pendente=False
+            self.grupo_apos_peticoes=None
+            self.peticoes_correntes=None
+            self.tela_atual='digitalizacao' if digital is not None else 'principal'
+            self.primeiro_processo=False
+            self.log('Retomar o MESMO processo na Digitalização, sem Fluxo/F12 e sem repetir a juntada confirmada. Conferir processo antes de atualizar a árvore e continuar a função pendente.')
+            return
         # Falha no caminho otimizado passa a usar os Autos somente neste processo.
         self._usar_autos_recuperacao=True
         with self.supervisor.prazo('fechar páginas para recuperar o mesmo processo',30):
@@ -3174,13 +3191,17 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self._acao_gravacao_incerta=None
         self._juntada_iniciada=False
         self._usar_autos_recuperacao=False
+        self._rota_documental_digital='juntada' in acoes
+        self._digitalizacao_recuperada=False
+        self._acao_retomada=None
         self._falhas_funcoes=set()
         contexto = {'autos': False, 'digitalizacao': False, 'recuperar': False, 'tem_sigilo': None, 'reconsultas': 0}
 
         def preparar(acao):
             if contexto['recuperar']:
+                self._acao_retomada=acao
                 self.recuperar_apos_erro()
-                contexto.update(autos=False, digitalizacao=False, recuperar=False, tem_sigilo=None)
+                contexto.update(autos=False, digitalizacao=bool(getattr(self,'_digitalizacao_recuperada',False)), recuperar=False, tem_sigilo=None)
             self.descartar_autos_fechados()
             if acao == 'juntada' or acao=='transicao' and 'juntada' in acoes:
                 if not contexto['digitalizacao']:
@@ -3189,11 +3210,13 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     contexto['digitalizacao'] = True
                 if getattr(self, '_exigir_reconferencia', False):
                     self.conferir_processo_recuperado(registro, autos=False)
-            elif acao in ACOES_AUTOS and 'juntada' in acoes and not getattr(self,'_usar_autos_recuperacao',False) and not contexto['autos']:
+            elif acao in ACOES_AUTOS and 'juntada' in acoes and not contexto['autos']:
                 if not contexto['digitalizacao']:
                     self.preparar_tela(('juntada',))
                     self.carregar_processo(registro)
                     contexto['digitalizacao']=True
+                if getattr(self,'_exigir_reconferencia',False):
+                    self.conferir_processo_recuperado(registro,autos=False)
                 self.preparar_documentos_na_digitalizacao(registro)
                 contexto['autos']=True
             elif acao != 'observacao' and not contexto['autos']:

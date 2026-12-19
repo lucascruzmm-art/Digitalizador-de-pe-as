@@ -32,6 +32,10 @@ class Visual(Cadastro):
   x,cs,im=self.preparar();cs.append((9,'','EDIT',(650,135,850,157)))
   with patch.object(c,'texto_controle',return_value=''),patch.object(c,'acessivel',return_value=True):
    self.assertIsNone(x.protocolo_visual_do_campo(2,cs,im))
+ def test_legenda_nativa_nao_e_confundida_com_texto_do_protocolo(self):
+  x,cs,im=self.preparar();cs[0]=(5,'TEXTO NAO DISPONIVEL','TCXDBMASKEDIT',self.rect[5])
+  with patch.object(c,'texto_controle',return_value='TEXTO NAO DISPONIVEL'):
+   self.assertTrue(x.protocolo_visual_do_campo(2,cs,im).startswith('visual-campo:'))
  def test_edit_interno_e_container_nao_criam_falsa_ambiguidade(self):
   x,cs,im=self.preparar();cs.append((9,'','TCXDBTEXTEDIT',(648,108,852,134)))
   with patch.object(c,'texto_controle',return_value=''),patch.object(c,'acessivel',return_value=True):
