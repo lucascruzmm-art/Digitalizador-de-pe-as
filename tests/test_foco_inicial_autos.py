@@ -39,7 +39,11 @@ assert x.autos_iniciados and x.autos_hwnd==3 and clock[0]<3
 x.preparar_foco_arvore.assert_called_once()
 print('PASSOU: abertura pelo título e árvore disponível, sem OCR numérico; outro programa, bloqueio, obstrução e outra tela rejeitados.')
 
-y=object.__new__(m.MotorIntegrado);y.reconhecer_autos_pelo_cabecalho=Mock(return_value=None);y.reconhecer_autos_na_tela=Mock(side_effect=[None,(3,Box(3,144,40,10))]);y.focar_arvore_antes_de_confirmar_autos=Mock(return_value=True);y.log=Mock();y._exigir_reconferencia=True
+y=object.__new__(m.MotorIntegrado);y.autos_iniciados=True;y.autos_hwnd=3;y.identificar_arvore_superior=Mock(return_value=(4,(20,290,230,680)));y.reconhecer_autos_pelo_cabecalho=Mock(side_effect=AssertionError('Não reintroduzir OCR numérico após F12'));y.log=Mock();y._exigir_reconferencia=True
 y.conferir_processo_recuperado({'processo':numero},True)
-y.focar_arvore_antes_de_confirmar_autos.assert_called_once();assert not y._exigir_reconferencia
-print('PASSOU: legenda na moldura serve só para foco; recuperação também pode focar a árvore e só prossegue após confirmar o processo.')
+y.identificar_arvore_superior.assert_called_once();y.reconhecer_autos_pelo_cabecalho.assert_not_called();assert not y._exigir_reconferencia
+y.identificar_arvore_superior.return_value=None
+try:y.conferir_processo_recuperado({'processo':numero},True)
+except RuntimeError:pass
+else:raise AssertionError('Recuperação não pode prosseguir com árvore indisponível')
+print('PASSOU: recuperação exige página reaberta e árvore disponível, sem exigir leitura numérica adicional após F12.')
