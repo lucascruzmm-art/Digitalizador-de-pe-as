@@ -6,7 +6,7 @@ b=Path(__file__).resolve().parents[1];sys.path.insert(0,str(b));loader=importlib
 root=tk.Tk();app=m.AplicativoVisual(root);root.geometry('1050x700+0+0');root.update()
 try:
  assert root.title()==m.TITULO
- assert m.VERSAO=='1.4.31'
+ assert m.TITULO==json.loads((b/'VERSAO.json').read_text(encoding='utf-8'))['titulo']
  def filhos(w):
   for f in w.winfo_children():
    yield f
