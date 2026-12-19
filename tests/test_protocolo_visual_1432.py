@@ -32,6 +32,11 @@ class Visual(Cadastro):
   x,cs,im=self.preparar();cs.append((9,'','EDIT',(650,135,850,157)))
   with patch.object(c,'texto_controle',return_value=''),patch.object(c,'acessivel',return_value=True):
    self.assertIsNone(x.protocolo_visual_do_campo(2,cs,im))
+ def test_edit_interno_e_container_nao_criam_falsa_ambiguidade(self):
+  x,cs,im=self.preparar();cs.append((9,'','TCXDBTEXTEDIT',(648,108,852,134)))
+  with patch.object(c,'texto_controle',return_value=''),patch.object(c,'acessivel',return_value=True):
+   esperado=x.protocolo_visual_do_campo(2,cs[:2],im)
+   self.assertEqual(esperado,x.protocolo_visual_do_campo(2,cs,im))
  def test_protocolo_diferente_produz_assinatura_diferente(self):
   x,cs,im=self.preparar()
   with patch.object(c,'texto_controle',return_value=''):

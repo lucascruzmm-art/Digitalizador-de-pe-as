@@ -211,6 +211,11 @@ class CadastroAdaptativo:
    candidatos.append((h,ret))
   # Controles compostos podem expor duas camadas do mesmo Edit.
   retangulos={ret for _,ret in candidatos}
+  # Delphi pode expor o contêiner e o Edit interno, ambos sem texto.
+  # Escolher a camada interna somente quando houver contenção completa.
+  retangulos={a for a in retangulos if not any(
+   a!=b and a[0]<=b[0]<b[2]<=a[2] and a[1]<=b[1]<b[3]<=a[3]
+   for b in retangulos)}
   if len(retangulos)!=1:return None
   x,y,z,fim=retangulos.pop()
   imagem=(captura.crop((x,y,z,fim)) if captura is not None else
