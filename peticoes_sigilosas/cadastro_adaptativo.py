@@ -98,6 +98,12 @@ class CadastroAdaptativo:
   if caixa is not None:return caixa
   pagina=self.localizar_cadastro_nativo()
   if pagina is None:return super().localizar(chave,tempo=tempo,opcional=opcional)
+  # Em janela normal, respeitar a busca/âncora calibrada do fluxo aprovado.
+  # O primeiro frame pode ainda estar pintando; não trocar a origem pela
+  # borda nativa antes de dar à imagem o prazo que ela tinha anteriormente.
+  if not self.cadastro_cortado(pagina) and self.api_peticoes.calibragem_pronta(chave,getattr(self,'layout',{})):
+   original=super().localizar(chave,tempo=tempo,opcional=True)
+   if original is not None:return original
   import win32gui as w
   from pyscreeze import Box
   e,t,d,b=w.GetWindowRect(pagina)
@@ -128,10 +134,19 @@ class CadastroAdaptativo:
   import win32gui as w
   e,t,d,b=w.GetWindowRect(pagina);l,c,r,f=area_util(pagina)
   return e<l or t<c or d>r or b>f
+ def leitura_visual_original(self,pagina,chaves):
+  if pagina is None or self.cadastro_cortado(pagina) or getattr(self,'ancora',None) is None:return False
+  layout=getattr(self,'layout',{})
+  return all(self.api_peticoes.calibragem_pronta(chave,layout) for chave in chaves)
  def estado_sigilo(self,captura=None):
   import win32gui as w
   from pyscreeze import Box
   pagina=self.localizar_cadastro_nativo()
+  if self.leitura_visual_original(pagina,('sigilo_marcado','sigilo_desmarcado')):
+   resultado=super().estado_sigilo(captura)
+   if resultado[0] is not None:
+    self._motivo_leitura=None
+    return resultado
   if pagina is not None:
    alvos=[(h,r) for h,n,c,r in controles(pagina,self.pid) if n=='SIGILO EXTERNO' and ('BUTTON' in c or 'CHECKBOX' in c)]
    if len(alvos)>1:raise RuntimeError('Mais de uma caixa Sigilo externo no cadastro.')
@@ -149,6 +164,9 @@ class CadastroAdaptativo:
   return resultado
  def protocolo(self,captura=None):
   pagina=self.localizar_cadastro_nativo()
+  if self.leitura_visual_original(pagina,('protocolo',)):
+   original=super().protocolo(captura)
+   if original is not None:return original
   if pagina is not None:
    cs=controles(pagina,self.pid);rotulos=[r for _,n,_,r in cs if 'PROTOCOLO' in n and len(n)<60]
    campos=[]
@@ -164,12 +182,22 @@ class CadastroAdaptativo:
     return None
    if self.cadastro_cortado(pagina):return None
   return super().protocolo(captura)
+ def diagnosticar_dados(self):
+  estado,_=self.estado_sigilo();motivo=getattr(self,'_motivo_leitura',None)
+  protocolo=self.protocolo();motivos=[]
+  if estado is None:motivos.append(motivo or 'caixa Sigilo externo não identificada')
+  if protocolo is None:motivos.append('protocolo da petição não identificado')
+  if not motivos:motivos.append('caixa/protocolo não estabilizados em duas leituras')
+  self._motivo_leitura='; '.join(motivos)
+  self.log('Conferência pendente: '+self._motivo_leitura+'. Nenhuma alteração enviada.')
  def esperar_dados(self,tempo=None):
   tempo=self.api_peticoes.TEMPO_CONFERENCIA if tempo is None else tempo
   resultado=super().esperar_dados(tempo=tempo)
   if resultado[0] is not None:return resultado
   self.log('Dados da petição ainda não confirmados; reler a mesma seleção por até 3 segundos, sem alterar sigilo.')
-  return super().esperar_dados(tempo=3)
+  resultado=super().esperar_dados(tempo=3)
+  if resultado[0] is None:self.diagnosticar_dados()
+  return resultado
  def preparar_retomada_cadastro(self,reabrir=False):
   pagina=self.localizar_cadastro_nativo()
   if pagina is not None and getattr(self,'arvore_nativa',None) and self.cadastro_cortado(pagina):

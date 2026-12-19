@@ -428,7 +428,7 @@ def criar_aplicativo(base, api):
             painel_contas.rowconfigure(0,weight=1);painel_contas.columnconfigure(0,weight=1)
             tabela=ttk.Treeview(painel_contas,columns=('parte','banco','valor'),show='headings',height=9)
             for k,t,w in (('parte','Executado',340),('banco','Instituição',300),('valor','Ação',140)):
-                tabela.heading(k,text=t);tabela.column(k,width=w,anchor='w')
+                tabela.heading(k,text=t);tabela.column(k,width=w,anchor='w',stretch=False)
             for conta in plano['contas']:tabela.insert('','end',values=(conta['executado'],conta['banco'],'Desbloquear valor'))
             tabela.grid(row=0,column=0,sticky='nsew');scroll=ttk.Scrollbar(painel_contas,orient='vertical',command=tabela.yview);scroll.grid(row=0,column=1,sticky='ns');tabela.configure(yscrollcommand=scroll.set)
             ttk.Label(quadro,text='A aprovação vale somente para esta ordem e estes valores. A senha permanece no Sisbajud.',wraplength=850).pack(anchor='w',pady=10)

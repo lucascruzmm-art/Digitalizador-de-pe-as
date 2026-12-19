@@ -20,12 +20,19 @@ def criar_aplicativo(Base,contexto):
             self._saj_colunas_prontas=False;self._saj_badges={}
             super().__init__(root)
             # Preserve physical positions used by the base import/row insertion.
+            nomes=('#0',)+tuple(self.tabela['columns'])
+            larguras={n:{k:v for k,v in self.tabela.column(n).items() if k!='id'} for n in nomes}
+            titulos={n:{k:v for k,v in self.tabela.heading(n).items() if k!='state'} for n in nomes}
             self.tabela.configure(columns=('processo','status','codigo','resultado')+tuple('func_'+a for a in ORDEM))
+            for n in nomes:
+                self.tabela.column(n,**larguras[n]);self.tabela.heading(n,**titulos[n])
             for a in ORDEM:
                 self.tabela.heading('func_'+a,text=TITULOS[a]);self.tabela.column('func_'+a,width=145,minwidth=135,stretch=False,anchor='center')
             self.tabela.heading('resultado',text='Detalhes')
             self._saj_colunas_prontas=True
             self.atualizar_colunas_saj()
+            from rolagem_tabelas import instalar
+            instalar(self)
         def poll(self):
             retorno=super().poll()
             if getattr(self,'_saj_colunas_prontas',False):
