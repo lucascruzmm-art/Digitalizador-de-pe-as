@@ -64,7 +64,9 @@ def criar_aplicativo(Base,contexto):
                     coluna='func_'+acao;estado=dados.get(acao,{}).get('estado','Pendente')
                     if tree.set(iid,coluna)!=estado:tree.set(iid,coluna,estado)
                     caixa=tree.bbox(iid,coluna);chave=(iid,acao)
-                    if not caixa:continue
+                    if not caixa:
+                        if chave in self._saj_badges:self._saj_badges[chave].place_forget()
+                        continue
                     x,y,w,h=caixa
                     if x<0 or x+w>tree.winfo_width()-2 or y<20:
                         if chave in self._saj_badges:self._saj_badges[chave].place_forget()

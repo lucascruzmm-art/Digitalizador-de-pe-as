@@ -26,8 +26,14 @@ try:
  x,y,w,h=caixa;app.guardar_coluna(NS(x=x+min(20,w//2),y=y+h//2));assert app.ultima_coluna=='resultado'
  app.editar_celula(NS(x=x+min(20,w//2),y=y+h//2));assert app.coluna_editor=='resultado';app.cancelar_edicao_codigo()
  app.tabela.xview_moveto(0);root.update();app.desenhar_resultados_saj()
- badge=app._saj_badges[('1','sigilo')];assert badge._aparencia[1]=='#b3261e'
- badge=app._saj_badges[('1','juntada')];assert badge._aparencia[1]=='#176332'
+ def mostrar(coluna):
+  for n in range(31):
+   app.tabela.xview_moveto(n/30);root.update();app.desenhar_resultados_saj()
+   box=app.tabela.bbox('1',coluna)
+   if box and box[0]>=0 and box[0]+box[2]<=app.tabela.winfo_width()-2:return
+  raise AssertionError(('Coluna não ficou visível',coluna,app.tabela.winfo_width()))
+ mostrar('func_sigilo');badge=app._saj_badges[('1','sigilo')];assert badge._aparencia[1]=='#b3261e'
+ mostrar('func_juntada');badge=app._saj_badges[('1','juntada')];assert badge._aparencia[1]=='#176332'
  with TemporaryDirectory() as pasta:
   arquivo=Path(pasta)/'resultados.xlsx'
   with patch.object(m.principal.filedialog,'asksaveasfilename',return_value=str(arquivo)),patch.object(m.principal.messagebox,'showinfo'):
