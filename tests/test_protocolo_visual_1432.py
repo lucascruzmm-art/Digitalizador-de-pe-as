@@ -60,6 +60,20 @@ class Visual(Cadastro):
    x._ocr_protocolo=None
    palavras[2]['text']='documento'
    self.assertIsNone(x.protocolo(im))
+ def test_protocolo_com_pontuacao_errada_no_ocr_usa_imagem(self):
+  x,cs,im=self.preparar()
+  x.ler_protocolo_ocr=Mock(return_value=[
+   {'text':'protocolo','left':103,'top':45,'width':60,'height':12},
+   {'text':'WEFM24702009184','left':103,'top':59,'width':128,'height':14}])
+  with patch.object(c,'controles',return_value=[]),patch.object(m.peticoes.Motor,'protocolo',return_value=None):
+   valor=x.protocolo(im)
+   self.assertTrue(valor.startswith('imagem-protocolo:'))
+   self.assertEqual(valor,x.protocolo(im))
+ def test_desabilitada_desmarcada_com_peticao_selecionada(self):
+  x,cs,im=self.preparar();self.desabilitado.add(3)
+  self.assertIs(x.estado_sigilo()[0],False)
+  self.marcado=True
+  self.assertIsNone(x.estado_sigilo()[0])
  def test_alternativa_integrada_na_leitura_do_protocolo(self):
   x,cs,im=self.preparar()
   with patch.object(c,'controles',return_value=cs),patch.object(c,'texto_controle',return_value=''),patch.object(m.peticoes.Motor,'protocolo',return_value=None):

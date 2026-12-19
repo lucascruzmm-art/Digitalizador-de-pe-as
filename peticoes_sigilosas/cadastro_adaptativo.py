@@ -152,7 +152,17 @@ class CadastroAdaptativo:
    if len(alvos)>1:raise RuntimeError('Mais de uma caixa Sigilo externo no cadastro.')
    if alvos:
     h,r=alvos[0]
-    if not w.IsWindowEnabled(h):self._motivo_leitura='Sigilo externo realmente desabilitado pelo Windows';return None,None
+    if not w.IsWindowEnabled(h):
+     # Uma caixa desabilitada só informa ausência quando seu estado nativo
+     # é explicitamente desmarcado e há petição selecionada.
+     if (getattr(self,'arvore_nativa',None) and
+         self.linha() in getattr(self,'itens_nativos',()) and
+         w.GetWindowLong(h,-16)&15 in (2,3,5,6) and mensagem(h,0x00F0)==0):
+      self._motivo_leitura=None
+      e,t,d,b=r
+      return False,Box(e,t,d-e,b-t)
+     self._motivo_leitura='Sigilo externo realmente desabilitado pelo Windows'
+     return None,None
     if not acessivel(pagina,h,r):self._motivo_leitura='Caixa Sigilo externo fora da área acessível';return None,None
     if w.GetWindowLong(h,-16)&15 in (2,3,5,6):
      valor=mensagem(h,0x00F0)
@@ -280,6 +290,22 @@ class CadastroAdaptativo:
       if re.fullmatch(r'[A-Z]{3,6}\.\d{2}\.\d{6,12}-\d{1,2}',texto):
        valores.add(texto)
   valor='ocr:'+next(iter(valores)) if len(valores)==1 else None
+  if valor is None and len(rotulos)==1:
+   # O rótulo localiza o campo. A assinatura visual aprovada compara seus
+   # caracteres mesmo quando o OCR não transcreve a pontuação do protocolo.
+   esquerda,altura=rotulos[0]
+   abaixo=[p for linha in linhas for p in (linha.get('words') or [linha])
+           if 3<p['top']-altura<=35 and abs(p['left']-esquerda)<=24
+           and re.search(r'[0-9]',p['text'])]
+   if len(abaixo)==1:
+    p=abaixo[0]
+    l=max(0,int(p['left'])-2)
+    c=max(0,int(p['top'])-2)
+    r=min(im.width,int(p['left']+p['width'])+2)
+    f=min(im.height,int(p['top']+p['height'])+2)
+    assinatura=self.api_peticoes.assinatura_protocolo(im.crop((l,c,r,f)))
+    if assinatura is not None:valor='imagem-protocolo:'+assinatura
+
   self._ocr_protocolo=(chave,valor)
   if valor:self.log('Protocolo conferido pelo rótulo e valor na imagem do cadastro.')
   return valor

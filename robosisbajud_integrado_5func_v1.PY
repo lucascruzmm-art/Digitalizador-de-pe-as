@@ -1082,10 +1082,12 @@ class MotorIntegrado(MotorPrincipalAprovado):
             # Na Digitalização a prova deve estar no campo Processo da própria janela.
             from pywinauto import Desktop
             rotulo = self.localizar_rotulo_processo(tempo=3)
-            janela = observacao.janela_saj_no_ponto(rotulo)
+            pagina = navegacao.localizar_pagina(self,'Digitalização de Peças Processuais')
+            if pagina is None:raise RuntimeError('Digitalização não disponível para reconferir processo.')
+            navegacao.conferir_pagina(self,pagina)
             numero = principal.digitos(registro['processo'])
             campos = []
-            for controle in Desktop(backend='win32').window(handle=janela.handle).descendants():
+            for controle in Desktop(backend='win32').window(handle=pagina).descendants():
                 if not controle.is_visible() or 'EDIT' not in controle.class_name().upper():
                     continue
                 r = controle.rectangle()
@@ -1096,7 +1098,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 self.verificar()
                 linhas = ler_arvore_com_ocr_windows(self.pg.screenshot(region=regiao),self.verificar,tempo=6)
                 atual = observacao.janela_saj_no_ponto(rotulo)
-                if int(atual.handle) != int(janela.handle):
+                if navegacao.localizar_pagina(self,'Digitalização de Peças Processuais') != pagina:
                     raise RuntimeError('A janela mudou durante a reconferência do processo na Digitalização.')
                 palavras = [p for linha in linhas for p in (linha.get('words') or [linha])]
                 campos_ocr = [(p['left'],p['top'],p['text']) for p in palavras]
