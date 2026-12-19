@@ -1,10 +1,17 @@
 """Barras e larguras reais em janela pequena, nas quatro funções e em popup."""
-import sys,tkinter as tk,importlib.machinery,importlib.util
+import sys,json,tkinter as tk,importlib.machinery,importlib.util
 from tkinter import ttk
 from pathlib import Path
 b=Path(__file__).resolve().parents[1];sys.path.insert(0,str(b));loader=importlib.machinery.SourceFileLoader('rolagem_ui',str(b/'robosisbajud_integrado_5func_v1.PY'));spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m)
 root=tk.Tk();app=m.AplicativoVisual(root);root.geometry('1050x700+0+0');root.update()
 try:
+ assert root.title()==m.TITULO
+ assert m.VERSAO=='1.4.31'
+ def filhos(w):
+  for f in w.winfo_children():
+   yield f
+   yield from filhos(f)
+ assert any(isinstance(w,tk.Button) and w.cget('text')=='Versão '+m.VERSAO+' ↻' for w in filhos(root))
  for a,v in app.acoes_vars.items():v.set(a in ('juntada','peticoes','sigilo','liberacao','observacao'))
  app.atualizar_opcoes();root.update()
  for col,minimum in [('processo',190),('status',85),('codigo',50)]:assert app.tabela.column(col,'width')>=minimum,(col,app.tabela.column(col))

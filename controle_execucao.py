@@ -1,3 +1,4 @@
+from versao_aplicativo import VERSAO
 """Pausa entre processos, emergência global e avisos do robô integrado."""
 import ctypes
 import queue
@@ -141,15 +142,15 @@ def criar_aplicativo(base, api):
             from historico_controle import instalar as instalar_historico
             instalar_historico(self,ttk)
             from atualizacoes import iniciar
-            self.root.after_idle(lambda:iniciar(self,'1.4.30'))
-            self.root.bind('<Control-Shift-U>',lambda event:iniciar(self,'1.4.30',manual=True),add='+')
+            self.root.after_idle(lambda:iniciar(self,VERSAO))
+            self.root.bind('<Control-Shift-U>',lambda event:iniciar(self,VERSAO,manual=True),add='+')
 
         def _controle_destruir(self,event):
             if event.widget is self.root:self._controle_sair.set()
 
         def verificar_atualizacoes(self):
             from atualizacoes import iniciar
-            iniciar(self,'1.4.30',manual=True)
+            iniciar(self,VERSAO,manual=True)
 
         def modo_execucao(self):
             return 'minutar' if getattr(self,'_min_modo',False) else 'desdobramento' if getattr(self,'_des_modo',False) else 'relacionamento' if getattr(self,'_rel_modo',False) else 'saj'

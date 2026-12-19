@@ -162,6 +162,34 @@ class CadastroAdaptativo:
   resultado=super().estado_sigilo(captura)
   if resultado[0] is None:self._motivo_leitura='Sigilo externo não identificado; não presumir ausência de sigilo'
   return resultado
+ def protocolo_pelo_valor_nativo(self,pagina,cs):
+  """TLabel do Delphi pode ser desenhado sem HWND. Ler o valor do Edit
+  sem depender da enumeração do rótulo Nº do protocolo.
+  """
+  if not getattr(self,'processo_confirmado',False):return None
+  import win32gui as w
+  e,t,d,b=w.GetWindowRect(pagina)
+  esquerda=e+int((d-e)*.38);topo=t;fim=t+int((b-t)*.40)
+  arvore=getattr(self,'arvore_nativa',None)
+  if arvore and w.IsWindow(arvore):
+   l,c,r,f=w.GetWindowRect(arvore);esquerda=max(e,r-5);topo=max(t,c-20);fim=min(b,c+65)
+  encontrados=set()
+  padrao=r'[A-Z]{3,6}\s*\.\s*\d{2}\s*\.\s*\d{6,12}\s*-\s*\d{1,2}'
+  for h,n,classe,ret in cs:
+   l,c,r,f=ret
+   if not any(k in classe for k in ('EDIT','TEXT','MASK','STATIC','LABEL')):continue
+   if not(esquerda<=l<r<=d and topo<=c<f<=fim and 45<=r-l<=600 and 10<=f-c<=50):continue
+   texto=n if re.fullmatch(padrao,n) else texto_controle(h)
+   if not texto:continue
+   texto=normalizar(texto)
+   if re.fullmatch(padrao,texto):encontrados.add(texto)
+  if len(encontrados)>1:raise RuntimeError('Mais de um protocolo distinto no painel de dados da petição; nenhuma alteração enviada.')
+  if encontrados:
+   if not getattr(self,'_protocolo_por_valor_registrado',False):
+    self.log('Protocolo identificado pelo valor do campo nativo, sem depender do rótulo desenhado pelo SAJ.')
+    self._protocolo_por_valor_registrado=True
+   return 'nativo:'+next(iter(encontrados))
+  return None
  def protocolo(self,captura=None):
   pagina=self.localizar_cadastro_nativo()
   if self.leitura_visual_original(pagina,('protocolo',)):
@@ -178,8 +206,10 @@ class CadastroAdaptativo:
     if texto and re.search(r'\d',texto):return 'nativo:'+normalizar(texto)
     if acessivel(pagina,h,r):
      e,t,d,b=r;imagem=self.pg.screenshot(region=(e,t,d-e,b-t))
-     return self.api_peticoes.assinatura_protocolo(imagem)
-    return None
+     assinatura=self.api_peticoes.assinatura_protocolo(imagem)
+     if assinatura is not None:return assinatura
+   valor=self.protocolo_pelo_valor_nativo(pagina,cs)
+   if valor is not None:return valor
    if self.cadastro_cortado(pagina):return None
   return super().protocolo(captura)
  def diagnosticar_dados(self):
