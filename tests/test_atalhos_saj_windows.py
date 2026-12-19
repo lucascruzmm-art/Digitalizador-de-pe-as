@@ -29,7 +29,7 @@ def formulario(titulo):
  return h,box
 
 def basico(classe):
- x=object.__new__(classe);x.pg=pg;x.verificar=Mock();x.aguardar=esperar;x.log=Mock();x.etapa=Mock();return x
+ x=object.__new__(classe);x.pg=pg;x.verificar=root.update;x.aguardar=esperar;x.log=Mock();x.etapa=Mock();return x
 
 try:
  # Salvar de Digitalização: Alt+S e confirmação de desabilitação do Salvar.
