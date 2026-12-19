@@ -190,6 +190,37 @@ class CadastroAdaptativo:
     self._protocolo_por_valor_registrado=True
    return 'nativo:'+next(iter(encontrados))
   return None
+ def protocolo_visual_do_campo(self,pagina,cs,captura=None):
+  """Assinatura visual do Edit real quando o SAJ não expõe seu texto.
+  Mantém a conferência visual aprovada, sem depender do rótulo TLabel.
+  """
+  if not getattr(self,'processo_confirmado',False):return None
+  arvore=getattr(self,'arvore_nativa',None)
+  if not arvore or self.linha() not in getattr(self,'itens_nativos',()):return None
+  import win32gui as w
+  e,t,d,b=w.GetWindowRect(pagina);l,c,r,f=w.GetWindowRect(arvore)
+  candidatos=[]
+  for h,n,classe,ret in cs:
+   x,y,z,fim=ret
+   if not any(k in classe for k in ('EDIT','TEXT','MASK')):continue
+   if not(max(e,r-5)<=x<z<=d and max(t,c-20)<=y<fim<=min(b,c+65)):continue
+   # O campo protocolo é largo; Volumes e cabeçalhos ficam excluídos.
+   if not(120<=z-x<=500 and 10<=fim-y<=40):continue
+   if n or texto_controle(h):continue
+   if not acessivel(pagina,h,ret):continue
+   candidatos.append((h,ret))
+  # Controles compostos podem expor duas camadas do mesmo Edit.
+  retangulos={ret for _,ret in candidatos}
+  if len(retangulos)!=1:return None
+  x,y,z,fim=retangulos.pop()
+  imagem=(captura.crop((x,y,z,fim)) if captura is not None else
+          self.pg.screenshot(region=(x,y,z-x,fim-y)))
+  assinatura=self.api_peticoes.assinatura_protocolo(imagem)
+  if assinatura is None:return None
+  if not getattr(self,'_protocolo_visual_campo_registrado',False):
+   self.log('Protocolo conferido pela imagem do campo nativo; texto não exposto pelo SAJ.')
+   self._protocolo_visual_campo_registrado=True
+  return 'visual-campo:'+assinatura
  def protocolo(self,captura=None):
   pagina=self.localizar_cadastro_nativo()
   if self.leitura_visual_original(pagina,('protocolo',)):
@@ -210,6 +241,8 @@ class CadastroAdaptativo:
      if assinatura is not None:return assinatura
    valor=self.protocolo_pelo_valor_nativo(pagina,cs)
    if valor is not None:return valor
+   visual=self.protocolo_visual_do_campo(pagina,cs,captura)
+   if visual is not None:return visual
    if self.cadastro_cortado(pagina):return None
   return super().protocolo(captura)
  def diagnosticar_dados(self):

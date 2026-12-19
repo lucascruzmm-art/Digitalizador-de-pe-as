@@ -22,12 +22,18 @@ try:
  arvore=w.CreateWindowEx(0,'SysTreeView32','',estilo|k.WS_BORDER,10,120,300,430,pagina,0,0,None)
  # Deliberately no STATIC/LABEL with the caption Nº do protocolo.
  protocolo=w.CreateWindowEx(0,'EDIT','WEFM.24.70201517-6',estilo|k.WS_BORDER,360,130,240,24,pagina,0,0,None)
+ if '--texto-inacessivel' in sys.argv:
+  def sem_texto(hwnd,msg,wp,lp):
+   if msg in (0x000D,0x000E):return 0
+   return w.CallWindowProc(procedimento_original,hwnd,msg,wp,lp)
+  procedimento_original=w.SetWindowLong(protocolo,k.GWL_WNDPROC,sem_texto)
+  assert w.GetWindowText(protocolo)==''
  h['sigilo']=w.CreateWindowEx(0,'BUTTON','Sigilo externo',estilo|k.BS_AUTOCHECKBOX,360,430,115,24,pagina,0,0,None)
  h['salvar']=w.CreateWindowEx(0,'BUTTON','&Salvar',estilo|k.BS_PUSHBUTTON,15,610,80,24,pagina,0,0,None)
  w.SendMessage(h['sigilo'],k.BM_SETCHECK,k.BST_CHECKED,0);root.update();root.focus_force();esperar(.2)
  x=object.__new__(m.PeticoesIntegradas);x.pid=os.getpid();x.pg=pg;x.contexto=Mock(return_value=w.GetAncestor(root.winfo_id(),2));x.verificar=root.update;x.aguardar=esperar;x.log=Mock();x.layout={};x.ancora=None;x.arvore_nativa=arvore;x.processo_confirmado=True;x.linha=Mock(return_value='PET1');x.integrador=NS(etapa=Mock());x.registro={}
- x.conferidas=x.salvas=x.nao_identificadas=0;x.registrar=Mock();x.atualizar_lista_apos_salvar=Mock();x.aguardar_saj_apos_salvar=Mock()
- assert x.protocolo()=='nativo:WEFM.24.70201517-6'
+ x.itens_nativos=['PET1'];x.conferidas=x.salvas=x.nao_identificadas=0;x.registrar=Mock();x.atualizar_lista_apos_salvar=Mock();x.aguardar_saj_apos_salvar=Mock()
+ assert (x.protocolo().startswith('visual-campo:') if '--texto-inacessivel' in sys.argv else x.protocolo()=='nativo:WEFM.24.70201517-6')
  x.processar_item(1,'PET1')
  assert w.SendMessage(h['sigilo'],k.BM_GETCHECK,0,0)==k.BST_UNCHECKED
  assert x.salvas==1 and x.conferidas==1 and x.nao_identificadas==0

@@ -71,7 +71,7 @@ class Visita(ast.NodeVisitor):
   self.generic_visit(n)
 for arquivo in fontes:Visita(arquivo).visit(ast.parse((b/arquivo).read_text(encoding='utf-8-sig')))
 notas=wb.create_sheet('Como ler');notas.append(['Nota']);
-for s in ['Versão de referência: 1.4.31. Levantamento estático do código, não medição de execução real.','Pausa fixa é uma espera solicitada; limite termina antes quando a condição é satisfeita.','Não somar todos os limites para estimar tempo por processo: há alternativas, laços e caminhos não executados.','O inventário inclui métodos de módulos-base e rotinas avulsas; uma sobrescrita do integrado pode substituí-los. O Resumo identifica as diferenças principais.','Tempo=0 ainda realiza localização/captura; esse custo não aparece como pausa fixa.','Digitação, captura, OCR, latência da máquina virtual e resposta do SAJ acrescentam tempo.','Esperas podem ser interrompidas pelo mecanismo de pausa; retomadas e falhas possuem caminhos próprios.','Fontes e linhas permitem conferir cada chamada. O relatório não altera tempos nem executa operações judiciais.']:notas.append([s])
+for s in ['Versão de referência: 1.4.32. Levantamento estático do código, não medição de execução real.','Pausa fixa é uma espera solicitada; limite termina antes quando a condição é satisfeita.','Não somar todos os limites para estimar tempo por processo: há alternativas, laços e caminhos não executados.','O inventário inclui métodos de módulos-base e rotinas avulsas; uma sobrescrita do integrado pode substituí-los. O Resumo identifica as diferenças principais.','Tempo=0 ainda realiza localização/captura; esse custo não aparece como pausa fixa.','Digitação, captura, OCR, latência da máquina virtual e resposta do SAJ acrescentam tempo.','Esperas podem ser interrompidas pelo mecanismo de pausa; retomadas e falhas possuem caminhos próprios.','Fontes e linhas permitem conferir cada chamada. O relatório não altera tempos nem executa operações judiciais.']:notas.append([s])
 for sh in wb:
  sh.freeze_panes='A2';sh.auto_filter.ref=sh.dimensions
  for c in sh[1]:c.font=Font(bold=True,color='FFFFFF');c.fill=PatternFill('solid',fgColor='07376E')
@@ -80,5 +80,5 @@ for sh in wb:
  for col in sh.columns:
   letra=col[0].column_letter;sh.column_dimensions[letra].width=min(75,max(18,max(len(str(c.value or '')) for c in list(col)[:40])*.65))
  sh.sheet_view.zoomScale=85
-saida=Path(sys.argv[1]) if len(sys.argv)>1 else b/'dist/instalador/RELATORIO_ESPERAS_SAJ_1.4.31.xlsx';saida.parent.mkdir(parents=True,exist_ok=True);wb.save(saida)
+saida=Path(sys.argv[1]) if len(sys.argv)>1 else b/'dist/instalador/RELATORIO_ESPERAS_SAJ_1.4.32.xlsx';saida.parent.mkdir(parents=True,exist_ok=True);wb.save(saida)
 print(f'Relatório: {len(resumo)} itens de resumo; {inv.max_row-1} pontos inventariados.')
