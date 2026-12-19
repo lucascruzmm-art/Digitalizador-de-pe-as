@@ -773,6 +773,15 @@ class PeticoesIntegradas(CadastroAdaptativo, peticoes.Motor):
         finally:
             self._fechando_pendencias = False
 
+    def ler_protocolo_ocr(self, imagem):
+        try:
+            return ler_arvore_com_ocr_windows(imagem, self.verificar, tempo=5)
+        except (principal.ParadaSolicitada, RecuperacaoBloqueada):
+            raise
+        except RuntimeError as exc:
+            self.log('Leitura visual do protocolo indisponível: ' + str(exc))
+            return []
+
     def tecla(self, tecla, vezes=1):
         if tecla.lower() == 'f5':
             if vezes != 1:
@@ -1251,6 +1260,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.verificando_pendencia = False
 
     def carregar_processo(self, registro):
+        # Toda digitação nestas páginas exige confirmação de campo vazio.
+        if getattr(self, 'tela_atual', None) in ('digitalizacao', 'autos'):
+            self.limpar_para_proximo()
         if ('transicao' not in self.acoes_integradas or 'transicao' in getattr(self,'concluidas',())
                 or 'transicao' in getattr(self,'_falhas_funcoes',set())):
             return super().carregar_processo(registro)
@@ -3198,10 +3210,6 @@ class MotorIntegrado(MotorPrincipalAprovado):
         contexto = {'autos': False, 'digitalizacao': False, 'recuperar': False, 'tem_sigilo': None, 'reconsultas': 0}
 
         def preparar(acao):
-            if contexto['recuperar']:
-                self._acao_retomada=acao
-                self.recuperar_apos_erro()
-                contexto.update(autos=False, digitalizacao=bool(getattr(self,'_digitalizacao_recuperada',False)), recuperar=False, tem_sigilo=None)
             self.descartar_autos_fechados()
             if acao == 'juntada' or acao=='transicao' and 'juntada' in acoes:
                 if not contexto['digitalizacao']:
@@ -3247,10 +3255,13 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 try:
                     if contexto['recuperar']:
                         recuperando=True
+                        self._acao_retomada = acao
+                        self._digitalizacao_recuperada = False
                         self.recuperar_apos_erro()
                         recuperando=False
                         falhas_recuperacao=0
-                        contexto.update(autos=False,digitalizacao=False,recuperar=False,tem_sigilo=None)
+                        contexto.update(autos=False, digitalizacao=self._digitalizacao_recuperada,
+                                        recuperar=False, tem_sigilo=None)
                     if acao not in self.concluidas:
                         if acao=='transicao' and acao not in registro.get('_retomada_concluidas',()):
                             preparar(acao)

@@ -47,6 +47,19 @@ class Visual(Cadastro):
    antes=x.protocolo_visual_do_campo(2,cs,im)
    ImageDraw.Draw(im).rectangle((653,114,780,129),fill='white');ImageDraw.Draw(im).text((653,114),'WEFM.24.99999999-4',fill=(140,140,140))
    self.assertNotEqual(antes,x.protocolo_visual_do_campo(2,cs,im))
+ def test_ocr_le_protocolo_sem_campo_nativo_e_rejeita_outro_rotulo(self):
+  x,cs,im=self.preparar()
+  palavras=[{'text':'Nº','left':88,'top':22},{'text':'do','left':103,'top':22},
+            {'text':'protocolo','left':119,'top':22},{'text':'Volumes','left':320,'top':22}]
+  valor={'text':'WEFM.24.70200918-4','left':88,'top':40}
+  x.ler_protocolo_ocr=Mock(return_value=[{'words':palavras},valor])
+  with patch.object(c,'controles',return_value=[]),patch.object(m.peticoes.Motor,'protocolo',return_value=None):
+   self.assertEqual(x.protocolo(im),'ocr:WEFM.24.70200918-4')
+   self.assertEqual(x.protocolo(im),'ocr:WEFM.24.70200918-4')
+   x.ler_protocolo_ocr.assert_called_once()
+   x._ocr_protocolo=None
+   palavras[2]['text']='documento'
+   self.assertIsNone(x.protocolo(im))
  def test_alternativa_integrada_na_leitura_do_protocolo(self):
   x,cs,im=self.preparar()
   with patch.object(c,'controles',return_value=cs),patch.object(c,'texto_controle',return_value=''),patch.object(m.peticoes.Motor,'protocolo',return_value=None):

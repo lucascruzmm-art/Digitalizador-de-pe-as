@@ -232,6 +232,58 @@ class CadastroAdaptativo:
    self.log('Protocolo conferido pela imagem do campo nativo; texto não exposto pelo SAJ.')
    self._protocolo_visual_campo_registrado=True
   return 'visual-campo:'+assinatura
+ def protocolo_pela_tela(self,pagina,captura=None):
+  """Última alternativa para campos desenhados sem um controle do Windows."""
+  import win32gui as w
+  if not getattr(self,'processo_confirmado',False):return None
+  arvore=getattr(self,'arvore_nativa',None)
+  if not arvore or not w.IsWindow(arvore):return None
+  identidade=self.linha()
+  if identidade not in getattr(self,'itens_nativos',()):return None
+  e,t,d,b=w.GetWindowRect(pagina)
+  _,topo,direita,_=w.GetWindowRect(arvore)
+  l,c,r,f=area_util(pagina)
+  x,y=max(e,l,direita),max(t,c,topo-45)
+  z,fim=min(d,r),min(b,f,topo+85)
+  if z-x<100 or fim-y<40:return None
+  # Uma janela por cima não pode fornecer o texto usado na conferência.
+  for ponto in ((x+5,y+5),((x+z)//2,(y+fim)//2),(z-5,fim-5)):
+   h=w.WindowFromPoint(ponto)
+   if h!=pagina and not (h and w.IsChild(pagina,h)):return None
+  im=(captura.crop((x,y,z,fim)) if captura is not None else
+      self.pg.screenshot(region=(x,y,z-x,fim-y)))
+  chave=(pagina,identidade,(x,y,z,fim),im.tobytes())
+  anterior=getattr(self,'_ocr_protocolo',None)
+  if anterior is not None and anterior[0]==chave:return anterior[1]
+  linhas=self.ler_protocolo_ocr(im)
+  if self.linha()!=identidade:return None
+  rotulos=[]
+  for linha in linhas:
+   palavras=linha.get('words') or [linha]
+   for i,palavra in enumerate(palavras):
+    if normalizar(palavra['text']).rstrip(':')!='PROTOCOLO':continue
+    inicio=i
+    if i and normalizar(palavras[i-1]['text'])=='DO':inicio-=1
+    if inicio and re.fullmatch(r'N[º°O.]?',normalizar(palavras[inicio-1]['text'])):inicio-=1
+    rotulos.append((palavras[inicio]['left'],palavra['top']))
+  valores=set()
+  if len(rotulos)==1:
+   esquerda,altura=rotulos[0]
+   for linha in linhas:
+    palavras=linha.get('words') or [linha]
+    partes=[p for p in palavras if 3<p['top']-altura<=45 and
+            esquerda-12<=p['left']<=esquerda+170]
+    for i,palavra in enumerate(partes):
+     if abs(palavra['left']-esquerda)>24:continue
+     for j in range(i+1,len(partes)+1):
+      texto=normalizar(''.join(p['text'] for p in partes[i:j])).replace(' ','')
+      if re.fullmatch(r'[A-Z]{3,6}\.\d{2}\.\d{6,12}-\d{1,2}',texto):
+       valores.add(texto)
+  valor='ocr:'+next(iter(valores)) if len(valores)==1 else None
+  self._ocr_protocolo=(chave,valor)
+  if valor:self.log('Protocolo conferido pelo rótulo e valor na imagem do cadastro.')
+  return valor
+
  def protocolo(self,captura=None):
   pagina=self.localizar_cadastro_nativo()
   if self.leitura_visual_original(pagina,('protocolo',)):
@@ -254,6 +306,9 @@ class CadastroAdaptativo:
    if valor is not None:return valor
    visual=self.protocolo_visual_do_campo(pagina,cs,captura)
    if visual is not None:return visual
+   if getattr(self,'arvore_nativa',None) and getattr(self,'itens_nativos',()):
+    ocr=self.protocolo_pela_tela(pagina,captura)
+    if ocr is not None:return ocr
    if self.cadastro_cortado(pagina):return None
   return super().protocolo(captura)
  def diagnosticar_dados(self):

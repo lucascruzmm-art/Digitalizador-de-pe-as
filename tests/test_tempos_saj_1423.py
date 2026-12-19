@@ -34,6 +34,13 @@ class Tempos(unittest.TestCase):
   x.carregar_processo({'processo':'1500018-07.2019.8.26.0090'})
   x.pg.write.assert_called_once_with('15000180720198260090',interval=.1)
   x.tecla.assert_any_call('home',pausa=.5);x.tecla.assert_any_call('tab',pausa=.5);x.aguardar.assert_called_once_with(.5)
+ def test_limpeza_frustrada_impede_digitacao_e_tab(self):
+  x=self.x;x.tela_atual='digitalizacao'
+  x.limpar_para_proximo=Mock(side_effect=RuntimeError('Campo ocupado'))
+  x.clicar_campo_processo=x.tecla=Mock();x.pg=NS(write=Mock())
+  with self.assertRaisesRegex(RuntimeError,'Campo ocupado'):
+   x.carregar_processo({'processo':'1500018-07.2019.8.26.0090'})
+  x.pg.write.assert_not_called();x.tecla.assert_not_called()
  def test_tres_pausas_juntada_meio_segundo(self):
   x=self.x;x.preencher_codigo_documento=x.clicar=x.localizar=Mock();x.aguardar=Mock()
   with tempfile.NamedTemporaryFile(suffix='.pdf') as f,patch.object(m.principal,'importar_pdf'):

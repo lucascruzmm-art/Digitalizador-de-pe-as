@@ -35,6 +35,31 @@ class Conjunto(base.Base):
   x=self.pipeline();x.tratar_sigilo.side_effect=[RuntimeError('menu'),True]
   self.rodar(x,('juntada','peticoes','sigilo','liberacao'))
   x.juntar_pdf.assert_called_once();x.retirar_sigilo_peticoes.assert_called_once();self.assertEqual(x.tratar_sigilo.call_count,2);x.liberar_pecas.assert_called_once()
+ def test_recuperacao_preserva_processo_carregado_e_chega_a_decisao(self):
+  x=self.pipeline()
+  x.retirar_sigilo_peticoes.side_effect=[RuntimeError('protocolo pendente'), 'Petição salva']
+  def recuperar():
+   self.assertEqual(x._acao_retomada,'peticoes')
+   x._digitalizacao_recuperada=True
+  x.reconstruir_navegacao.side_effect=recuperar
+  self.rodar(x,('juntada','peticoes','sigilo','liberacao'))
+  x.carregar_processo.assert_called_once()
+  x.conferir_processo_recuperado.assert_called_once_with(unittest.mock.ANY,autos=False)
+  x.preparar_autos_do_processo.assert_not_called()
+  x.fechar_digitalizacao.assert_not_called()
+  x.tratar_sigilo.assert_called_once()
+  x.liberar_pecas.assert_called_once()
+ def test_peticao_pendente_nao_impede_decisao_na_digitalizacao(self):
+  x=self.pipeline()
+  x.retirar_sigilo_peticoes.side_effect=RuntimeError('protocolo pendente')
+  x.reconstruir_navegacao.side_effect=lambda:setattr(x,'_digitalizacao_recuperada',True)
+  with self.assertRaisesRegex(RuntimeError,'Processo pendente'):
+   self.rodar(x,('juntada','peticoes','sigilo','liberacao','observacao'))
+  x.carregar_processo.assert_called_once()
+  x.preparar_autos_do_processo.assert_not_called()
+  x.tratar_sigilo.assert_called_once()
+  x.liberar_pecas.assert_not_called()
+  x.mudar_observacao.assert_called_once()
  def test_duas_recuperacoes_compartilhadas_e_pausa_antes_proxima_acao(self):
   x=self.pipeline();x.tratar_sigilo.side_effect=RuntimeError('menu')
   with self.assertRaisesRegex(RuntimeError,'Processo pendente'):self.rodar(x,('juntada','peticoes','sigilo','liberacao'))
