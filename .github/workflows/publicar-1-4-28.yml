@@ -29,6 +29,7 @@ jobs:
           python-version: '3.11'
           architecture: x64
       - run: python -m pip install -r requirements.txt
+      - run: python tests/test_documentos_digitalizacao_windows.py
       - run: python -m unittest discover -s tests -p test_atualizacoes.py -v
       - run: python -m unittest discover -s tests -p test_atualizacao_144.py -v
       - run: python -m unittest discover -s tests -p test_documentos_146.py -v
@@ -60,7 +61,6 @@ jobs:
       - run: python -c "import runpy;runpy.run_path('tests/test_retorno_assinatura_e_velocidade.py',run_name='__main__')"
       - run: python tests/test_limpeza_saj_windows.py
       - run: python -m unittest discover -s tests -p test_fluxo_conjunto_1428.py -v
-      - run: python tests/test_documentos_digitalizacao_windows.py
       - run: python tests/test_campo_autos_windows.py
       - run: python tests/test_atalhos_saj_windows.py
       - run: python tests/test_janela_atualizacao_windows.py

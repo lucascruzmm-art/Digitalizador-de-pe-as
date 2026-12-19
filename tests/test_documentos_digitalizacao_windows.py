@@ -13,7 +13,8 @@ def aguardar(t):
 try:
  ctypes.windll.comctl32.InitCommonControls()
  estilo=k.WS_CHILD|k.WS_VISIBLE
- pagina=w.CreateWindowEx(0,'STATIC','Digitalização de Peças Processuais',estilo,5,35,1000,650,root.winfo_id(),0,0,None)
+ inst=win32api.GetModuleHandle(None);classe=w.WNDCLASS();classe.hInstance=inst;classe.lpszClassName='PaginaDigitalizacaoSimulada1428';classe.lpfnWndProc=w.DefWindowProc;w.RegisterClass(classe)
+ pagina=w.CreateWindowEx(0,classe.lpszClassName,'Digitalização de Peças Processuais',estilo,5,35,1000,650,root.winfo_id(),0,inst,None)
  cliente=pagina;root.update();root.focus_force();aguardar(.2)
  label=w.CreateWindowEx(0,'STATIC','Processo',estilo,5,35,70,16,cliente,0,0,None)
  edit=w.CreateWindowEx(0,'EDIT','1500018-07.2019',estilo|k.WS_BORDER,5,55,140,22,cliente,0,0,None)
