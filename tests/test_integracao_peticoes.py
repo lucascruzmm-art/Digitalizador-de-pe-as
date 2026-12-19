@@ -12,7 +12,7 @@ base=Path(__file__).resolve().parents[1]
 loader=importlib.machinery.SourceFileLoader('integrado_peticoes_teste',str(base/'robosisbajud_integrado_5func_v1.PY'))
 spec=importlib.util.spec_from_loader(loader.name,loader)
 m=importlib.util.module_from_spec(spec);loader.exec_module(m)
-m.MotorIntegrado.ha_pecas_sigilosas=Mock(return_value=True) # Pré-condição presente; filtro exercitado em teste próprio.
+m.MotorIntegrado.ha_pecas_sigilosas=lambda self:getattr(self,'acao_atual','')!='liberacao' # Pré-condição presente; filtro exercitado em teste próprio.
 
 CNJ='0000001-00.0000.8.26.0000'
 registro={'processo':CNJ,'status':'PARCIAL','observacao':'PARCIAL','codigo':'939','linha':2,'erro':''}
@@ -100,7 +100,10 @@ def motor(nomes,erro=False):
     x.aguardar=Mock()
     x.preparar_tela=Mock()
     x.preparar_documentos_na_digitalizacao=Mock(side_effect=lambda r:setattr(x,'tela_atual','autos'))
-    x.carregar_processo=Mock(side_effect=lambda r:passos.append(('carregar',r['processo'])))
+    def carregar(r):
+        passos.append(('carregar',r['processo']))
+        if 'transicao' in x.acoes_integradas and 'transicao' not in x.concluidas:x.executar_acao(r,x.acoes_integradas,'transicao',lambda:'sem janela de Pendências e Prazos')
+    x.carregar_processo=Mock(side_effect=carregar)
     def primeira_consulta(r):
         x.autos_iniciados=True;x.tela_atual='autos'
         x.carregar_processo(r)

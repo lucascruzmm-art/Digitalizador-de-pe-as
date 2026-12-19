@@ -46,6 +46,7 @@ def efetivar(app,modo):
         if modo=='saj':
             for r in app.registros.values():
                 r.update(resultado='',tentado=False)
+                r.pop('_resultados_funcoes',None)
             for e in app.edicoes_manuais.values():e.pop('resultado',None)
             app.lote_retomavel=None;app.metricas=app.metricas.__class__()
             for iid,r in app.registros.items():app.tabela.set(iid,'resultado',r.get('erro') or 'Pronto para as ações selecionadas')

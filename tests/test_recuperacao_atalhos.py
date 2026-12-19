@@ -51,7 +51,7 @@ for falhas in (1,2,3):
   if falhas<3:
    x.tratar_sigilo.assert_called_once();x.liberar_pecas.assert_called_once()
   else:
-   x.tratar_sigilo.assert_not_called();x.liberar_pecas.assert_not_called()
+   x.tratar_sigilo.assert_called_once();x.liberar_pecas.assert_not_called()
  finally:t.doCleanups()
 # Falha APENAS ao limpar não apaga conclusão nem repete documentos.
 t=a.Acoes();t.setUp()
@@ -86,7 +86,7 @@ try:
  with patch.object(m.principal,'gravar_historico'):x.processo(reg,('peticoes',))
  assert x.resumos_acoes['peticoes']['quantidade']==2,x.resumos_acoes
 finally:t.doCleanups()
-# O limite de duas reconsultas é compartilhado entre as ações do processo.
+# Cada função independente tem até três tentativas, com recuperação própria.
 t=a.Acoes();t.setUp()
 try:
  x=t.preparar_pipeline();x.recuperar_apos_erro=Mock()
@@ -97,8 +97,8 @@ try:
   try:x.processo({'processo':'1'},('peticoes','sigilo','liberacao'))
   except RuntimeError:pass
   else:raise AssertionError('liberação deve ficar pendente')
- assert x.recuperar_apos_erro.call_count==2
- assert x.preparar_autos_do_processo.call_count==3
- x.liberar_pecas.assert_called_once()
+ assert x.recuperar_apos_erro.call_count==4
+ assert x.preparar_autos_do_processo.call_count==5
+ assert x.liberar_pecas.call_count==3
 finally:t.doCleanups()
 print('PASSOU: Alt+L restrito aos autos; Alt+F restrito à página/modal; 3 tentativas no mesmo processo; navegação não repete ações concluídas; gravação incerta não repetida; quantidades anteriores preservadas.')

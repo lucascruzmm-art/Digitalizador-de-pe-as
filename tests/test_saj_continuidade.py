@@ -197,7 +197,7 @@ class Acoes(Base):
         for nome in ('preparar_tela','preparar_autos_do_processo','carregar_processo',
                      'limpar_para_proximo','fechar_digitalizacao','conferir_processo_recuperado','preparar_documentos_na_digitalizacao'):
             setattr(x,nome,Mock())
-        x.ha_pecas_sigilosas=Mock(return_value=True)
+        x.ha_pecas_sigilosas=Mock(side_effect=lambda:getattr(x,'acao_atual','')!='liberacao')
         x.retirar_sigilo_peticoes=Mock(return_value='Petição salva')
         x.tratar_sigilo=Mock(return_value=True)
         x.liberar_pecas=Mock(return_value='Peças liberadas')
@@ -221,18 +221,18 @@ class Acoes(Base):
         self.assertTrue(any(t=='linha' and d[0]=='2' and d[1].startswith('Concluído') for t,d in self.eventos))
         self.assertTrue(any(t=='log' and 'janela de erro' in str(d) for t,d in self.eventos))
 
-    def test_juntada_incerta_pausa_sem_repetir_nem_rodar_observacao(self):
+    def test_juntada_incerta_nao_repete_mas_observacao_independente_continua(self):
         x=self.preparar_pipeline()
         def incerto(reg):x._acao_gravacao_incerta='juntada';raise RuntimeError('salvamento sem confirmação')
         x.juntar_pdf.side_effect=incerto
         registro={'processo':'1','_iid_lote':'1'}
         with patch.object(m.principal,'gravar_historico'):
-            with self.assertRaisesRegex(m.RecuperacaoBloqueada,'etapa pendente'):
+            with self.assertRaisesRegex(RuntimeError,'Processo pendente'):
                 x.processo(registro,('juntada','observacao'))
         x.juntar_pdf.assert_called_once()
-        x.mudar_observacao.assert_not_called()
+        x.mudar_observacao.assert_called_once()
         self.assertNotIn('juntada',x.concluidas)
-        self.assertNotIn('observacao',x.concluidas)
+        self.assertIn('observacao',x.concluidas)
         self.assertNotIn(('checkpoint_acao',('1','juntada',True)),self.eventos)
 
     def test_falha_contexto_nao_executa_acao_sem_processo_confirmado(self):

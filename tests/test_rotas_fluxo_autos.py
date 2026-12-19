@@ -9,7 +9,7 @@ loader=importlib.machinery.SourceFileLoader('integrado_rotas_teste',str(b/'robos
 spec=importlib.util.spec_from_loader(loader.name,loader);m=importlib.util.module_from_spec(spec);loader.exec_module(m)
 m.MotorIntegrado.reconhecer_autos_pelo_cabecalho=Mock(return_value=None) # Geometria nativa exercitada em teste próprio; aqui usa a rota já simulada.
 
-m.MotorIntegrado.ha_pecas_sigilosas=Mock(return_value=True) # Pré-condição presente; filtro exercitado em teste próprio.
+m.MotorIntegrado.ha_pecas_sigilosas=lambda self:getattr(self,'acao_atual','')!='liberacao' # Pré-condição presente; filtro exercitado em teste próprio.
 
 Box=namedtuple('Box','left top width height')
 r1=dict(processo='0000001-00.0000.8.26.0000',linha=2,erro='',status='PARCIAL',codigo='939')
@@ -31,7 +31,10 @@ def executar(acoes):
     x.observador=NS(pid_saj=42,clicar=Mock(side_effect=lambda k:gravar('fluxo')),garantir_pesquisar=Mock(),consultar_processo=Mock(side_effect=lambda r:gravar('alt+c')),verificar_foco_consulta=Mock(),selecionar_processo=Mock())
     x.abrir_digitalizacao=Mock(side_effect=lambda:tela('abrir_digital','digitalizacao'))
     x.fechar_digitalizacao=Mock(side_effect=lambda:tela('fechar_digital','principal'))
-    x.carregar_processo=Mock(side_effect=lambda r:gravar('digitar_proximo' if x.tela_atual=='autos' else 'digitar_pdf'))
+    def carregar(r):
+        gravar('digitar_proximo' if x.tela_atual=='autos' else 'digitar_pdf')
+        if 'transicao' in x.acoes_integradas and 'transicao' not in x.concluidas:x.executar_acao(r,x.acoes_integradas,'transicao',lambda:'sem janela de Pendências e Prazos')
+    x.carregar_processo=Mock(side_effect=carregar)
     def documentos(r):
         gravar('documentos_digital');x._origem_documentos='digitalizacao';x.autos_hwnd=3;x.autos_iniciados=True;x.tela_atual='autos'
     x.preparar_documentos_na_digitalizacao=Mock(side_effect=documentos)

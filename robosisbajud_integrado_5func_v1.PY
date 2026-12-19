@@ -882,6 +882,10 @@ def resultado_concluido(acoes, resumos):
     return 'Concluído: ' + ' | '.join(trechos)
 
 
+class BloqueioLiberacao(RuntimeError):
+    pass
+
+
 class RecuperacaoBloqueada(principal.ParadaSolicitada):
     """Interrompe a recuperação sem converter o erro original em parada manual."""
 
@@ -1205,6 +1209,9 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self.conferir_pendencia()
 
     def conferir_pendencia(self, forcar=False):
+        if 'transicao' in getattr(self,'concluidas',()) or 'transicao' in getattr(self,'_falhas_funcoes',set()):
+            self.monitorar_pendencias=False
+            return False
         if not self.monitorar_pendencias or self.verificando_pendencia or self.registro_corrente is None or ('transicao' not in self.acoes_integradas):
             return False
         agora = time.monotonic()
@@ -1227,7 +1234,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.verificando_pendencia = False
 
     def carregar_processo(self, registro):
-        if 'transicao' not in self.acoes_integradas:
+        if ('transicao' not in self.acoes_integradas or 'transicao' in getattr(self,'concluidas',())
+                or 'transicao' in getattr(self,'_falhas_funcoes',set())):
             return super().carregar_processo(registro)
         self.etapa('preencher número do processo')
         self.clicar_campo_processo()
@@ -1257,7 +1265,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def executar(self, tarefas, acoes, inicio):
         self.acoes_integradas = normalizar_acoes(acoes)
-        self.log('Consulta SAJ 1.4.26 | Autos por F12 sem exigir caixa marcada | Resultado único e página dos autos aberta; sem exigir leitura numérica após F12.')
+        self.log('Consulta SAJ 1.4.29 | Autos por F12 sem exigir caixa marcada | Resultado único e página dos autos aberta; sem exigir leitura numérica após F12.')
         if 'peticoes' in self.acoes_integradas:
             validar_calibracao_peticoes()
         self.abrir_tela_inicial = bool(inicio)
@@ -2680,7 +2688,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
             self.aguardar(.1)
         else:
             raise RuntimeError('A página dos autos e a árvore não ficaram disponíveis após F12; nenhuma busca foi concluída e ausência de sigilo não foi presumida.')
-        if 'transicao' in self.acoes_integradas and 'transicao' not in self.concluidas:
+        if 'transicao' in self.acoes_integradas and 'transicao' not in self.concluidas and 'transicao' not in getattr(self,'_falhas_funcoes',set()):
             while not self.pendencias_vistas and time.monotonic() < limite_pendencias:
                 self.verificar()
                 self.conferir_pendencia(forcar=True)
@@ -3078,6 +3086,12 @@ class MotorIntegrado(MotorPrincipalAprovado):
         if iid is not None:
             self.evento('checkpoint_resumo', (iid, acao, dict(resumo)))
 
+    def registrar_resultado_funcao(self,registro,acao,estado,detalhe=''):
+        payload={'estado':estado,'detalhe':str(detalhe)}
+        registro.setdefault('_resultados_funcoes',{})[acao]=payload
+        iid=registro.get('_iid_lote')
+        if iid is not None:self.evento('checkpoint_resultado',(iid,acao,payload))
+
     def executar_acao(self, registro, acoes, acao, funcao):
         if not hasattr(self, 'resumos_acoes'):
             self.resumos_acoes = {}
@@ -3094,6 +3108,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 self.resumos_acoes[acao] = {'texto': 'Mantida ação já concluída: ' + principal.NOMES_ACOES[acao] + ' (quantidade não registrada)'}
             self.resultados_acoes.append('Mantida ação já concluída: ' + principal.NOMES_ACOES[acao])
             self.log('Retomada: preservar ' + principal.NOMES_ACOES[acao] + ' já concluída neste processo.')
+            self.registrar_resultado_funcao(registro,acao,'Concluído',texto_resumo_acao(acao,self.resumos_acoes.get(acao,{})))
             return
         iid = registro.get('_iid_lote')
         if iid is not None:
@@ -3101,6 +3116,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
         def executar_com_resumo():
             detalhe = funcao()
             self.atualizar_resumo_acao(registro, acao, detalhe, anterior)
+            if acao=='peticoes' and self.resumos_acoes.get(acao,{}).get('nao_identificadas',0):
+                raise RuntimeError('Há petições sem estado de sigilo identificado; função pendente.')
             return detalhe
         try:
             return super().executar_acao(registro, acoes, acao, executar_com_resumo)
@@ -3115,6 +3132,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
             # A ação pode ter terminado antes de uma falha no histórico.
             if iid is not None and acao in self.concluidas:
                 self.evento('checkpoint_acao', (iid, acao, True))
+                self.registrar_resultado_funcao(registro,acao,'Concluído',texto_resumo_acao(acao,self.resumos_acoes.get(acao,{})))
 
     def processo(self, registro, acoes):
         self.resumos_acoes = {a: dict(r) for a, r in registro.get('_retomada_resumos', {}).items()}
@@ -3143,6 +3161,8 @@ class MotorIntegrado(MotorPrincipalAprovado):
 
     def processo_integrado(self, registro, acoes):
         acoes = normalizar_acoes(acoes)
+        # Resultado anterior é apresentação; só checkpoints confirmados autorizam retomada.
+        registro['_resultados_funcoes']={}
         self.sem_pecas_sigilosas = False
         self._liberacao_concluida_aguarda_limpeza=False
         self.decisao_pendente = False
@@ -3154,6 +3174,7 @@ class MotorIntegrado(MotorPrincipalAprovado):
         self._acao_gravacao_incerta=None
         self._juntada_iniciada=False
         self._usar_autos_recuperacao=False
+        self._falhas_funcoes=set()
         contexto = {'autos': False, 'digitalizacao': False, 'recuperar': False, 'tem_sigilo': None, 'reconsultas': 0}
 
         def preparar(acao):
@@ -3161,10 +3182,11 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 self.recuperar_apos_erro()
                 contexto.update(autos=False, digitalizacao=False, recuperar=False, tem_sigilo=None)
             self.descartar_autos_fechados()
-            if acao == 'juntada':
-                self.preparar_tela(('juntada',))
-                self.carregar_processo(registro)
-                contexto['digitalizacao'] = True
+            if acao == 'juntada' or acao=='transicao' and 'juntada' in acoes:
+                if not contexto['digitalizacao']:
+                    self.preparar_tela(('juntada',))
+                    self.carregar_processo(registro)
+                    contexto['digitalizacao'] = True
                 if getattr(self, '_exigir_reconferencia', False):
                     self.conferir_processo_recuperado(registro, autos=False)
             elif acao in ACOES_AUTOS and 'juntada' in acoes and not getattr(self,'_usar_autos_recuperacao',False) and not contexto['autos']:
@@ -3185,72 +3207,84 @@ class MotorIntegrado(MotorPrincipalAprovado):
                     self.conferir_processo_recuperado(registro, autos=True)
 
         def rodar(acao, funcao):
-            if acao not in acoes:
-                return
-            repetivel=acao in ('juntada','peticoes','sigilo','liberacao','observacao')
+            if acao not in acoes:return
+            # A incerteza anterior continua registrada no checkpoint. Só a
+            # navegação é liberada para outra função, nunca o reenvio anterior.
+            incerta=getattr(self,'_acao_gravacao_incerta',None)
+            if incerta and incerta!=acao:
+                self.log('Resultado de '+principal.NOMES_ACOES[incerta]+' permanece incerto; recuperar apenas a navegação para '+principal.NOMES_ACOES[acao]+'.')
+                self._acao_gravacao_incerta=None
+            falhas_recuperacao=0
+            self.registrar_resultado_funcao(registro,acao,'Em andamento')
             def trabalho():
                 preparar(acao)
                 return funcao()
-            for tentativa in range(1,4 if repetivel else 2):
+            for tentativa in range(1,4):
+                recuperando=False
                 try:
-                    # Recuperar ANTES da verificação de entrada da ação: um modal
-                    # entre etapas também precisa ser dispensado, não só dentro dela.
                     if contexto['recuperar']:
-                        if contexto['reconsultas']>=2:
-                            detalhe=principal.NOMES_ACOES[acao]+': pendente; limite de 3 tentativas do mesmo processo atingido.'
-                            self.falhas_acoes.append(detalhe)
-                            self.pausar_indisponibilidade(detalhe+' Use Continuar para retomar a etapa pendente.')
-                        contexto['reconsultas']+=1
+                        recuperando=True
                         self.recuperar_apos_erro()
+                        recuperando=False
+                        falhas_recuperacao=0
                         contexto.update(autos=False,digitalizacao=False,recuperar=False,tem_sigilo=None)
-                    if acao in self.concluidas:
-                        self.log('Ação já concluída antes da falha de navegação/histórico; preservar '+principal.NOMES_ACOES[acao]+'.')
-                        return
-                    self.executar_acao(registro,acoes,acao,trabalho)
-                    return
+                    if acao not in self.concluidas:
+                        if acao=='transicao' and acao not in registro.get('_retomada_concluidas',()):
+                            preparar(acao)
+                            funcao()
+                            if acao not in self.concluidas:raise RuntimeError('Encerramento de pendências não confirmado.')
+                        else:self.executar_acao(registro,acoes,acao,trabalho)
+                    detalhe=texto_resumo_acao(acao,self.resumos_acoes.get(acao,{}))
+                    self.registrar_resultado_funcao(registro,acao,'Concluído',detalhe)
+                    return True
                 except principal.ParadaSolicitada:
+                    self.registrar_resultado_funcao(registro,acao,'Pendente','Execução pausada; retomar esta função.')
                     raise
                 except (Exception,continuidade.FalhaEtapa) as exc:
                     if isinstance(exc,getattr(self.pg,'FailSafeException',principal.ParadaSolicitada)):
+                        self.registrar_resultado_funcao(registro,acao,'Pendente','Pausado pelo mouse; retomar esta função.')
                         raise principal.ParadaSolicitada('Parada de emergência pelo mouse') from exc
-                    contexto['recuperar']=True
+                    contexto['recuperar']=not isinstance(exc,BloqueioLiberacao)
                     self.monitorar_pendencias=False
-                    if repetivel and tentativa<3 and getattr(self,'_acao_gravacao_incerta',None)!=acao and not (acao=='juntada' and getattr(self,'_juntada_iniciada',False)):
-                        self.log(principal.NOMES_ACOES[acao]+': tentativa '+str(tentativa)+'/3 não concluída: '+str(exc)+'. Recuperar e consultar novamente o MESMO processo: '+str(registro.get('processo','')))
-                        if hasattr(self,'supervisor'):
-                            self.supervisor.registrar(None,'retentativa',principal.NOMES_ACOES[acao]+': '+str(exc))
+                    if recuperando:falhas_recuperacao+=1
+                    parcial=(acao=='juntada' and getattr(self,'_juntada_iniciada',False))
+                    incerta=getattr(self,'_acao_gravacao_incerta',None)==acao or parcial
+                    if falhas_recuperacao<2 and tentativa<3 and not incerta and not isinstance(exc,BloqueioLiberacao):
+                        self.log(principal.NOMES_ACOES[acao]+': tentativa '+str(tentativa)+'/3 não concluída: '+str(exc)+'. Recuperar o MESMO processo e preservar outras funções concluídas.')
+                        if hasattr(self,'supervisor'):self.supervisor.registrar(None,'retentativa',principal.NOMES_ACOES[acao]+': '+str(exc))
                         continue
                     detalhe=principal.NOMES_ACOES[acao]+': '+str(exc)
-                    if getattr(self,'_acao_gravacao_incerta',None)==acao:
-                        detalhe+=' | Gravação enviada sem confirmação; pendente de conferência, sem repetir.'
+                    if incerta:detalhe+=' | Resultado incerto; conferir no SAJ antes de repetir esta função.'
                     self.falhas_acoes.append(detalhe)
-                    self.log('Erro SAJ; ação pendente: '+detalhe)
-                    if hasattr(self,'supervisor'):
-                        self.supervisor.registrar(None,'acao_pendente',detalhe)
-                    self.pausar_indisponibilidade('Processo '+str(registro.get('processo',''))+': '+detalhe+'. Ações confirmadas preservadas; use Continuar para retomar a etapa pendente.')
+                    self._falhas_funcoes.add(acao)
+                    self.registrar_resultado_funcao(registro,acao,'Não concluído',detalhe)
+                    self.log(detalhe+' Preservar as outras funções e seguir quando a navegação estiver disponível.')
+                    if hasattr(self,'supervisor'):self.supervisor.registrar(None,'acao_pendente',detalhe)
+                    if falhas_recuperacao>=2:
+                        self.pausar_indisponibilidade('Não foi possível restabelecer uma tela segura após duas recuperações. Resultados por função preservados; use Continuar.')
+                    return False
 
-        rodar('juntada', lambda: self.juntar_pdf(registro))
-        if 'transicao' in acoes and 'juntada' not in acoes and not any(a in acoes for a in ACOES_AUTOS):
-            # A consulta trata Pendências e Prazos pelo caminho já aprovado.
-            try:
-                preparar('transicao')
+        if 'transicao' in acoes:
+            def transicao_acao():
                 if self.transicao_isolada_concluida():
-                    self.monitorar_pendencias = False
+                    self.monitorar_pendencias=False
                     self.etapa('transição encerrada; preparar a próxima consulta pelo Fluxo')
                     self.garantir_fluxo()
                     self.observador.nova_pesquisa()
-                    self.autos_iniciados = False
-                    self.autos_hwnd = None
-                    self.autos_rotulo_relativo = None
-                    contexto['autos'] = False
-            except principal.ParadaSolicitada:
-                raise
-            except (Exception, continuidade.FalhaEtapa) as exc:
-                self.falhas_acoes.append('Encerrar pendência: ' + str(exc))
-                contexto['recuperar'] = True
+                    self.autos_iniciados=False
+                    self.autos_hwnd=None
+                    self.autos_rotulo_relativo=None
+                    contexto['autos']=False
+            rodar('transicao',transicao_acao)
+            # Depois desta função, pendências tardias podem ser fechadas sem
+            # reenviar o encerramento confirmado ou repetir a função frustrada.
+            self._dispensar_pendencias=True
+        rodar('juntada', lambda: self.juntar_pdf(registro))
         def tem_sigilo():
             if contexto['tem_sigilo'] is None:
                 contexto['tem_sigilo'] = self.ha_pecas_sigilosas()
+                if contexto['tem_sigilo'] is not True and contexto['tem_sigilo'] is not False:
+                    raise RuntimeError('Existência de sigilo inconclusiva; ausência não confirmada.')
             return contexto['tem_sigilo']
         def peticoes_acao():
             return self.retirar_sigilo_peticoes(registro) if tem_sigilo() else 'Sem peças sigilosas; Cadastro dispensado'
@@ -3260,7 +3294,21 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 return 'sem decisão sigilosa'
             return 'Sigilo da Decisão removido' if self.tratar_sigilo() else 'sem decisão sigilosa'
         rodar('sigilo', sigilo_acao)
-        rodar('liberacao', self.liberar_pecas)
+        def liberacao_acao():
+            # Mesmo com funções selecionadas concluídas, não liberar com peças
+            # sigilosas residuais (inclusive de um tipo não selecionado).
+            restante=self.ha_pecas_sigilosas()
+            if restante is not False:
+                raise BloqueioLiberacao('Liberação bloqueada: ainda há peças sigilosas ou a ausência não foi confirmada.')
+            return self.liberar_pecas()
+        pendencias_sigilo=[a for a in ('peticoes','sigilo') if a in acoes and a not in self.concluidas]
+        if 'liberacao' in acoes and pendencias_sigilo:
+            motivo='Liberação bloqueada por retirada de sigilo pendente: '+', '.join(principal.NOMES_ACOES[a] for a in pendencias_sigilo)
+            self.falhas_acoes.append(motivo)
+            self.registrar_resultado_funcao(registro,'liberacao','Não concluído',motivo)
+            self.log(motivo+'; seguir para as funções independentes.')
+        else:rodar('liberacao',liberacao_acao)
+
         # Limpar só em contexto conhecido; a recuperação da próxima ação/linha
         # cuida das telas que falharam. Observação consulta o próprio processo.
         if 'observacao' not in acoes and not contexto['recuperar'] and (contexto['autos'] or contexto['digitalizacao']):
@@ -3275,6 +3323,16 @@ class MotorIntegrado(MotorPrincipalAprovado):
                 self.recuperar_apos_erro()
                 self.ocorrencias_navegacao.append('Navegação recuperada após falha ao limpar')
         rodar('observacao', lambda: self.mudar_observacao(registro))
+        for acao in acoes:
+            if acao not in registro.get('_resultados_funcoes',{}):
+                if acao in self.concluidas:self.registrar_resultado_funcao(registro,acao,'Concluído',texto_resumo_acao(acao,self.resumos_acoes.get(acao,{})))
+                else:
+                    detalhe=principal.NOMES_ACOES[acao]+': execução não confirmada.'
+                    self.falhas_acoes.append(detalhe)
+                    self._falhas_funcoes.add(acao)
+                    self.registrar_resultado_funcao(registro,acao,'Não concluído',detalhe)
+        self._acao_gravacao_incerta=None
+        self._juntada_iniciada=False
         return 'Concluído: ' + ' | '.join(self.resultados_acoes)
 
     def conferir_prazo_recuperacao(self):
@@ -3626,6 +3684,7 @@ class LoteRetomavel:
         self.falhas = set()
         self.resumos = {}
         self.incertas = {}
+        self.resultados_funcoes = {}
 
     def registrar(self, tipo, dados):
         if tipo == 'linha':
@@ -3638,6 +3697,9 @@ class LoteRetomavel:
         elif tipo == 'checkpoint_resumo':
             iid, acao, resumo = dados
             self.resumos.setdefault(iid, {})[acao] = dict(resumo)
+        elif tipo == 'checkpoint_resultado':
+            iid,acao,payload=dados
+            self.resultados_funcoes.setdefault(iid,{})[acao]=dict(payload)
         elif tipo == 'checkpoint_incerto':
             iid,acao,incerta=dados
             if incerta:self.incertas.setdefault(iid,set()).add(acao)
@@ -3737,7 +3799,7 @@ class AplicativoVersao11(AplicativoIntegrado):
         elif tipo == 'progresso' and getattr(self, 'posicoes_execucao', ()):
             indice = max(0, min(len(self.posicoes_execucao)-1, round(dados * len(self.posicoes_execucao) / 100)-1))
             dados = self.posicoes_execucao[indice] / self.total_execucao * 100
-        if tipo in ('linha','fim','fase','pausa_saj','checkpoint_acao','checkpoint_resumo','checkpoint_incerto'):
+        if tipo in ('linha','fim','fase','pausa_saj','checkpoint_acao','checkpoint_resumo','checkpoint_incerto','checkpoint_resultado'):
             dados_metricas={'motivo':getattr(getattr(self,'parar',None),'motivo','')} if tipo=='fim' else dados
             self.eventos_metricas.put((tipo,dados_metricas,time.monotonic()))
         return super().evento(tipo, dados)
@@ -3751,6 +3813,8 @@ class AplicativoVersao11(AplicativoIntegrado):
             self.metricas.registrar(tipo, dados, instante)
             if getattr(self, 'lote_retomavel', None) is not None:
                 self.lote_retomavel.registrar(tipo, dados)
+            if tipo=='checkpoint_resultado' and hasattr(self,'receber_resultado_funcao'):
+                self.receber_resultado_funcao(*dados)
 
     def exibir_metricas(self):
         if not hasattr(self, 'resumo_execucao'):
@@ -4489,6 +4553,8 @@ class AplicativoVersao11(AplicativoIntegrado):
             lote=getattr(self,'lote_retomavel',None)
             acoes=getattr(lote,'acoes',()) or tuple(a for a in ACOES if self.acoes_vars[a].get())
             nomes=[principal.NOMES_ACOES[a] for a in acoes]
+            from resultados_saj import completar_relatorio
+            completar_relatorio(cabecalhos,linhas,ids,self.registros,acoes)
             relatorio_tempos.exportar(caminho,cabecalhos,linhas,resumo,nomes)
             self.estado.set('Relatório exportado')
             self.evento('log', 'Relatório exportado: ' + caminho)
@@ -4875,6 +4941,8 @@ exibicao_adaptavel = carregar_modulo('saj_exibicao_adaptavel', 'exibicao_adaptav
 AplicativoVisual = exibicao_adaptavel.criar_aplicativo(AplicativoVisual, globals())
 controle_execucao = carregar_modulo('saj_controle_execucao', 'controle_execucao.py')
 AplicativoVisual = controle_execucao.criar_aplicativo(AplicativoVisual, globals())
+from resultados_saj import criar_aplicativo as criar_resultados_saj
+AplicativoVisual = criar_resultados_saj(AplicativoVisual, globals())
 principal.Motor = MotorIntegrado
 principal.Aplicativo = AplicativoVisual
 if __name__ == '__main__':

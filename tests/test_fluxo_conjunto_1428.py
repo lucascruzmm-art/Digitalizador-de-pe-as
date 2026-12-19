@@ -37,7 +37,7 @@ class Conjunto(base.Base):
   x.juntar_pdf.assert_called_once();x.retirar_sigilo_peticoes.assert_called_once();self.assertEqual(x.tratar_sigilo.call_count,2);x.liberar_pecas.assert_called_once()
  def test_duas_recuperacoes_compartilhadas_e_pausa_antes_proxima_acao(self):
   x=self.pipeline();x.tratar_sigilo.side_effect=RuntimeError('menu')
-  with self.assertRaises(m.RecuperacaoBloqueada):self.rodar(x,('juntada','peticoes','sigilo','liberacao'))
+  with self.assertRaisesRegex(RuntimeError,'Processo pendente'):self.rodar(x,('juntada','peticoes','sigilo','liberacao'))
   self.assertEqual(x.reconstruir_navegacao.call_count,2);self.assertEqual(x.tratar_sigilo.call_count,3);x.juntar_pdf.assert_called_once();x.liberar_pecas.assert_not_called();self.assertIn('juntada',x.concluidas)
  def test_retoma_checkpoint_sem_repetir_juntada(self):
   x=self.pipeline();reg={'processo':'1','_retomada_concluidas':('juntada','peticoes'),'_retomada_resumos':{'juntada':{'quantidade':1},'peticoes':{'quantidade':2}}}
@@ -47,15 +47,16 @@ class Conjunto(base.Base):
   x=self.pipeline()
   def falhar():x._juntada_iniciada=True;raise RuntimeError('importação parcial')
   x.juntar_pdf.side_effect=lambda r:falhar()
-  with self.assertRaises(m.RecuperacaoBloqueada):self.rodar(x,('juntada','sigilo'))
-  x.juntar_pdf.assert_called_once();x.tratar_sigilo.assert_not_called();x.reconstruir_navegacao.assert_not_called()
+  with self.assertRaisesRegex(RuntimeError,'Processo pendente'):self.rodar(x,('juntada','sigilo'))
+  x.juntar_pdf.assert_called_once();x.tratar_sigilo.assert_called_once();x.reconstruir_navegacao.assert_called_once()
   self.assertIn(('checkpoint_incerto',('1','juntada',True)),self.eventos)
  def test_gravacao_incerta_nao_reconstroi_nem_reenvia(self):
   for acao in ('sigilo','liberacao'):
    x=self.pipeline()
+   if acao=='liberacao':x.ha_pecas_sigilosas=Mock(return_value=False)
    def falhar():x._acao_gravacao_incerta=acao;raise RuntimeError('enviado sem confirmação')
    alvo=x.tratar_sigilo if acao=='sigilo' else x.liberar_pecas;alvo.side_effect=falhar
-   with self.assertRaises(m.RecuperacaoBloqueada):self.rodar(x,(acao,))
+   with self.assertRaisesRegex(RuntimeError,'Processo pendente'):self.rodar(x,(acao,))
    alvo.assert_called_once();x.reconstruir_navegacao.assert_not_called()
  def test_historico_falha_apos_sucesso_nao_repete_documento(self):
   x=self.pipeline();vez=[0]

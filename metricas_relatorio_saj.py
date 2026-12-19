@@ -93,6 +93,16 @@ def exportar(caminho,cabecalhos,linhas,resumo,acoes=()):
             c=folha.cell(numero,coluna,str(valor));c.data_type='s';c.alignment=Alignment(vertical='top',wrap_text=True)
     for c in folha[1]:c.font=Font(bold=True,color='FFFFFF');c.fill=PatternFill('solid',fgColor='005A9E')
     for coluna,largura in {'A':18,'B':30,'C':38,'D':12,'E':100}.items():folha.column_dimensions[coluna].width=largura
+    from resultados_saj import TITULOS,CORES
+    for coluna,nome in enumerate(cabecalhos,1):
+        if nome not in TITULOS.values() and nome!='Detalhes por função':continue
+        from openpyxl.utils import get_column_letter
+        folha.column_dimensions[get_column_letter(coluna)].width=65 if nome=='Detalhes por função' else 24
+        if nome in TITULOS.values():
+            for numero in range(2,folha.max_row+1):
+                c=folha.cell(numero,coluna)
+                if c.value in CORES:
+                    cor,fundo=CORES[c.value];c.font=Font(color=cor[1:].upper(),bold=True);c.fill=PatternFill('solid',fgColor=fundo[1:].upper())
     folha.freeze_panes='A2';folha.auto_filter.ref=folha.dimensions
     resumo_folha=livro.create_sheet('Resumo da execução');resumo_folha.append(['Informação','Valor'])
     for nome,valor in campos:
